@@ -11,6 +11,12 @@
   the app takes passwords, the person chooses one against the app's
   checklist. The sign-up finishes signed in, in this tab.
 
+  Passkey first (TBP-862): on an app with passkeys, in a browser that can make
+  them, the step after the code is "Create a passkey", with "Set a password
+  instead" underneath (or, on an app without passwords, going on without one).
+  A passkey made here is the account's only credential: no password at all.
+  Where the browser cannot make passkeys, the password is asked as before.
+
   With `invite`, it signs the person up from an invite instead: the invite's
   link proved the address, so there is no email field and no email to wait
   for, and the person lands signed in, in the inviting workspace.
@@ -160,6 +166,12 @@
   /** The sign-up's code, waiting to be typed; then the password it asks for; then the steps that follow. */
   let codeStep = $state<SignUpCodeStep | null>(null);
   let choosingPassword = $state(false);
+  /** The code was right, and the app and this browser can make passkeys: one first, or a password instead (TBP-862). */
+  let offeringPasskey = $state(false);
+  /** Whether to ask for a passkey first: the app offers passkeys and this browser can make them. */
+  async function passkeyFirst(): Promise<boolean> {
+    return options !== null && options.methods.includes('passkeys') && (await getBridge().passkeys.supported());
+  }
   let after = $state<Extract<SignInStep, { next: 'second_step' } | { next: 'second_step_setup' }> | null>(null);
   let choice = $state<{ workspaces: readonly WorkspaceChoice[]; choose: (id: string) => Promise<SignInStep> } | null>(null);
   let heldBack = $state<string | null>(null);
@@ -184,6 +196,7 @@
     }
     codeStep = null;
     choosingPassword = false;
+    offeringPasskey = false;
     if (step.next === 'workspace') choice = { workspaces: step.workspaces, choose: step.choose };
     else if (step.next === 'second_step' || step.next === 'second_step_setup') after = step;
   }
@@ -191,14 +204,48 @@
   async function verifyCode(code: string) {
     if (codeStep === null) return;
     try {
-      follow(await codeStep.verify(code));
+      follow(await codeStep.verify(code, undefined, { passkeyFirst: await passkeyFirst() }));
     } catch (error) {
-      // The code was right: the address is proved, and the password comes next.
+      // The code was right: the address is proved, and a passkey comes next, or the password.
+      if (isBridgeError(error) && error.code === 'passkey_offered') {
+        offeringPasskey = true;
+        return;
+      }
       if (isBridgeError(error) && error.code === 'password_required') {
         choosingPassword = true;
         return;
       }
       throw error;
+    }
+  }
+
+  /** Makes the new account's passkey on this device: signed up with it, no password. A closed dialog makes nothing. */
+  async function createPasskey() {
+    if (loading || codeStep === null) return;
+    failure = null;
+    loading = true;
+    try {
+      follow(await codeStep.createPasskey());
+    } catch (error) {
+      failure = isBridgeError(error, 'cancelled') || isBridgeError(error, 'not-supported') ? t('signup.passkeyFailed') : errorMessage(error, t, 'signup.passkeyFailed');
+      onError?.(error);
+    } finally {
+      loading = false;
+    }
+  }
+
+  /** On an app without passwords: signed up with neither; the person signs in by email next time. */
+  async function withoutPasskey() {
+    if (loading || codeStep === null) return;
+    failure = null;
+    loading = true;
+    try {
+      follow(await codeStep.finishWithoutPasskey());
+    } catch (error) {
+      failure = errorMessage(error, t, 'signup.error.create');
+      onError?.(error);
+    } finally {
+      loading = false;
     }
   }
 
@@ -324,6 +371,20 @@
 {:else if choice}
   <AuthFormWrapper heading={t('workspace.chooseHeading')} class={className} {style} data-bridge-sign-up-step="workspace" {...rest}>
     <WorkspaceChooser workspaces={choice.workspaces} onChoose={async (id) => { if (choice) follow(await choice.choose(id)); }} {messages} />
+  </AuthFormWrapper>
+{:else if codeStep && offeringPasskey && !choosingPassword}
+  <AuthFormWrapper heading={t('passkey.create')} description={t('signup.passkeyIntro')} class={className} {style} data-bridge-sign-up-step="passkey" {...rest}>
+    {#if failure}<Alert variant="error" data-bridge-sign-up-passkey-failed>{failure}</Alert>{/if}
+    <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-sign-up-passkey-create onclick={createPasskey} disabled={loading}>
+      {#if loading}<Spinner size={16} />{:else}{t('passkey.create')}{/if}
+    </button>
+    <div class="bridge-form-footer">
+      {#if passwordTaken}
+        <button type="button" class="bridge-link" data-bridge-sign-up-password-instead onclick={() => { failure = null; choosingPassword = true; }} disabled={loading}>{t('signup.passwordInstead')}</button>
+      {:else}
+        <button type="button" class="bridge-link" data-bridge-sign-up-without-passkey onclick={withoutPasskey} disabled={loading}>{t('signup.withoutPasskey')}</button>
+      {/if}
+    </div>
   </AuthFormWrapper>
 {:else if codeStep && choosingPassword}
   <AuthFormWrapper heading={t('signup.choosePasswordHeading')} description={t('signup.choosePasswordIntro')} class={className} {style} data-bridge-sign-up-step="password" {...rest}>

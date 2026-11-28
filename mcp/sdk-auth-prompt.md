@@ -89,6 +89,20 @@ The pages render inside the app's `+layout.svelte`, so they already take its nav
 
 Wording and language: `bridgeBootstrap({ locale: 'de', messages: { 'login.submit': 'Anmelden' } })`; a form's own `messages` prop changes one form. Twelve languages ship.
 
+## Bridge's hosted sign-in page, only when the developer asks
+
+In-app sign-in, above, is the default: set it up unless the developer explicitly asks for Bridge's hosted sign-in page. If they do, respect that. Hosted mode keeps the same one file; only the config changes:
+
+```ts
+// src/routes/+layout.ts
+export const load = bridgeBootstrap({ hosted: {} });
+```
+
+- `/auth/sign-in` then sends people to the page Bridge hosts for the app, and `/auth/callback` finishes the sign-in when they come back and goes on to where they were going. The other `/auth` pages keep working.
+- Register the return: `bridge app address add <origin>/auth/callback --use sign-in-return` (MCP: `add_redirect_uri`), and the page's origin as a `browser-origin`, for dev and production. `hosted: { redirectUri }` picks another registered return; `hosted: { linkAddress }` where email links sent on the way go (default Bridge's hosted page).
+- The hosted page is styled with the app's branding stored in Bridge, not the `--bridge-*` tokens: `bridge branding update` (MCP: `update_branding`), with the app's colours and font.
+- Browser check: a protected page sends a signed-out visitor to Bridge's hosted page, and back to that page, signed in, through `/auth/callback`.
+
 ## Signed in, signing out, switching workspace
 
 ```svelte
@@ -140,6 +154,7 @@ The "Confirm it is you" dialog, rendered by `<BridgeBootstrap>`, asks once and r
 - [ ] The sign-in methods are the developer's choice (`bridge auth methods list`)
 - [ ] The pages match the app's design through tokens (`bridge guide svelte branding`)
 - [ ] Sign-out uses `<SignOutButton>`; actions that want a recent sign-in use `withRecheck`
+- [ ] In-app sign-in, unless the developer asked for the hosted page (then `hosted: {}` and `<origin>/auth/callback` registered as a sign-in return)
 
 ## Verify
 

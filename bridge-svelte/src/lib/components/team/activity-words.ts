@@ -53,7 +53,10 @@ const capital = (sentence: string): string => sentence.charAt(0).toUpperCase() +
 export function whoOf(event: WordsEvent, lookup: WordsLookup = {}): string {
 	const actor = event.actor;
 	if (actor === null || actor.kind === 'service' || actor.kind === 'job') return 'Bridge';
-	if (actor.kind === 'person') return capital(personWord(actor.id, event.data ?? {}, lookup));
+	if (actor.kind === 'person') {
+		const who = personWord(actor.id, event.data ?? {}, lookup);
+		return who === 'a former member' ? capital(who) : who;
+	}
 	if (actor.kind === 'app_key' || actor.kind === 'personal_key' || actor.kind === 'service_account_key') {
 		const name = actor.id === null ? null : lookup.key?.(actor.id);
 		return name ? `Key '${name}'` : 'A key';

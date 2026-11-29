@@ -320,3 +320,17 @@ describe('the 1.0 agent guides teach only what bridge-svelte 1.0 and CLI 1.0 hav
 		])('%s', (good) => expect(badCommands(good)).toEqual([]));
 	});
 });
+
+// A cold assistant (TBP-292, 29 Nov) wired sign-up from these guides into an app made with `create_app`, which has no default sign-in
+// return: every sign-up stopped at its last step. The guides that set up in-app sign-in name the step that gives the app one, by CLI and MCP.
+describe('the setup guides give the app a default sign-in return (TBP-292 cold run)', () => {
+	it.each(['mcp/integration-prompt.md', 'mcp/sdk-auth-prompt.md'])('%s', (file) => {
+		const text = read(join(REPO, file));
+		expect(text).toMatch(/bridge app address add \S+\/auth\/callback --use sign-in-return/);
+		expect(text).toMatch(/bridge app default-return \S+\/auth\/callback/);
+		expect(text).toContain('defaultCallbackUri');
+	});
+	it('an existing app keeps its open pages open', () => {
+		expect(read(join(REPO, 'mcp/integration-prompt.md'))).toMatch(/a page that was open before stays open/);
+	});
+});

@@ -7,6 +7,7 @@ You are making Bridge's pages and components look like part of a SvelteKit app t
 - Bridge's pages render **inside the app's `+layout.svelte`**, so they already take its navigation, font, text size, text colour and background.
 - `import '@nebulr-group/bridge-svelte/styles'` (in the root layout) gives Bridge's components their structure and a default look. Keep it.
 - Every Bridge style sits in a CSS cascade layer named **`bridge`**, so **the app's CSS wins** over it, whatever the specificity and whatever the load order, with no `!important`. The one exception is CSS the app put in a layer of its own declared before `bridge`.
+- The controls you place in the app's own header or menus (`<SignOutButton>`, `<ProfileName>`) carry **no Bridge look**: they are plain elements that take `class` and `style`. Give them the class the app's own header links or buttons use, or an app with no global button styles shows a bare browser button.
 - The supported way to restyle is the **`--bridge-*` tokens** below, set in the app's own stylesheet. They are kept stable across releases.
 
 This is separate from the hosted page's branding in the Bridge dashboard (`bridge branding get`, MCP `get_branding`), which styles Bridge's own hosted page and emails, not the app's pages.

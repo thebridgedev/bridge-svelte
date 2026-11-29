@@ -40,6 +40,15 @@ bridge app address list
 
 With the MCP server instead: `get_environment_info` gives the `issuer`; `update_app` with `allowedOrigins` (it replaces the whole list: pass the existing origins from `get_app` plus the new one) and `uiUrl` (the email-links address, `https://<app>/auth`).
 
+**Then the app's default sign-in return, always.** Finishing a sign-up, an invite or a passkey link signs the person in through the app's default sign-in return; an app without one refuses the last step of every sign-up with `redirect_uri is required: the app has no default sign-in return`. The plugin serves it at `/auth/callback`:
+
+```bash
+bridge app address add http://localhost:5173/auth/callback --use sign-in-return
+bridge app default-return http://localhost:5173/auth/callback
+```
+
+With the MCP server: `update_app` with `defaultCallbackUri` (`http://localhost:5173/auth/callback`), which also registers it as a sign-in return. `bridge app address list` shows it as `defaultReturn`. In production, add and choose the production address the same way.
+
 ```env
 # .env
 PUBLIC_BRIDGE_ISSUER=https://…/identity-access/apps/<app id>
@@ -102,7 +111,7 @@ export const load = bridgeBootstrap({
 That is the integration. What each piece does:
 
 - **`ssr = false`** is required: Bridge runs in the browser.
-- **Everything is protected by default** (`defaultAccess: 'protected'`). The sign-in pages under `auth.base` (`/auth`) are always reachable; open other pages with `public: true` rules. A signed-out visitor on a protected page goes to `/auth/sign-in?redirectUri=…` and comes back to that page afterwards.
+- **Everything is protected by default** (`defaultAccess: 'protected'`). The sign-in pages under `auth.base` (`/auth`) are always reachable; open other pages with `public: true` rules. In an app that already has pages, ask the developer which of them need sign-in: a page that was open before stays open (`public: true`) unless they say otherwise. A signed-out visitor on a protected page goes to `/auth/sign-in?redirectUri=…` and comes back to that page afterwards.
 - **`<BridgeBootstrap>`** renders the app once Bridge is ready, starts flags and Live updates, follows the email links, and renders the "Confirm it is you" and upgrade dialogs. Write no ready-state logic of your own; put navigation and the shell inside it.
 - **The styles import** gives Bridge's components their structure and default look. Keep it, also with Tailwind or a component library, and make it match the app with `--bridge-*` tokens (step 5).
 - **The `[...bridge]` file** serves every sign-in page: `/auth/sign-in`, `/auth/sign-up`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/set-password`, `/auth/invite`, `/auth/workspaces`, `/auth/magic-link`, `/auth/passkey-setup`. Any other address under `/auth` gets the app's own 404.
@@ -166,6 +175,7 @@ Reach for these before writing an equivalent; each is imported from `@nebulr-gro
 ## Checklist
 
 - [ ] `@nebulr-group/bridge-svelte@alpha` installed; old auth packages and their settings removed
+- [ ] `bridge app address list` shows a `defaultReturn` (`<origin>/auth/callback`), or sign-up cannot finish
 - [ ] `.env` has `PUBLIC_BRIDGE_ISSUER` and nothing else of Bridge's (and `src/env.ts` declares it on SvelteKit 3)
 - [ ] `bridge app address list` shows the dev origin as `browser-origin` and `<origin>/auth` as `email-links`
 - [ ] `src/routes/+layout.ts`: `ssr = false` and `export const load = bridgeBootstrap({ rules })`

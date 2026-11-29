@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-Needs the `@nebulr-group/bridge-auth-core` that carries `passkeyHandOver`, `usable`, `confirmReturn`, `isPasswordChangeRequired`, and `emailCode`, `security`, `codeRefusal` and `isPasswordExpired`.
+Needs the `@nebulr-group/bridge-auth-core` that carries `passkeyHandOver`, `usable`, `confirmReturn`, `isPasswordChangeRequired`, `emailCode`, `security`, `codeRefusal` and `isPasswordExpired` (M42), and `language`, `links.preview` and `logout()` (M45).
+
+### Fixed
+
+- **Sign-in problems at startup never break a page.** A page that is public and gated by no flag (a rule with `public: true`, or any page with `defaultAccess: 'public'`) now shows at once and waits for nothing the sign-in startup does: before, every page waited for Bridge to answer, up to 8 seconds when Bridge did not. Any failure the guard does not expect is taken as a signed-out visitor, so a page that needs sign-in sends the visitor to sign in instead of failing. Refused or failed renewals, an unreachable Bridge and failing flags were already handled and are now held by a test.
+
 
 ### Added
 
@@ -38,6 +43,15 @@ Needs the `@nebulr-group/bridge-auth-core` that carries `passkeyHandOver`, `usab
 - **Allow AI assistants.** `<WorkspaceForm>` shows the workspace's Owner an "Allow AI assistants" switch (Accounts' `assistants`, on by default), saved as soon as it is switched; Bridge refuses anyone else. Not shown by a Bridge whose workspace has no such field.
 - **Connected tools.** `<ConnectedTools>`, a ready-made section for the Security settings next to `<PasskeyManager>`: the AI assistants and command-line tools signed in to the person's account (name, kind, workspace, connected, last used), each disconnected after a confirm. A server that does not say which sessions are tools: the section is not shown. The demo app has it under Settings → Security.
 - **Social sign-in.** "Create an account with Google" (or the provider used) after a social sign-in with no account, when the app takes sign-ups; named messages for Microsoft's "who can sign in" and its setup errors; "<Provider> is now connected to your account" after linking.
+
+- **Email links open on a page with one button, and nothing is used until it is pressed.** The sign-up and sign-in link pages look at the link with `links.preview` and show one button ("Confirm my email", "Sign in"), so a mail scanner that opens the link first spoils nothing; the password and passkey pages use the link only when their own button is pressed. A used or expired link says so, with a way to get a new one. The link format stays `#bridge=<step>&token=<secret>`, and links sent before keep working. The pages tell the browser not to pass their address on to other sites.
+- **The terms line on sign-up.** When the app's sign-in options list `signUpNotice`, `<SignUpForm>` (and an invite's sign-up) shows "By continuing you accept [app]'s Terms of Service and Privacy Policy" under the form, linked to the app's own pages, in the app's language. `<TermsNotice>` is there for forms of your own. Nothing is shown when the app switched the line off or has only placeholder pages.
+- **Emails come in the language of the screen.** Sign-up, sign-in link, password recovery and passkey setup requests carry the app's `locale` (English when none is set), so Bridge writes the email in it.
+- **Signing out keeps people in the app, or where you choose.** `<SignOutButton>` and `logout()` sign out here, in every tab and at Bridge, then go where the app's settings on Bridge say (its sign-out address, or Bridge's sign-in page when its users sign in there; else the app's own sign-in page, `auth.afterSignOut`), to `redirectTo` (only this page's address or one of the app's browser origins as Bridge lists them, with no list in the app's code: `auth.appOrigins` is deprecated and read for one more release; any other address is refused and the default is used), or stay (`silent`: no page reload, your page shows its own signed-out view). The sign-out event reaches everything that listens in every case. The guides use the new options.
+- **Phone number fields have a country picker.** `<PhoneInput>` shows the country's flag (an image, so it shows on Windows too) and calling code next to the number; clicking it opens every country with a search (by name, English name, country code or a calling code such as `+44`). The country to start on comes only from the browser's language and region settings, never from a location. A number is typed with or without the leading 0 and saved as the full international number; a number pasted with `+` switches the flag; a number that cannot exist for the chosen country is caught before it is saved or a code is sent. The profile form and the phone setup of the text-message second step (`<SecondStepForm>`) use it. New dependencies: `libphonenumber-js` and `country-flag-icons` (the flags load only when the picker is used).
+- **The email typed on sign-in carries to Forgot password.** It shows in the field there and can be changed; opening Forgot password directly shows an empty field, and the email is never put in the web address (`carryEmail` / `takeCarriedEmail` for sign-in pages of your own).
+- **Enter submits every sign-in form, once.** The forms that let a second press through while they were sending (the password step of an email link, the profile form) now stop it, and a test holds every end-user screen, the second step's code, backup-code and phone forms included: each field is in a form with a submit button, and nothing submits by itself.
+
 
 ## [1.0.0-alpha.19] - Unreleased
 

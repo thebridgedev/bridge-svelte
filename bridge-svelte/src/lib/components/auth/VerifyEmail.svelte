@@ -23,6 +23,7 @@
   import { getBridge, peekConfig } from '../../core/client.js';
   import type { BridgeMessages } from '../../core/config.js';
   import { errorMessage, translator } from '../../core/i18n.js';
+  import { previewLink } from '../../core/link-preview.js';
   import { announceSignUpFinished } from '../../core/link-relay.js';
   import AuthFormWrapper from '../shared/AuthFormWrapper.svelte';
   import Alert from '../shared/Alert.svelte';
@@ -30,6 +31,8 @@
   import PasswordInput from '../shared/PasswordInput.svelte';
   import PasswordStrength from '../shared/PasswordStrength.svelte';
   import WorkspaceChooser from './WorkspaceChooser.svelte';
+  import LinkConfirm from './LinkConfirm.svelte';
+  import LinkGone from './LinkGone.svelte';
   import SecondStepForm from './SecondStepForm.svelte';
   import { takeEmailLink } from './email-link.js';
   import { bounded, handOff, heldReturn, leave } from './finish-link.js';
@@ -52,6 +55,9 @@
   const authBase = config?.authBase ?? '/auth';
 
   type State =
+    | { step: 'checking' }
+    | { step: 'confirm'; token: string }
+    | { step: 'gone'; state: 'used' | 'expired' }
     | { step: 'working' }
     | { step: 'return'; url: string }
     | { step: 'signed-in'; to: string }
@@ -60,7 +66,7 @@
     | { step: 'failed'; message: string; kind: string | null }
     | { step: 'already'; then: () => void }
     | { step: 'password'; token: string; error: string | null; sending: boolean; leaked?: string };
-  let view = $state<State>({ step: 'working' });
+  let view = $state<State>({ step: 'checking' });
   /** A repeat sign-up at the workspace limit signed the person in (no workspace was made). */
   let already = $state(false);
   let rules = $state<SignInOptions['password']>(undefined);
@@ -85,11 +91,12 @@
 
   async function choosePassword(event: SubmitEvent) {
     event.preventDefault();
+    if (view.step !== 'password' || view.sending) return;
     await sendPassword(false);
   }
 
   async function sendPassword(acceptLeaked: boolean) {
-    if (view.step !== 'password') return;
+    if (view.step !== 'password' || view.sending) return;
     const link = view.token;
     view = { ...view, sending: true, error: null };
     try {
@@ -147,8 +154,18 @@
       view = { step: 'failed', message: t('verify.missingLink'), kind: null };
       return;
     }
-    void start(found);
+    // One button first: nothing is used up until it is pressed, so a mail scanner spoils nothing.
+    void previewLink(found).then((state) => {
+      view = state === 'open' ? { step: 'confirm', token: found } : { step: 'gone', state };
+    });
   });
+
+  function confirm() {
+    if (view.step !== 'confirm') return;
+    const found = view.token;
+    view = { step: 'working' };
+    void start(found);
+  }
 
   async function start(found: string) {
     try {
@@ -174,7 +191,18 @@
   }
 </script>
 
-{#if view.step === 'working'}
+{#if view.step === 'checking'}
+  <AuthFormWrapper heading={null} class={className} {style} data-bridge-verify-email="checking" {...rest}>
+    <div class="bridge-auth-settling" data-bridge-auth-settling>
+      <Spinner size={24} />
+      <span>{t('link.checking')}</span>
+    </div>
+  </AuthFormWrapper>
+{:else if view.step === 'confirm'}
+  <LinkConfirm heading={t('signup.heading')} {headingSnippet} label={t('link.button.verifyEmail')} onconfirm={confirm} {messages} class={className} {style} data-bridge-verify-email="confirm" {...rest} />
+{:else if view.step === 'gone'}
+  <LinkGone heading={t('signup.heading')} {headingSnippet} state={view.state} href={`${authBase}/sign-up`} {messages} class={className} {style} data-bridge-verify-email={view.state} {...rest} />
+{:else if view.step === 'working'}
   <AuthFormWrapper heading={null} class={className} {style} data-bridge-verify-email="working" {...rest}>
     <div class="bridge-auth-settling" data-bridge-auth-settling>
       <Spinner size={24} />

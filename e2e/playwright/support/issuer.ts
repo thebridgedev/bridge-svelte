@@ -20,7 +20,9 @@ export interface Person {
 	readonly managedBy?: string;
 	/** The app's own fields on the profile; `editable: false` is read-only there. The local issuer only. */
 	readonly customFields?: readonly { readonly label: string; readonly userLabel?: string; readonly type: string; readonly regex?: string; readonly value: string | null; readonly editable?: boolean }[];
-	readonly workspaces?: readonly { readonly id: string; readonly name: string; readonly role?: string }[];
+		readonly workspaces?: readonly { readonly id: string; readonly name: string; readonly role?: string; readonly mfa?: boolean }[];
+	/** The phone a workspace's text-message second step sends its code to; none: the person sets one up first. */
+	readonly phone?: string;
 }
 
 export interface TestIssuer {
@@ -58,6 +60,8 @@ export interface TestIssuer {
 	signedInLongAgo(): Promise<void>;
 	/** Marks these passwords as found in a public leak, with the app on Warn or Refuse (TBP-85). The local issuer only. */
 	leakPasswords?(passwords: readonly string[], mode: 'warn' | 'refuse'): Promise<void>;
+	/** The last second-step code texted to a phone (full international number). The local issuer only. */
+	lastText(phone: string): Promise<string>;
 }
 
 class LocalIssuer implements TestIssuer {
@@ -108,6 +112,9 @@ class LocalIssuer implements TestIssuer {
 	}
 	async requireCheckoutReturnOn(origins: readonly string[] | null) {
 		await this.call('/checkout-return-on', { origins });
+	}
+	async lastText(phone: string) {
+		return ((await this.call(`/text?${new URLSearchParams({ to: phone })}`)) as { code: string }).code;
 	}
 	async settlePayment() {
 		await this.call('/settle-payment', {});

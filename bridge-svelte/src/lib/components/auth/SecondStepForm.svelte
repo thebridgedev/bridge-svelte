@@ -20,6 +20,7 @@
   import CodeInput from '../shared/CodeInput.svelte';
   import QrCode from '../shared/QrCode.svelte';
   import RecoveryCodes from '../shared/RecoveryCodes.svelte';
+  import PhoneInput from '../shared/PhoneInput.svelte';
 
   type Waiting = Extract<SignInStep, { next: 'second_step' } | { next: 'second_step_setup' }>;
   type Asking = Extract<Waiting, { next: 'second_step' }>;
@@ -45,6 +46,8 @@
   /** What the form shows: the code, the list of other ways, a recovery code, today's backup code, or the phone setup. */
   let view = $state<'code' | 'ways' | 'recovery' | 'backup' | 'phone'>('code');
   let remember = $state(false);
+  /** True while the phone field holds a number that cannot exist for its country. */
+  let phoneInvalid = $state(false);
   let loading = $state(false);
   let failure = $state<string | null>(null);
   let spent = $state(false);
@@ -128,10 +131,10 @@
       {/if}
     {:else}
       <p class="bridge-step-desc">{t('secondStep.setupIntro')}</p>
-      <form onsubmit={(event) => { event.preventDefault(); void run(() => settingUp.setUp(phone.trim())); }}>
+      <form onsubmit={(event) => { event.preventDefault(); if (phoneInvalid) { failure = t('phone.invalid'); return; } void run(() => settingUp.setUp(phone.trim())); }}>
         <div class="bridge-form-group">
           <label for="second-step-phone">{t('field.phone')}</label>
-          <input id="second-step-phone" type="tel" autocomplete="tel" placeholder="+46 70 123 45 67" required bind:value={phone} disabled={loading} />
+          <PhoneInput id="second-step-phone" bind:value={phone} bind:invalid={phoneInvalid} disabled={loading} {messages} />
         </div>
         <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !phone.trim()}>
           {#if loading}<Spinner size={16} />{/if} {t('secondStep.sendCode')}

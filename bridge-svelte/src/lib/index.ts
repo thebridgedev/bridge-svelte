@@ -29,6 +29,10 @@ export type { Quota, QuotaHandle, QuotaLevel, QuotaState } from './core/quota.js
 // Flags
 export { canManageBilling, canManageTeam, flag, flagReason, requireFlag, useFlag } from './core/flags.js';
 
+// Signing out
+export { logout } from './core/logout.js';
+export type { LogoutOptions, LogoutResult } from '@nebulr-group/bridge-auth-core';
+
 // Calling your API
 export { bridgeFetch } from './core/fetch.js';
 export { closeUpgrade, onBridgeQuotaExceeded, openUpgrade, parseQuotaRefusal, readPaymentRequired, upgradeRequest } from './core/upgrade.js';
@@ -37,6 +41,9 @@ export type { BridgeQuotaRefusal, UpgradeDialogProps, UpgradeRequest } from './c
 // Confirming it is you
 export { cancelRecheck, confirmItIsYou, recheckRequest, withRecheck } from './core/recheck.js';
 export type { RecheckRequest } from './core/recheck.js';
+
+// What one sign-in screen hands to the next, for sign-in pages of your own
+export { carryEmail, takeCarriedEmail } from './core/carry.js';
 
 // Hand-off mode
 export { handoffSignIn, readHandoff, returnToProgram } from './core/handoff.js';
@@ -101,6 +108,8 @@ export { default as InviteDialog } from './components/team/InviteDialog.svelte';
 export { default as EditMemberDialog } from './components/team/EditMemberDialog.svelte';
 export { default as ConfirmDialog } from './components/team/ConfirmDialog.svelte';
 export { default as WorkspaceForm } from './components/team/WorkspaceForm.svelte';
+export { default as TermsNotice } from './components/shared/TermsNotice.svelte';
+export { default as PhoneInput } from './components/shared/PhoneInput.svelte';
 export { default as ProfileForm } from './components/team/ProfileForm.svelte';
 export { default as BridgeBillingRoutes } from './components/billing/BridgeBillingRoutes.svelte';
 export { default as PlanPicker } from './components/billing/PlanPicker.svelte';

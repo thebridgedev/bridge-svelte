@@ -46,6 +46,7 @@
   import PasswordInput from '../shared/PasswordInput.svelte';
   import PasswordChecklist from '../shared/PasswordChecklist.svelte';
   import { checklistMet, checklistOf } from '../../core/password-rules.js';
+  import TermsNotice from '../shared/TermsNotice.svelte';
   import SocialButtons from './SocialButtons.svelte';
   import BotCheck from './BotCheck.svelte';
   import PasswordStrength from '../shared/PasswordStrength.svelte';
@@ -346,6 +347,7 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
+    if (loading) return;
     await send(false);
   }
 
@@ -571,6 +573,7 @@
         {messages}
       />
     {/if}
+    <TermsNotice notice={options?.signUpNotice} appName={options?.app.name} {messages} />
     {#if footer}
       {@render footer()}
     {:else if showLoginLink}

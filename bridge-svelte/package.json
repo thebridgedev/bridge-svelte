@@ -62,7 +62,9 @@
 	"dependencies": {
 		"@nebulr-group/bridge-auth-core": "1.0.0-alpha.16",
 		"@zxcvbn-ts/core": "3.0.4",
-		"@zxcvbn-ts/language-common": "3.0.4"
+		"@zxcvbn-ts/language-common": "3.0.4",
+		"country-flag-icons": "^1.6.20",
+		"libphonenumber-js": "^1.13.17"
 	},
 	"devDependencies": {
 		"@sveltejs/kit": "^2.16.0",

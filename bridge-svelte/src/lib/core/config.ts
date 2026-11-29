@@ -15,7 +15,12 @@ export type FlagRequirement = string | { readonly any: readonly string[] } | { r
 export interface RouteRule {
 	/** An exact path, a path with `*` wildcards (`/docs/*`), or a RegExp. */
 	readonly match: string | RegExp;
-	/** Open to visitors. Without it, `defaultAccess` decides. */
+	/**
+	 * Open to visitors. Without it, `defaultAccess` decides. A public page with no `featureFlag` shows at once: it waits for
+	 * nothing the sign-in startup does (the stored sign-in, its renewal, flag results), so it is the faster choice for
+	 * marketing and landing pages. Without the mark a page is still never broken by a sign-in problem: the visitor is
+	 * taken as signed out.
+	 */
 	readonly public?: boolean;
 	/**
 	 * Flags the route needs. A flag's rule says why it is on: a privilege, a
@@ -44,8 +49,17 @@ export interface BridgeConfig {
 		readonly base?: string;
 		/** Where a person lands after signing in, when no return address was kept. @default '/' */
 		readonly afterSignIn?: string;
-		/** Where a person lands after signing out. @default the sign-in page */
+		/**
+		 * The app's own sign-in page, where a person lands after signing out when Bridge names no page for it. Bridge
+		 * names one when the app lists a sign-out address in its settings, or its users sign in on Bridge's pages.
+		 * @default the sign-in page
+		 */
 		readonly afterSignOut?: string;
+		/**
+		 * @deprecated Not needed: a sign-out may send a person to the app's browser origins as Bridge lists them, read
+		 * from Bridge. Still read for one release: the origins listed here are allowed too.
+		 */
+		readonly appOrigins?: readonly string[];
 	};
 	/** The query parameter that carries the page to return to after sign-in. @default 'redirectUri' */
 	readonly returnToParam?: string;
@@ -162,6 +176,7 @@ export interface ResolvedConfig {
 	readonly authBase: string;
 	readonly afterSignIn: string;
 	readonly afterSignOut: string;
+	readonly appOrigins: readonly string[];
 	readonly returnToParam: string;
 	readonly locale: string | undefined;
 	readonly messages: BridgeMessages;
@@ -234,6 +249,7 @@ export function resolveConfig(config: BridgeConfig, envIssuer: string | undefine
 		authBase,
 		afterSignIn: config.auth?.afterSignIn ?? '/',
 		afterSignOut: config.auth?.afterSignOut ?? `${authBase}/sign-in`,
+		appOrigins: config.auth?.appOrigins ?? [],
 		returnToParam: config.returnToParam ?? 'redirectUri',
 		locale: config.locale,
 		messages: config.messages ?? {},

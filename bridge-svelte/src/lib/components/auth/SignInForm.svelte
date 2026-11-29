@@ -11,10 +11,13 @@
   passkeys in its autofill list, where the browser supports it; the button
   stays for a phone or a security key. The social providers the app offers
   show as "Continue with …" buttons; the provider's answer comes back to this
-  page and is finished here. A workspace that requires a second step asks for
-  the code texted to the person's phone (or a number to set up first, then
-  shows the backup code once). Other methods (email codes, company login)
-  arrive as new sign-in steps and join the same way.
+  page and is finished here. On an app set to codes, "Email me a code" takes
+  the place of the link: a code screen with the address partly hidden, a new
+  code after 60 seconds and "Wrong email?". A sign-in that needs a second step
+  asks for it (an authenticator app, an email code, a text, a recovery code,
+  or a way to set up first). An expired password says a link to choose a new
+  one is on its way. Other methods (company login) arrive as new sign-in
+  steps and join the same way.
 
   Login security: a suspended person is told so, with the app's support
   contact; a password found in a public data leak is flagged after signing
@@ -25,12 +28,13 @@
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { onDestroy, onMount } from 'svelte';
-  import { handOff } from './finish-link.js';
+  import { continueOnAppPage, handOff, heldReturn } from './finish-link.js';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { isBridgeError, readReturnTo, takeSocialReturn, type SignInOptions, type SignInStep, type WorkspaceChoice } from '@nebulr-group/bridge-auth-core';
+  import { emailConfirmationOf, hostedPageRedirect, isBridgeError, isPasswordChangeRequired, isPasswordExpired, passkeyHandOver, readReturnTo, takeCompanyReturn, takeSocialReturn, type CompanyLinkRequired, type EmailCodeStep, type SignInOptions, type SignInStep, type SocialProvider, type WorkspaceChoice } from '@nebulr-group/bridge-auth-core';
   import { get } from 'svelte/store';
   import { getBridge, peekConfig, takeEndedReason } from '../../core/client.js';
+  import { holdSignInPage } from '../../core/guard.js';
   import { session } from '../../core/stores.js';
   import type { BridgeMessages } from '../../core/config.js';
   import { errorMessage, translator } from '../../core/i18n.js';
@@ -39,12 +43,15 @@
   import Spinner from '../shared/Spinner.svelte';
   import PasswordInput from '../shared/PasswordInput.svelte';
   import WorkspaceChooser from './WorkspaceChooser.svelte';
+  import ReturnContinue from './ReturnContinue.svelte';
   import SocialButtons from './SocialButtons.svelte';
   import SecondStepForm from './SecondStepForm.svelte';
   import CheckYourEmail from './CheckYourEmail.svelte';
   import LeakedPasswordStep from './LeakedPasswordStep.svelte';
   import { supportLink } from '../../core/login-security.js';
-  import { holdSignInPage } from '../../core/sign-in-hold.js';
+  import { holdSignInPage as holdForLeak } from '../../core/sign-in-hold.js';
+  import EmailCodeScreen from './EmailCodeScreen.svelte';
+  import PasskeyOffer from './PasskeyOffer.svelte';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** Heading on the credentials step. @default the shared "Log in to your account" copy; `null` for none */
@@ -105,19 +112,45 @@
   let options = $state<SignInOptions | null>(null);
   let choice = $state<{ workspaces: readonly WorkspaceChoice[]; choose: (id: string) => Promise<SignInStep> } | null>(null);
   let settled = $state(false);
+  /** A finished sign-in whose return to the person's own machine waits for a click (a Continue button). */
+  let heldBack = $state<string | null>(null);
+  /** The right password that no longer meets the app's rules: a link to choose a new one was emailed. */
+  let mustChoose = $state<'asked' | 'expired' | 'resent' | null>(null);
+  /** On an app set to codes: the code emailed to sign in with, waiting to be typed. */
+  let codeStep = $state<EmailCodeStep<SignInStep> | null>(null);
   /** The second step, while it waits for its code or a number. */
   let second = $state<Extract<SignInStep, { next: 'second_step' } | { next: 'second_step_setup' }> | null>(null);
   /** A social sign-up whose address the provider did not confirm: the address Bridge emailed its own link to. */
   let checkEmail = $state<string | null>(null);
   const social = $derived(options?.social ?? []);
   const support = $derived(failureKind === 'suspended' ? supportLink(options?.supportContact) : null);
+  /** A social sign-in found no account for the address: the provider, for a one-click "Create an account with …". */
+  let noAccountWith = $state<SocialProvider | null>(null);
+  const PROVIDERS: readonly SocialProvider[] = ['google', 'linkedin', 'facebook', 'github', 'azure', 'apple'];
+  /** A provider the person tried first was linked as this sign-in finished: shown once, before going on. */
+  let linkedName = $state<string | null>(null);
+  /** "Sign in with SSO": shown when the app has a company login on; asks only for the work email. */
+  const companyOffered = $derived(options?.companyLogin === true);
+  let ssoMode = $state(false);
+  /** The finished step the "now connected" notice waits on: its Continue goes on with it (to the app, on the hosted page). */
+  let afterLinked: SignInStep | null = null;
+  // While a sign-in is under way here, or its "now connected" notice shows, the person is signed in already: the page
+  // stays until the form itself goes on (the guard would otherwise leave it for the app before the notice is read).
+  // Held while signing in, while a provider now connected is said, and while a passkey is offered (TBP-536).
+  $effect(() => holdSignInPage(loading || linkedName !== null || offering));
+  onDestroy(() => holdSignInPage(false));
 
   const signUpShown = $derived(showSignupLink ?? options?.signUp ?? true);
   const passwordOffered = $derived(options === null || options.methods.includes('password'));
   const linkOffered = $derived(options !== null && options.methods.includes('magicLink'));
+  /** The app proves addresses with a code, not a link: "Email me a code". */
+  const codeOffered = $derived(linkOffered && emailConfirmationOf(options) === 'code');
   let passkeySupported = $state(false);
+  /** Signed in: a passkey is offered before going on, when Bridge says so (TBP-536). */
+  let offering = $state(false);
   let setupLinkSent = $state(false);
   const passkeysOffered = $derived(passkeySupported && options !== null && options.methods.includes('passkeys'));
+  const passkeyHandOverTo = (error: unknown) => passkeyHandOver(error);
   const emailAutocomplete = $derived(passkeysOffered ? 'username webauthn' : 'username');
   let autofillStarted = false;
 
@@ -129,7 +162,9 @@
     try {
       await follow(await bridge.passkeys.signIn({ autofill: true, ...(workspace ? { workspace } : {}) }));
     } catch (error) {
-      if (!isBridgeError(error, 'cancelled')) fail(error);
+      // Bridge's own page cannot offer a passkey (it belongs to the app's page): waiting for the list ends quietly.
+      // A browser that refuses the app's passkey domain on this page (related origins it does not support) waits quietly too.
+      if (!isBridgeError(error, 'cancelled') && !isBridgeError(error, 'origin-not-allowed') && passkeyHandOverTo(error) === null) fail(error);
     }
   }
 
@@ -140,6 +175,14 @@
     if (ended === 'session-ended') notice = t('session.ended');
     if (ended === 'access-removed') notice = t('session.accessRemoved');
     const bridge = getBridge();
+    // Back from the company's login, or sent by its portal to start one: finished, or started, here.
+    const company = takeCompanyReturn();
+    if (company !== null) {
+      loading = true;
+      ('start' in company ? bridge.companyLogin.start({ connection: company.start }).then((url) => { settled = true; location.assign(url); }) : bridge.companyLogin.finish(company).then((step) => (step.done === false && step.next === 'link_required' ? linkFirst(step) : follow(step))))
+        .catch((error: unknown) => fail(error))
+        .finally(() => (loading = false));
+    }
     // Back from a social provider: its answer finishes here, in the browser that started.
     const answer = takeSocialReturn();
     if (answer !== null) {
@@ -147,13 +190,32 @@
       bridge.social
         .finish(answer)
         .then(follow)
-        .catch((error: unknown) => (isBridgeError(error, 'cancelled') ? (notice = t('passkey.cancelled')) : fail(error)))
+        .catch((error: unknown) => {
+          if (isBridgeError(error, 'cancelled')) notice = t('passkey.cancelled');
+          // No account for the address: one click makes one with the same provider, when the app takes sign-ups.
+          else if (isBridgeError(error) && error.code === 'no_account' && PROVIDERS.includes(error.reason as SocialProvider)) {
+            noAccountWith = error.reason as SocialProvider;
+            notice = t('social.noAccount');
+          } else fail(error);
+        })
         .finally(() => (loading = false));
     }
     bridge.signIn
       .options()
       .then(async (found) => {
         options = found;
+        // Bridge's own page, opened for an app whose users sign in in the app, with no sign-in request: on to the app's
+        // sign-in page. A request (an app, a program, an assistant) is always signed in here.
+        // Back from a company's login or a social provider, the request this page signs in for is held at Bridge with the
+        // answer (the page no longer holds it): the finish goes on here, never sent to the app's own sign-in page meanwhile.
+        if (config?.signInRequests && company === null && answer === null) {
+          const away = hostedPageRedirect(found, location.href, (await bridge.request.current()) !== null);
+          if (away !== null) {
+            settled = true;
+            location.replace(away);
+            return;
+          }
+        }
         if (!found.methods.includes('passkeys')) return;
         passkeySupported = await bridge.passkeys.supported();
         if (passkeySupported) void startAutofill();
@@ -164,6 +226,7 @@
   onDestroy(() => {
     releaseHold?.();
     releaseHold = null;
+    holdSignInPage(false);
     // An autofill wait must not outlive the form.
     if (autofillStarted) void getBridge().passkeys.cancel();
   });
@@ -178,7 +241,14 @@
       await follow(await getBridge().passkeys.signIn({ ...(email.trim() ? { email: email.trim() } : {}), ...(workspace ? { workspace } : {}) }));
     } catch (error) {
       if (isBridgeError(error, 'cancelled')) notice = t('passkey.cancelled');
-      else fail(error);
+      // On Bridge's own page a passkey belongs to the app's sign-in page: the person is taken there.
+      else if (continueOnAppPage(error)) notice = t('passkey.handover');
+      // Bridge's page with related origins (TBP-873) in a browser that does not support them (Firefox): the browser refuses
+      // the app's passkey domain here, and the person goes on to the app's own sign-in page, as without them.
+      else if (isBridgeError(error, 'origin-not-allowed') && config?.signInRequests && options?.signIn?.url && /^https:\/\//.test(options.signIn.url)) {
+        notice = t('passkey.handover');
+        location.assign(options.signIn.url);
+      } else fail(error);
     } finally {
       loading = false;
     }
@@ -199,7 +269,17 @@
     }
   }
 
+  /** Signed in. Where the app offers passkeys, Bridge is asked first whether to offer one (TBP-536); then on. */
   function finish() {
+    if (!offering && options?.passkeyOffer !== undefined && passkeySupported) {
+      offering = true;
+      return;
+    }
+    goOn();
+  }
+
+  function goOn() {
+    offering = false;
     settled = true;
     if (onSignIn) {
       onSignIn();
@@ -221,11 +301,38 @@
     failure = errorMessage(error, t, 'login.error.invalidCredentials');
   }
 
+  /** Sends the browser to the company's login: by the work email typed, or for a workspace that requires it. */
+  async function startCompany(input: { email: string } | { workspace: string }) {
+    if (loading) return;
+    failure = null;
+    notice = null;
+    loading = true;
+    try {
+      const url = await getBridge().companyLogin.start(input);
+      settled = true;
+      location.assign(url);
+    } catch (error) {
+      if (isBridgeError(error) && error.code === 'no_company_login') failure = t('company.none');
+      else fail(error);
+    } finally {
+      loading = false;
+    }
+  }
+
+  /** An account already holds the address: sign in the usual way once, and the company's login is linked then. */
+  function linkFirst(step: CompanyLinkRequired) {
+    second = null;
+    choice = null;
+    ssoMode = false;
+    email = step.email;
+    notice = t('company.linkFirst', { company: step.name });
+  }
+
   async function follow(step: SignInStep) {
     // Signed in with a password from a public leak, on Warn: offer to change it before going on.
     if (step.done && step.passwordLeaked === true && leaked === null) {
       releaseHold?.();
-      releaseHold = holdSignInPage();
+      releaseHold = holdForLeak();
       second = null;
       choice = null;
       leaked = { mode: 'warn', then: () => void followAfterLeak(step) };
@@ -238,7 +345,18 @@
     leaked = null;
     releaseHold?.();
     releaseHold = null;
-    if (handOff(step)) {
+    // A provider the person tried first is now linked to this account: said once, before anything else, the hosted
+    // page's hand-off to the app included. Continue then goes on with the same step.
+    if (step.done && step.linked !== undefined && afterLinked === null) {
+      afterLinked = step;
+      linkedName = step.linked.name;
+      return;
+    }
+    const held = heldReturn(step);
+    if (held !== null) {
+      heldBack = held;
+      settled = true;
+    } else if (handOff(step)) {
       settled = true;
     } else if (step.done) {
       finish();
@@ -265,6 +383,23 @@
     try {
       await follow(await getBridge().signIn.start({ email: email.trim(), password, ...(workspace ? { workspace } : {}) }));
     } catch (error) {
+      // The password is right, but the app's rules changed: a link to choose a new one is on its way.
+      // An expired password says so; either way the link is on its way.
+      if (isPasswordChangeRequired(error)) mustChoose = isPasswordExpired(error) ? 'expired' : 'asked';
+      else fail(error);
+    } finally {
+      loading = false;
+    }
+  }
+
+  /** Sends the link to choose a new password again. The answer is the same whether or not the address has an account. */
+  async function resendChoose() {
+    if (loading || !email.trim()) return;
+    loading = true;
+    try {
+      await getBridge().password.forgot(email.trim());
+      mustChoose = 'resent';
+    } catch (error) {
       fail(error);
     } finally {
       loading = false;
@@ -279,8 +414,11 @@
     notice = null;
     loading = true;
     try {
-      await getBridge().magicLink.start(email.trim());
-      linkSent = true;
+      if (codeOffered) codeStep = await getBridge().emailCode.request(email.trim());
+      else {
+        await getBridge().magicLink.start(email.trim());
+        linkSent = true;
+      }
     } catch (error) {
       fail(error);
     } finally {
@@ -290,6 +428,12 @@
 
   async function choose(id: string) {
     if (choice === null) return;
+    // A workspace that requires its company login: this sign-in goes through it for that workspace.
+    if (choice.workspaces.find((each) => each.id === id)?.needs === 'required_connection') {
+      choice = null;
+      await startCompany({ workspace: id });
+      return;
+    }
     try {
       await follow(await choice.choose(id));
     } catch (error) {
@@ -299,7 +443,27 @@
   }
 </script>
 
-{#if settled}
+{#if offering}
+  <PasskeyOffer onDone={goOn} {messages} class={className} {style} />
+{:else if linkedName !== null}
+  <AuthFormWrapper heading={null} class={className} {style} data-bridge-sign-in-step="linked" {...rest}>
+    <Alert variant="success">{t('social.linked', { provider: linkedName })}</Alert>
+    <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-linked-continue onclick={() => { linkedName = null; const step = afterLinked; if (step === null) finish(); else void followAfterLeak(step); }}>{t('secondStep.continue')}</button>
+  </AuthFormWrapper>
+{:else if heldBack !== null}
+  <ReturnContinue url={heldBack} {messages} class={className} {style} {...rest} />
+{:else if mustChoose !== null}
+  <AuthFormWrapper heading={t('login.passwordChangeHeading')} class={className} {style} data-bridge-sign-in-step="password-change" {...rest}>
+    {#if failure}<Alert variant="error">{failure}</Alert>{/if}
+    <Alert variant="info">{mustChoose === 'resent' ? t('login.passwordChangeSent') : mustChoose === 'expired' ? t('login.passwordExpired') : t('login.passwordChange')}</Alert>
+    <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-password-change-resend onclick={resendChoose} disabled={loading}>
+      {#if loading}<Spinner size={16} />{/if} {t('login.passwordChangeResend')}
+    </button>
+    <div class="bridge-form-footer">
+      <a href={forgotPasswordHref ?? `${authBase}/forgot-password`} class="bridge-link">{t('login.forgotPassword')}</a>
+    </div>
+  </AuthFormWrapper>
+{:else if settled}
   <AuthFormWrapper heading={null} class={className} {style} {...rest}>
     <div class="bridge-auth-settling" data-bridge-auth-settling>
       <Spinner size={24} />
@@ -310,6 +474,32 @@
   <LeakedPasswordStep email={email.trim()} mode={leaked.mode} onNotNow={() => leaked?.then?.()} class={className} {style} {messages} />
 {:else if checkEmail !== null}
   <CheckYourEmail email={checkEmail} {onSignIn} class={className} {style} {messages} />
+  <!-- Link required (D24): an address that already has an account signs in the way it always does, here, on this page and
+       its sign-in request, so the provider tried first is linked as the sign-in finishes. -->
+  <p class="bridge-step-desc" data-bridge-check-email-sign-in>
+    {t('signup.loginPrompt')} <button type="button" class="bridge-link" onclick={() => (checkEmail = null)}>{t('signup.loginLink')}</button>
+  </p>
+{:else if codeStep}
+  <EmailCodeScreen
+    email={codeStep.email}
+    resendIn={codeStep.resendIn}
+    verify={async (code) => {
+      if (codeStep === null) return;
+      const next = await codeStep.verify(code);
+      codeStep = null;
+      await follow(next);
+    }}
+    resend={async () => {
+      if (codeStep === null) return 60;
+      codeStep = await codeStep.resend();
+      return codeStep.resendIn;
+    }}
+    onBack={() => (codeStep = null)}
+    class={className}
+    {style}
+    {messages}
+    data-bridge-sign-in-step="email-code"
+  />
 {:else if second}
   <SecondStepForm step={second} onStep={(next) => void follow(next)} class={className} {style} {messages} />
 {:else if choice}
@@ -335,7 +525,21 @@
         {/if}
       </Alert>
     {/if}
-    {#if setupLinkSent}
+    {#if ssoMode}
+      <form onsubmit={(event) => { event.preventDefault(); void startCompany({ email: email.trim() }); }} data-bridge-sso-form>
+        <p class="bridge-step-desc">{t('company.emailPrompt')}</p>
+        <div class="bridge-form-group">
+          <label for="login-sso-email">{t('field.email')}</label>
+          <input id="login-sso-email" type="email" autocomplete="username" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} />
+        </div>
+        <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-sso-continue disabled={loading || !email.trim()}>
+          {#if loading}<Spinner size={16} />{/if} {t('company.continue')}
+        </button>
+        <div class="bridge-forgot-row">
+          <button type="button" class="bridge-link" data-bridge-sso-back onclick={() => { ssoMode = false; failure = null; }}>{t('company.back')}</button>
+        </div>
+      </form>
+    {:else if setupLinkSent}
       <Alert variant="info">{t('passkey.setupLinkSent')}</Alert>
     {:else if linkSent}
       <Alert variant="info">{t('magicLink.sent')}</Alert>
@@ -377,7 +581,7 @@
         {#if linkOffered}
           <div class="bridge-divider" data-bridge-sign-in-or>{t('magicLink.or')}</div>
           <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-magic-link-send onclick={sendLink} disabled={loading || !email.trim()}>
-            {t('magicLink.send')}
+            {codeOffered ? t('magicLink.sendCode') : t('magicLink.send')}
           </button>
         {/if}
       </form>
@@ -396,7 +600,7 @@
           />
         </div>
         <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-magic-link-send disabled={loading || !email.trim()}>
-          {#if loading}<Spinner size={16} />{/if} {t('magicLink.send')}
+          {#if loading}<Spinner size={16} />{/if} {codeOffered ? t('magicLink.sendCode') : t('magicLink.send')}
         </button>
       </form>
     {:else if passkeysOffered}
@@ -408,7 +612,7 @@
       </form>
     {/if}
 
-    {#if passkeysOffered && !linkSent && !setupLinkSent}
+    {#if passkeysOffered && !linkSent && !setupLinkSent && !ssoMode}
       {#if passwordOffered || linkOffered}<div class="bridge-divider" data-bridge-sign-in-or>{t('magicLink.or')}</div>{/if}
       <button type="button" class="bridge-btn {passwordOffered || linkOffered ? 'bridge-btn-secondary' : 'bridge-btn-primary'}" data-bridge-passkey-sign-in onclick={signInWithPasskey} disabled={loading}>
         {t('passkey.signIn')}
@@ -418,7 +622,20 @@
       </div>
     {/if}
 
-    {#if social.length > 0 && !linkSent && !setupLinkSent}
+    {#if noAccountWith !== null && options?.signUp !== false && !linkSent && !setupLinkSent}
+      <div data-bridge-social-create>
+        <SocialButtons providers={[noAccountWith]} intent="sign-up" disabled={loading} label={(name) => t('social.createAccount', { provider: name })} onError={(message, error) => { failure = message; onError?.(error); }} {messages} />
+      </div>
+    {/if}
+
+    {#if companyOffered && !ssoMode && !linkSent && !setupLinkSent}
+      <div class="bridge-divider" data-bridge-sign-in-or>{t('magicLink.or')}</div>
+      <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-sso-sign-in onclick={() => { ssoMode = true; failure = null; notice = null; }} disabled={loading}>
+        {t('company.signIn')}
+      </button>
+    {/if}
+
+    {#if social.length > 0 && !linkSent && !setupLinkSent && !ssoMode}
       {#if passwordOffered || linkOffered || passkeysOffered}<div class="bridge-divider" data-bridge-sign-in-or>{t('magicLink.or')}</div>{/if}
       <SocialButtons providers={social} disabled={loading} onError={(message, error) => { failure = message; onError?.(error); }} {messages} />
     {/if}

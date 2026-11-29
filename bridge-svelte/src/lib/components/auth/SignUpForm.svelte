@@ -6,6 +6,17 @@
   lives in that tab only, says so). The answer is the same whether or not
   the address already has an account, so the form never says which.
 
+  On an app set to codes, the form asks for the address (and names) first:
+  Bridge emails a six-digit code, typed here on a code screen, and then, when
+  the app takes passwords, the person chooses one against the app's
+  checklist. The sign-up finishes signed in, in this tab.
+
+  Passkey first (TBP-862): on an app with passkeys, in a browser that can make
+  them, the step after the code is "Create a passkey", with "Set a password
+  instead" underneath (or, on an app without passwords, going on without one).
+  A passkey made here is the account's only credential: no password at all.
+  Where the browser cannot make passkeys, the password is asked as before.
+
   With `invite`, it signs the person up from an invite instead: the invite's
   link proved the address, so there is no email field and no email to wait
   for, and the person lands signed in, in the inviting workspace.
@@ -23,7 +34,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { isBridgeError, type SignInOptions } from '@nebulr-group/bridge-auth-core';
+  import { emailConfirmationOf, hostedPageRedirect, isBridgeError, type SignInOptions, type SignInStep, type SignUpCodeStep, type WorkspaceChoice } from '@nebulr-group/bridge-auth-core';
   import { getBridge, peekConfig } from '../../core/client.js';
   import type { BridgeMessages } from '../../core/config.js';
   import { errorMessage, translator } from '../../core/i18n.js';
@@ -33,10 +44,17 @@
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
   import PasswordInput from '../shared/PasswordInput.svelte';
+  import PasswordChecklist from '../shared/PasswordChecklist.svelte';
+  import { checklistMet, checklistOf } from '../../core/password-rules.js';
   import SocialButtons from './SocialButtons.svelte';
   import BotCheck from './BotCheck.svelte';
   import PasswordStrength from '../shared/PasswordStrength.svelte';
   import { botAnswer } from '../../core/login-security.js';
+  import EmailCodeScreen from './EmailCodeScreen.svelte';
+  import SecondStepForm from './SecondStepForm.svelte';
+  import WorkspaceChooser from './WorkspaceChooser.svelte';
+  import ReturnContinue from './ReturnContinue.svelte';
+  import { handOff, heldReturn } from './finish-link.js';
 
   /** Where a visit came from: campaign tags as strings, and the visitor's marketing consent (auth-core's sign-up attribution). */
   interface SignUpAttribution {
@@ -72,6 +90,12 @@
      */
     attribution?: SignUpAttribution | (() => SignUpAttribution | undefined);
     /**
+     * The sign-in request this page answers for a CLI or an assistant being connected, if any (a function is read when the
+     * form is sent). The address is then proved by an emailed code typed here, whatever the app's emails carry, so the
+     * sign-up works whichever device reads the email; the request is approved after, as before. Leave out for none.
+     */
+    connectRequest?: string | (() => string | undefined | null);
+    /**
      * The plan the new workspace starts on, by its key: a plan-specific sign-up link. Bridge applies it when the app
      * offers that plan, and otherwise ignores it. @default the page address's `signupPlan` (or `plan`), if any
      */
@@ -100,6 +124,7 @@
     showLoginLink = true,
     loginHref = undefined,
     attribution = undefined,
+    connectRequest = undefined,
     plan = undefined,
     currency = undefined,
     interval = undefined,
@@ -117,6 +142,11 @@
   function attributionOf(): { attribution?: SignUpAttribution } {
     const given = typeof attribution === 'function' ? attribution() : attribution;
     return given === undefined ? {} : { attribution: given };
+  }
+
+  function connectRequestOf(): { connectRequest?: string } {
+    const given = typeof connectRequest === 'function' ? connectRequest() : connectRequest;
+    return typeof given === 'string' && given !== '' ? { connectRequest: given } : {};
   }
 
   /** The plan to sign up for: the `plan` prop, else the address's `signupPlan` or `plan`, as plan-specific links name it. */
@@ -160,7 +190,115 @@
 
   const minLength = $derived(options?.password?.minLength ?? 8);
   /** An app that offers sign-in links only takes no password: the person signs in by link. */
-  const passwordOffered = $derived(options === null || options.methods.includes('password'));
+  const passwordTaken = $derived(options === null || options.methods.includes('password'));
+  /** An app set to codes: the address first, its code, then the password (when the app takes one). Never with an invite. */
+  const codeApp = $derived(!invite && options !== null && emailConfirmationOf(options) === 'code');
+  /** Whether the first form asks for the password: not on a code app, where it comes after the code. */
+  const passwordOffered = $derived(passwordTaken && !codeApp);
+  /** The sign-up's code, waiting to be typed; then the password it asks for; then the steps that follow. */
+  let codeStep = $state<SignUpCodeStep | null>(null);
+  let choosingPassword = $state(false);
+  /** The code was right, and the app and this browser can make passkeys: one first, or a password instead (TBP-862). */
+  let offeringPasskey = $state(false);
+  /** Whether to ask for a passkey first: the app offers passkeys and this browser can make them. */
+  async function passkeyFirst(): Promise<boolean> {
+    return options !== null && options.methods.includes('passkeys') && (await getBridge().passkeys.supported());
+  }
+  let after = $state<Extract<SignInStep, { next: 'second_step' } | { next: 'second_step_setup' }> | null>(null);
+  let choice = $state<{ workspaces: readonly WorkspaceChoice[]; choose: (id: string) => Promise<SignInStep> } | null>(null);
+  let heldBack = $state<string | null>(null);
+  let settled = $state(false);
+
+  /** Where a finished code sign-up goes: as a sign-in does (the request's return, a workspace, a second step, the app). */
+  function follow(step: SignInStep) {
+    const held = heldReturn(step);
+    if (held !== null) {
+      heldBack = held;
+      return;
+    }
+    if (handOff(step)) {
+      settled = true;
+      return;
+    }
+    if (step.done) {
+      settled = true;
+      if (onSignIn) onSignIn();
+      else void goto(config?.afterSignIn ?? '/', { invalidateAll: true });
+      return;
+    }
+    codeStep = null;
+    choosingPassword = false;
+    offeringPasskey = false;
+    if (step.next === 'workspace') choice = { workspaces: step.workspaces, choose: step.choose };
+    else if (step.next === 'second_step' || step.next === 'second_step_setup') after = step;
+  }
+
+  async function verifyCode(code: string) {
+    if (codeStep === null) return;
+    try {
+      follow(await codeStep.verify(code, undefined, { passkeyFirst: await passkeyFirst() }));
+    } catch (error) {
+      // The code was right: the address is proved, and a passkey comes next, or the password.
+      if (isBridgeError(error) && error.code === 'passkey_offered') {
+        offeringPasskey = true;
+        return;
+      }
+      if (isBridgeError(error) && error.code === 'password_required') {
+        choosingPassword = true;
+        return;
+      }
+      throw error;
+    }
+  }
+
+  /** Makes the new account's passkey on this device: signed up with it, no password. A closed dialog makes nothing. */
+  async function createPasskey() {
+    if (loading || codeStep === null) return;
+    failure = null;
+    loading = true;
+    try {
+      follow(await codeStep.createPasskey());
+    } catch (error) {
+      failure = isBridgeError(error, 'cancelled') || isBridgeError(error, 'not-supported') ? t('signup.passkeyFailed') : errorMessage(error, t, 'signup.passkeyFailed');
+      onError?.(error);
+    } finally {
+      loading = false;
+    }
+  }
+
+  /** On an app without passwords: signed up with neither; the person signs in by email next time. */
+  async function withoutPasskey() {
+    if (loading || codeStep === null) return;
+    failure = null;
+    loading = true;
+    try {
+      follow(await codeStep.finishWithoutPasskey());
+    } catch (error) {
+      failure = errorMessage(error, t, 'signup.error.create');
+      onError?.(error);
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function choosePassword(event: SubmitEvent) {
+    event.preventDefault();
+    if (loading || codeStep === null) return;
+    failure = null;
+    if (!checklistMet(checklistOf(options?.password, password, email.trim() || null))) {
+      failure = [...password.normalize('NFKC')].length < minLength ? t('password.tooShort', { count: minLength }) : t('rules.heading');
+      return;
+    }
+    loading = true;
+    try {
+      follow(await codeStep.choosePassword(password));
+    } catch (error) {
+      failure = errorMessage(error, t, 'signup.error.create');
+      onError?.(error);
+    } finally {
+      loading = false;
+    }
+  }
   // An invite is its own way in, whether or not the app takes sign-ups.
   const closed = $derived(!invite && options !== null && !options.signUp);
   /** The email link finished the sign-up in another tab of this browser (link-relay). */
@@ -188,9 +326,21 @@
 
   onMount(() => {
     openedAt = Date.now();
-    getBridge()
-      .signIn.options()
-      .then((found) => (options = found))
+    const bridge = getBridge();
+    bridge.signIn
+      .options()
+      .then(async (found) => {
+        // Bridge's own page, opened for an app whose users sign in in the app, with no sign-in request and no invite:
+        // on to the app's own sign-in page.
+        if (config?.signInRequests && !invite) {
+          const away = hostedPageRedirect(found, location.href, (await bridge.request.current()) !== null);
+          if (away !== null) {
+            location.replace(away);
+            return;
+          }
+        }
+        options = found;
+      })
       .catch(() => undefined);
   });
 
@@ -202,8 +352,8 @@
   async function send(acceptLeaked: boolean) {
     if (loading) return;
     failure = null;
-    if (passwordOffered && password.length < minLength) {
-      failure = t('password.tooShort', { count: minLength });
+    if (passwordOffered && !checklistMet(checklistOf(options?.password, password, email.trim() || null))) {
+      failure = [...password.normalize('NFKC')].length < minLength ? t('password.tooShort', { count: minLength }) : t('rules.heading');
       return;
     }
     loading = true;
@@ -224,7 +374,7 @@
       }
       // On Block, the bot check's answer (it waits a moment for one); without one Bridge refuses, and the form says so.
       const turnstileToken = botCheck === undefined ? '' : await bot.take();
-      await getBridge().signUp.start({
+      const started = await getBridge().signUp.start({
         email: address,
         ...secret,
         ...names,
@@ -235,9 +385,15 @@
         ...(workspace === 'ask' ? { workspace: workspaceName.trim() || true } : workspace ? { workspace: true } : {}),
         ...attributionOf(),
         ...planOf(),
+        ...connectRequestOf(),
       });
-      sentTo = address;
       onSent?.(address);
+      // An app set to codes: the code is typed here.
+      if ('verify' in started) {
+        codeStep = started;
+        return;
+      }
+      sentTo = address;
       // The email link opens in a new tab, which finishes the sign-up there and tells this one.
       if (config !== null && config !== undefined && stopRelay === null) stopRelay = onSignUpFinished(config.issuer, afterConfirmed);
     } catch (error) {
@@ -252,7 +408,74 @@
   }
 </script>
 
-{#if sentTo !== null}
+{#if heldBack !== null}
+  <ReturnContinue url={heldBack} {messages} class={className} {style} {...rest} />
+{:else if settled}
+  <AuthFormWrapper heading={null} class={className} {style} {...rest}>
+    <div class="bridge-auth-settling" data-bridge-auth-settling><Spinner size={24} /></div>
+  </AuthFormWrapper>
+{:else if after}
+  <SecondStepForm step={after} onStep={follow} class={className} {style} {messages} />
+{:else if choice}
+  <AuthFormWrapper heading={t('workspace.chooseHeading')} class={className} {style} data-bridge-sign-up-step="workspace" {...rest}>
+    <WorkspaceChooser workspaces={choice.workspaces} onChoose={async (id) => { if (choice) follow(await choice.choose(id)); }} {messages} />
+  </AuthFormWrapper>
+{:else if codeStep && offeringPasskey && !choosingPassword}
+  <AuthFormWrapper heading={t('passkey.create')} description={t('signup.passkeyIntro')} class={className} {style} data-bridge-sign-up-step="passkey" {...rest}>
+    {#if failure}<Alert variant="error" data-bridge-sign-up-passkey-failed>{failure}</Alert>{/if}
+    <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-sign-up-passkey-create onclick={createPasskey} disabled={loading}>
+      {#if loading}<Spinner size={16} />{:else}{t('passkey.create')}{/if}
+    </button>
+    <div class="bridge-form-footer">
+      {#if passwordTaken}
+        <button type="button" class="bridge-link" data-bridge-sign-up-password-instead onclick={() => { failure = null; choosingPassword = true; }} disabled={loading}>{t('signup.passwordInstead')}</button>
+      {:else}
+        <button type="button" class="bridge-link" data-bridge-sign-up-without-passkey onclick={withoutPasskey} disabled={loading}>{t('signup.withoutPasskey')}</button>
+      {/if}
+    </div>
+  </AuthFormWrapper>
+{:else if codeStep && choosingPassword}
+  <AuthFormWrapper heading={t('signup.choosePasswordHeading')} description={t('signup.choosePasswordIntro')} class={className} {style} data-bridge-sign-up-step="password" {...rest}>
+    {#if failure}<Alert variant="error">{failure}</Alert>{/if}
+    <form onsubmit={choosePassword}>
+      <div class="bridge-form-group">
+        <label for="signup-password">{t('field.password')}</label>
+        <PasswordInput
+          id="signup-password"
+          autocomplete="new-password"
+          placeholder={t('placeholder.newPassword')}
+          required
+          minlength={minLength}
+          bind:value={password}
+          disabled={loading}
+          aria-describedby="signup-password-rules"
+          showLabel={t('action.showPassword')}
+          hideLabel={t('action.hidePassword')}
+        />
+        <PasswordChecklist id="signup-password-rules" rules={options?.password} {password} email={email.trim() || null} {t} />
+      </div>
+      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !password}>
+        {#if loading}<Spinner size={16} />{:else}{t('signup.finish')}{/if}
+      </button>
+    </form>
+  </AuthFormWrapper>
+{:else if codeStep}
+  <EmailCodeScreen
+    email={codeStep.email}
+    resendIn={codeStep.resendIn}
+    verify={verifyCode}
+    resend={async () => {
+      if (codeStep === null) return 60;
+      codeStep = await codeStep.resend();
+      return codeStep.resendIn;
+    }}
+    onBack={() => (codeStep = null)}
+    class={className}
+    {style}
+    {messages}
+    data-bridge-sign-up-step="code"
+  />
+{:else if sentTo !== null}
   <AuthFormWrapper heading={t('signup.successHeading')} class={className} {style} data-bridge-sign-up-step="sent" {...rest}>
     {#snippet descriptionSnippet()}
       <p class="bridge-step-desc" data-bridge-sign-up-sent>{t('signup.successDescription', { email: sentTo ?? '' })}</p>
@@ -309,9 +532,11 @@
           minlength={minLength}
           bind:value={password}
           disabled={loading}
+          aria-describedby="signup-password-rules"
           showLabel={t('action.showPassword')}
           hideLabel={t('action.hidePassword')}
         />
+        <PasswordChecklist id="signup-password-rules" rules={options?.password} {password} email={email.trim() || null} {t} />
         <PasswordStrength {password} rules={options?.password} userInputs={[email, firstName, lastName].filter((each) => each.trim() !== '')} {t} />
         {#if confirmLeak}
           <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void send(true)} disabled={loading}>

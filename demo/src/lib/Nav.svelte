@@ -10,6 +10,7 @@
 	</FeatureFlag>
 	<a href="/settings/team" class="nav-link">Team</a>
 	<a href="/settings/my-profile" class="nav-link" data-testid="nav-profile">Profile</a>
+	<a href="/settings/security" class="nav-link">Security</a>
 	<a href="/subscription" class="nav-link">Subscription</a>
 	<span class="nav-spacer"></span>
 	{#if $signedIn}

@@ -32,7 +32,8 @@
   import WorkspaceChooser from './WorkspaceChooser.svelte';
   import SecondStepForm from './SecondStepForm.svelte';
   import { takeEmailLink } from './email-link.js';
-  import { bounded, handOff, leave } from './finish-link.js';
+  import { bounded, handOff, heldReturn, leave } from './finish-link.js';
+  import ReturnContinue from './ReturnContinue.svelte';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** The link's token. @default read from the page's address */
@@ -52,6 +53,7 @@
 
   type State =
     | { step: 'working' }
+    | { step: 'return'; url: string }
     | { step: 'signed-in'; to: string }
     | { step: 'workspace'; workspaces: readonly WorkspaceChoice[]; choose: (id: string) => Promise<SignInStep> }
     | { step: 'second'; second: Extract<SignInStep, { next: 'second_step' } | { next: 'second_step_setup' }> }
@@ -125,7 +127,9 @@
       view = { step: 'already', then: () => void follow(step) };
       return;
     }
-    if (handOff(step)) view = { step: 'working' };
+    const held = heldReturn(step);
+    if (held !== null) view = { step: 'return', url: held };
+    else if (handOff(step)) view = { step: 'working' };
     else if (step.done) await finish();
     else if (step.next === 'workspace') view = { step: 'workspace', workspaces: step.workspaces, choose: step.choose };
     // A link never answers verify_email (only a social sign-up with an unconfirmed address does, on the sign-in form).
@@ -177,6 +181,8 @@
       <span>{t('verify.finishing')}</span>
     </div>
   </AuthFormWrapper>
+{:else if view.step === 'return'}
+  <ReturnContinue url={view.url} {headingSnippet} {messages} class={className} {style} {...rest} />
 {:else if view.step === 'signed-in'}
   <AuthFormWrapper heading={t('signup.heading')} {headingSnippet} class={className} {style} data-bridge-verify-email="signed-in" {...rest}>
     <div class="bridge-form-footer">

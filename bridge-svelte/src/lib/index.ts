@@ -49,8 +49,10 @@ export type { BridgeMessageKey, BridgeTranslator } from './core/i18n.js';
 export type { PluginMessageKey } from './core/messages.js';
 
 // The few auth-core names app code needs to use this package
-export { BridgeError, isBridgeError, managedByProvider, needsRecheck, STANDARD_FLAGS, USER_LANGUAGES } from '@nebulr-group/bridge-auth-core';
-export type { BillingGateState, Bridge, BridgeErrorKind, Me, MyLogin, PendingEmailChange, ProfileField, QuotaSnapshot, RecheckMethod, SessionState, SessionUser, SessionWorkspace, UserLanguage } from '@nebulr-group/bridge-auth-core';
+export { BridgeError, codeRefusal, emailConfirmationOf, isBridgeError, isPasswordExpired, managedByProvider, needsRecheck, STANDARD_FLAGS, USER_LANGUAGES } from '@nebulr-group/bridge-auth-core';
+export { encodeQr, qrPath } from './core/qr.js';
+export type { QrCode as QrMatrix, QrLevel } from './core/qr.js';
+export type { BillingGateState, Bridge, BridgeErrorKind, EmailCodeStep, Me, MyLogin, PendingEmailChange, ProfileField, QuotaSnapshot, RecheckMethod, SecondStepMethod, SecurityStatus, SessionState, SessionUser, SessionWorkspace, UserLanguage } from '@nebulr-group/bridge-auth-core';
 
 // Components
 export { default as BridgeBootstrap } from './components/BridgeBootstrap.svelte';
@@ -61,7 +63,17 @@ export { default as VerifyEmail } from './components/auth/VerifyEmail.svelte';
 export { default as RecheckDialog } from './components/auth/RecheckDialog.svelte';
 export { default as MagicLinkLanding } from './components/auth/MagicLinkLanding.svelte';
 export { default as PasskeySetupLanding } from './components/auth/PasskeySetupLanding.svelte';
+export { default as PasskeyOffer } from './components/auth/PasskeyOffer.svelte';
 export { default as PasskeyManager } from './components/auth/PasskeyManager.svelte';
+export { default as SecuritySettings } from './components/auth/SecuritySettings.svelte';
+export { default as ChangePassword } from './components/auth/ChangePassword.svelte';
+export { default as EmailCodeScreen } from './components/auth/EmailCodeScreen.svelte';
+export { default as CodeInput } from './components/shared/CodeInput.svelte';
+export { default as QrCode } from './components/shared/QrCode.svelte';
+export { default as RecoveryCodes } from './components/shared/RecoveryCodes.svelte';
+export { default as ConnectedTools } from './components/auth/ConnectedTools.svelte';
+export { default as DeleteAccount } from './components/auth/DeleteAccount.svelte';
+export { toolRows, type ListedSession, type ToolRow } from './components/auth/connected-tools.js';
 export { default as ForgotPassword } from './components/auth/ForgotPassword.svelte';
 export { default as SetPassword } from './components/auth/SetPassword.svelte';
 export { default as InviteLanding } from './components/auth/InviteLanding.svelte';
@@ -75,7 +87,7 @@ export { default as SignOutButton } from './components/auth/SignOutButton.svelte
 export { default as ProfileName } from './components/auth/ProfileName.svelte';
 export { default as MyProfile } from './components/profile/MyProfile.svelte';
 export { default as EmailSettings } from './components/profile/EmailSettings.svelte';
-export { default as SecuritySettings } from './components/profile/SecuritySettings.svelte';
+export { default as ProfileSecuritySettings } from './components/profile/SecuritySettings.svelte';
 export { default as EmailChangeLanding } from './components/auth/EmailChangeLanding.svelte';
 export { default as FeatureFlag } from './components/flags/FeatureFlag.svelte';
 export type { FeatureFlagOffInfo } from './components/flags/FeatureFlag.svelte';

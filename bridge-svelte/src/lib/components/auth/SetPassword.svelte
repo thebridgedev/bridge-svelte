@@ -8,7 +8,7 @@
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { onMount } from 'svelte';
-  import { isBridgeError, type SignInOptions } from '@nebulr-group/bridge-auth-core';
+  import { isBridgeError } from '@nebulr-group/bridge-auth-core';
   import { getBridge, peekConfig } from '../../core/client.js';
   import type { BridgeMessages } from '../../core/config.js';
   import { errorMessage, translator } from '../../core/i18n.js';
@@ -17,6 +17,9 @@
   import Spinner from '../shared/Spinner.svelte';
   import PasswordInput from '../shared/PasswordInput.svelte';
   import PasswordStrength from '../shared/PasswordStrength.svelte';
+  import PasswordChecklist from '../shared/PasswordChecklist.svelte';
+  import type { PasswordRules } from '@nebulr-group/bridge-auth-core';
+  import { checklistMet, checklistOf } from '../../core/password-rules.js';
   import { takeEmailLink } from './email-link.js';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
@@ -25,11 +28,14 @@
     heading?: string | null;
     headingSnippet?: Snippet;
     loginHref?: string;
+    /** The heading and line once the password is set. @default "Password set" and "Your password is set. Sign in with your new password." */
+    doneHeading?: string;
+    doneDescription?: string;
     onDone?: () => void;
     messages?: BridgeMessages;
   }
 
-  let { token = undefined, heading = undefined, headingSnippet, loginHref = undefined, onDone, messages, class: className, style, ...rest }: Props = $props();
+  let { token = undefined, heading = undefined, headingSnippet, loginHref = undefined, doneHeading = undefined, doneDescription = undefined, onDone, messages, class: className, style, ...rest }: Props = $props();
 
   const t = $derived(translator(messages));
   const authBase = peekConfig()?.authBase ?? '/auth';
@@ -38,11 +44,14 @@
   let checked = $state(false);
   let password = $state('');
   let confirm = $state('');
-  let minLength = $state(8);
+  let rules = $state<PasswordRules | null>(null);
+  const minLength = $derived(rules?.minLength ?? 8);
   let loading = $state(false);
   let done = $state(false);
+  /** What the reset handed back to add one passkey on this browser (TBP-536), and how that went. */
+  let afterReset = $state<{ readonly pass: string; readonly verifier: string } | null>(null);
+  let passkey = $state<'offer' | 'working' | 'made' | 'failed' | null>(null);
   let failure = $state<string | null>(null);
-  let rules = $state<SignInOptions['password']>(undefined);
   /** The password Bridge said is in a public leak, on Warn: the person may use it anyway. */
   let leakedFor = $state<string | null>(null);
 
@@ -51,12 +60,22 @@
     checked = true;
     getBridge()
       .signIn.options()
-      .then((found) => {
-        minLength = found.password?.minLength ?? minLength;
-        rules = found.password;
-      })
+      .then((found) => (rules = found.password ?? null))
       .catch(() => undefined);
   });
+
+  /** One passkey on this browser, with what the reset handed back; signs nobody in. Never stops the way to sign-in. */
+  async function addPasskey() {
+    if (afterReset === null) return;
+    passkey = 'working';
+    try {
+      await getBridge().passkeys.addAfterReset(afterReset);
+      passkey = 'made';
+    } catch {
+      passkey = 'failed';
+    }
+    afterReset = null;
+  }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -70,13 +89,15 @@
       failure = t('forgot.error.mismatch');
       return;
     }
-    if (password.length < minLength) {
-      failure = t('password.tooShort', { count: minLength });
+    if (!checklistMet(checklistOf(rules, password))) {
+      failure = [...password.normalize('NFKC')].length < minLength ? t('password.tooShort', { count: minLength }) : t('rules.heading');
       return;
     }
     loading = true;
     try {
-      await getBridge().password.set(linkToken, password, acceptLeaked ? { acceptLeaked: true } : {});
+      const answered = await getBridge().password.set(linkToken, password, acceptLeaked ? { acceptLeaked: true } : {});
+      afterReset = answered?.afterReset ?? null;
+      passkey = afterReset !== null && getBridge().passkeys.supported !== undefined && (await getBridge().passkeys.supported()) ? 'offer' : null;
       done = true;
       onDone?.();
     } catch (error) {
@@ -88,8 +109,17 @@
   }
 </script>
 
-{#if done}
-  <AuthFormWrapper heading={t('forgot.successHeading')} description={t('forgot.setDone')} class={className} {style} data-bridge-set-password="done" {...rest}>
+{#if done && passkey === 'offer' && afterReset !== null}
+  <AuthFormWrapper heading={t('forgot.successHeading')} description={t('passkey.afterReset')} class={className} {style} data-bridge-set-password="passkey-offer" {...rest}>
+    <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-passkey-offer-create onclick={addPasskey}>{t('passkey.create')}</button>
+    <div class="bridge-form-footer">
+      <button type="button" class="bridge-link" data-bridge-passkey-offer-later onclick={() => (passkey = null)}>{t('passkey.offerLater')}</button>
+    </div>
+  </AuthFormWrapper>
+{:else if done}
+  <AuthFormWrapper heading={doneHeading ?? t('forgot.successHeading')} description={doneDescription ?? t('forgot.setDone')} class={className} {style} data-bridge-set-password="done" {...rest}>
+    {#if passkey === 'made'}<Alert variant="success">{t('passkey.offerDone')}</Alert>{/if}
+    {#if passkey === 'failed'}<Alert variant="info">{t('passkey.offerFailed')}</Alert>{/if}
     <a href={loginHref ?? `${authBase}/sign-in`} class="bridge-btn bridge-btn-primary">{t('login.submit')}</a>
   </AuthFormWrapper>
 {:else if checked && linkToken === null}
@@ -112,10 +142,12 @@
           required
           bind:value={password}
           disabled={loading || !checked}
+          aria-describedby="set-password-rules"
           showLabel={t('action.showPassword')}
           hideLabel={t('action.hidePassword')}
         />
-        <PasswordStrength {password} {rules} {t} />
+        <PasswordChecklist id="set-password-rules" {rules} {password} {t} />
+        <PasswordStrength {password} rules={rules ?? undefined} {t} />
         {#if leakedFor !== null && leakedFor === password}
           <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void send(true)} disabled={loading}>
             {t('password.leaked.useAnyway')}

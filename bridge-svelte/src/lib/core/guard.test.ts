@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionState } from '@nebulr-group/bridge-auth-core';
 import { checkIssuer, resolveConfig, type BridgeConfig } from './config.js';
-import { decide, flagsAllow, normalizePath, type FlagReader } from './guard.js';
-import { holdSignInPage, signInPageHeld } from './sign-in-hold.js';
+import { decide, flagsAllow, holdSignInPage, normalizePath, signInPageHeld, type FlagReader } from './guard.js';
+import { holdSignInPage as holdForLeak, signInPageHeld as leakHeld } from './sign-in-hold.js';
 
 const ISSUER = 'https://bridge.example.com/identity-access/apps/app-1';
 const signedIn: SessionState = { status: 'signed-in', user: { id: 'u1', email: 'a@x.test', emailVerified: true }, workspace: { id: 'w1', standing: 'active' } };
@@ -58,6 +58,21 @@ describe('decide', () => {
 		expect(run({ defaultAccess: 'public' }, '/anything', signedOut)).toEqual({ type: 'allow' });
 	});
 
+	it('lets the sign-in page stay while its form shows a notice after signing in (a provider now connected)', () => {
+		const config = resolveConfig({ issuer: ISSUER }, undefined);
+		expect(decide(config, { path: '/auth/sign-in', target: '/auth/sign-in', session: signedIn, flags: on(ACTIVE), returnTo: null, holding: true })).toEqual({ type: 'allow' });
+		expect(decide(config, { path: '/auth/sign-in', target: '/auth/sign-in', session: signedIn, flags: on(ACTIVE), returnTo: null, holding: false }).type).toBe('redirect');
+	});
+
+	it('keeps the sign-in page held while any form holds it: the second step\'s recovery codes outlast the sign-in form letting go', () => {
+		holdSignInPage(true, 'second-step');
+		holdSignInPage(true);
+		holdSignInPage(false);
+		expect(signInPageHeld()).toBe(true);
+		holdSignInPage(false, 'second-step');
+		expect(signInPageHeld()).toBe(false);
+	});
+
 	it('sends a signed-in person on from sign-in, to a safe return address only', () => {
 		expect(run({}, '/auth/sign-in', signedIn, on(ACTIVE), '/reports')).toEqual({ type: 'redirect', to: '/reports', reason: 'signed-in' });
 		expect(run({}, '/auth/sign-in', signedIn, on(ACTIVE), 'https://evil.test/')).toEqual({ type: 'redirect', to: '/', reason: 'signed-in' });
@@ -71,15 +86,15 @@ describe('decide', () => {
 	});
 
 	it('the hold is let go once, however often its release is called', () => {
-		expect(signInPageHeld()).toBe(false);
-		const first = holdSignInPage();
-		const second = holdSignInPage();
-		expect(signInPageHeld()).toBe(true);
+		expect(leakHeld()).toBe(false);
+		const first = holdForLeak();
+		const second = holdForLeak();
+		expect(leakHeld()).toBe(true);
 		first();
 		first();
-		expect(signInPageHeld()).toBe(true);
+		expect(leakHeld()).toBe(true);
 		second();
-		expect(signInPageHeld()).toBe(false);
+		expect(leakHeld()).toBe(false);
 	});
 
 	it('gates on flags, never on anything else', () => {

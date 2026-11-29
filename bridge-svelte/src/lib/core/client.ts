@@ -7,6 +7,7 @@ import { createBridge, localStorageAdapter, memoryStorage, type Bridge, type Bri
 import { get, writable, type Readable } from 'svelte/store';
 import type { ResolvedConfig } from './config.js';
 import { setAppCopy } from './i18n.js';
+import { VERSION } from './version.js';
 
 const clientStore = writable<Bridge | null>(null);
 const configStore = writable<ResolvedConfig | null>(null);
@@ -72,6 +73,8 @@ export function startClient(config: ResolvedConfig, extra?: Partial<BridgeOption
 		...(config.linkAddress === undefined ? {} : { linkAddress: config.linkAddress }),
 		// A payer comes back from checkout and the billing portal to the subscription page, which confirms the payment there.
 		billingReturn: () => (typeof location === 'undefined' ? undefined : `${location.origin}${config.billingBase}`),
+		// Said to Bridge once with auth-core's own, so the app's command center shows which packages it runs.
+		packages: [{ name: 'bridge-svelte', version: VERSION }],
 		...extra,
 	});
 	// A page that signs in for other apps' sign-in requests takes the request from its address, before any form.

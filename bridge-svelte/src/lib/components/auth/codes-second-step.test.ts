@@ -189,6 +189,14 @@ describe('the forms on an app set to codes', () => {
 		expect(form).toContain('<PasswordChecklist');
 	});
 
+	it('sign-up beside a CLI or assistant connect names its request, read when sent, only on the email sign-up (TBP-833)', () => {
+		const form = source('SignUpForm');
+		expect(form).toContain('connectRequest?: string | (() => string | undefined | null);');
+		expect(form).toMatch(/signUp\.start\(\{[\s\S]*\.\.\.connectRequestOf\(\),[\s\S]*\}\);/);
+		// Social sign-up and an invite never carry it.
+		expect(form.match(/connectRequestOf\(\)/g)).toHaveLength(2);
+	});
+
 	it('forgot password goes code, then a new password with its checklist, then "Password changed": never signed in', () => {
 		const form = source('ForgotPassword');
 		expect(form).toContain('<EmailCodeScreen');

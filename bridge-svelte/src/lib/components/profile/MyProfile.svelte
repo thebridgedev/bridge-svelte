@@ -15,8 +15,9 @@
   Email: the address they sign in with and "Change email" (`<EmailSettings>`),
   or "Managed by Google" for an address a provider manages.
 
-  Security settings: the password and passkeys (`<SecuritySettings>`); `securityExtra`
-  adds more below them.
+  Security settings: two-step verification and changing the password (the
+  ready-made `<SecuritySettings>`), the emailed password link and passkeys;
+  `securityExtra` adds more below them.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';

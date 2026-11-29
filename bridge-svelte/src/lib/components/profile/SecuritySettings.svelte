@@ -1,8 +1,11 @@
 <!--
-  Security settings, the second part of My profile: the password (a link to
-  set a new one, sent to the person's own address) and passkeys, when the app
-  offers them (`<PasskeyManager>`). Changing a passkey wants a recent sign-in;
-  the "confirm it is you" dialog asks for it.
+  Security settings, the second part of My profile: two-step verification and
+  changing the password while signed in (the ready-made `<SecuritySettings>`,
+  TBP-848/869), a link to set a new password for someone who does not know
+  the current one, and passkeys, when the app offers them (`<PasskeyManager>`).
+  Every change wants a recent sign-in: when Bridge says the sign-in is too
+  old, the "confirm it is you" dialog asks for it, then the change goes on.
+  Changing the password also asks for the current one.
 
   `extra` is a place for more settings below these. Past "View as" sessions
   will go there once Bridge offers them: coming later, nothing shows yet.
@@ -15,6 +18,7 @@
   import type { BridgeMessages } from '../../core/config.js';
   import { errorMessage, translator } from '../../core/i18n.js';
   import PasskeyManager from '../auth/PasskeyManager.svelte';
+  import TwoStepAndPassword from '../auth/SecuritySettings.svelte';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
 
@@ -67,14 +71,17 @@
   {#if methods === null}
     <Spinner size={16} />
   {:else}
+    <div class="bridge-profile-setting" data-bridge-profile-two-step>
+      <h5>{t('security.heading')}</h5>
+      <TwoStepAndPassword heading={null} showPassword={methods.includes('password')} {messages} {onError} />
+    </div>
     {#if methods.includes('password')}
       <div class="bridge-profile-setting" data-bridge-profile-password>
-        <h5>{t('field.password')}</h5>
         {#if failure}<Alert variant="error">{failure}</Alert>{/if}
         {#if sent}
           <Alert variant="success" data-bridge-profile-password-sent>{t('profile.password.sent', { email })}</Alert>
         {:else}
-          <p class="bridge-profile-hint">{t('profile.password.intro')}</p>
+          <p class="bridge-profile-hint">{t('profile.password.forgot')}</p>
           <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-profile-password-send onclick={sendPasswordLink} disabled={sending}>
             {#if sending}<Spinner size={16} />{/if} {t('profile.password.send')}
           </button>

@@ -132,6 +132,7 @@ export type PluginMessageKey =
 	| 'profile.password.intro'
 	| 'profile.password.send'
 	| 'profile.password.sent'
+	| 'profile.password.forgot'
 	| 'emailChange.heading'
 	| 'emailChange.prompt'
 	| 'emailChange.confirm'
@@ -474,6 +475,7 @@ const en: PluginMessages = {
 	'profile.password.intro': "To change your password, we email you a link to set a new one.",
 	'profile.password.send': "Email me a link",
 	'profile.password.sent': "A link to set a new password is on its way to {email}.",
+	'profile.password.forgot': "Don't know your current password? We can email you a link to set a new one.",
 	'emailChange.heading': "Confirm your email change",
 	'emailChange.prompt': "Confirm that you want to change the email address you sign in with.",
 	'emailChange.confirm': "Confirm",
@@ -780,6 +782,7 @@ const sv: PluginMessages = {
 	'profile.password.intro': "För att byta lösenord skickar vi en länk där du väljer ett nytt.",
 	'profile.password.send': "Skicka en länk till mig",
 	'profile.password.sent': "En länk för att välja ett nytt lösenord är på väg till {email}.",
+	'profile.password.forgot': "Kommer du inte ihåg ditt nuvarande lösenord? Vi kan mejla dig en länk för att välja ett nytt.",
 	'emailChange.heading': "Bekräfta bytet av e-postadress",
 	'emailChange.prompt': "Bekräfta att du vill byta e-postadressen du loggar in med.",
 	'emailChange.confirm': "Bekräfta",
@@ -1086,6 +1089,7 @@ const da: PluginMessages = {
 	'profile.password.intro': "For at skifte adgangskode sender vi dig et link, hvor du vælger en ny.",
 	'profile.password.send': "Send mig et link",
 	'profile.password.sent': "Et link til at vælge en ny adgangskode er på vej til {email}.",
+	'profile.password.forgot': "Kan du ikke huske din nuværende adgangskode? Vi kan sende dig et link på e-mail, så du kan vælge en ny.",
 	'emailChange.heading': "Bekræft skift af e-mail",
 	'emailChange.prompt': "Bekræft, at du vil skifte den e-mailadresse, du logger ind med.",
 	'emailChange.confirm': "Bekræft",
@@ -1392,6 +1396,7 @@ const nb: PluginMessages = {
 	'profile.password.intro': "For å endre passordet sender vi deg en lenke der du velger et nytt.",
 	'profile.password.send': "Send meg en lenke",
 	'profile.password.sent': "En lenke for å velge et nytt passord er på vei til {email}.",
+	'profile.password.forgot': "Husker du ikke det nåværende passordet ditt? Vi kan sende deg en lenke på e-post, så du kan velge et nytt.",
 	'emailChange.heading': "Bekreft endring av e-post",
 	'emailChange.prompt': "Bekreft at du vil endre e-postadressen du logger på med.",
 	'emailChange.confirm': "Bekreft",
@@ -1698,6 +1703,7 @@ const nl: PluginMessages = {
 	'profile.password.intro': "Om je wachtwoord te wijzigen, sturen we je een link om een nieuw wachtwoord te kiezen.",
 	'profile.password.send': "Stuur me een link",
 	'profile.password.sent': "Een link om een nieuw wachtwoord te kiezen is onderweg naar {email}.",
+	'profile.password.forgot': "Weet je je huidige wachtwoord niet meer? We kunnen je een link mailen om een nieuw wachtwoord te kiezen.",
 	'emailChange.heading': "Bevestig de wijziging van je e-mailadres",
 	'emailChange.prompt': "Bevestig dat je het e-mailadres wilt wijzigen waarmee je je aanmeldt.",
 	'emailChange.confirm': "Bevestigen",
@@ -2004,6 +2010,7 @@ const de: PluginMessages = {
 	'profile.password.intro': "Um dein Passwort zu ändern, schicken wir dir einen Link, über den du ein neues festlegst.",
 	'profile.password.send': "Link per E-Mail senden",
 	'profile.password.sent': "Ein Link für ein neues Passwort ist auf dem Weg zu {email}.",
+	'profile.password.forgot': "Du kennst dein aktuelles Passwort nicht mehr? Wir können dir einen Link für ein neues Passwort per E-Mail schicken.",
 	'emailChange.heading': "Änderung der E-Mail-Adresse bestätigen",
 	'emailChange.prompt': "Bestätige, dass du die E-Mail-Adresse ändern möchtest, mit der du dich anmeldest.",
 	'emailChange.confirm': "Bestätigen",
@@ -2310,6 +2317,7 @@ const fi: PluginMessages = {
 	'profile.password.intro': "Salasanan vaihtamista varten lähetämme sinulle linkin, jolla valitset uuden.",
 	'profile.password.send': "Lähetä minulle linkki",
 	'profile.password.sent': "Linkki uuden salasanan valitsemiseen on matkalla osoitteeseen {email}.",
+	'profile.password.forgot': "Etkö muista nykyistä salasanaasi? Voimme lähettää sinulle sähköpostitse linkin uuden salasanan valitsemiseen.",
 	'emailChange.heading': "Vahvista sähköpostiosoitteen vaihto",
 	'emailChange.prompt': "Vahvista, että haluat vaihtaa sähköpostiosoitteen, jolla kirjaudut.",
 	'emailChange.confirm': "Vahvista",
@@ -2616,6 +2624,7 @@ const fr: PluginMessages = {
 	'profile.password.intro': "Pour changer votre mot de passe, nous vous envoyons un lien pour en choisir un nouveau.",
 	'profile.password.send': "M'envoyer un lien",
 	'profile.password.sent': "Un lien pour choisir un nouveau mot de passe est en route vers {email}.",
+	'profile.password.forgot': "Tu ne connais plus ton mot de passe actuel ? Nous pouvons t'envoyer par e-mail un lien pour en choisir un nouveau.",
 	'emailChange.heading': "Confirmez le changement d'adresse e-mail",
 	'emailChange.prompt': "Confirmez que vous voulez changer l'adresse e-mail avec laquelle vous vous connectez.",
 	'emailChange.confirm': "Confirmer",
@@ -2922,6 +2931,7 @@ const es: PluginMessages = {
 	'profile.password.intro': "Para cambiar tu contraseña, te enviamos un enlace para elegir una nueva.",
 	'profile.password.send': "Envíame un enlace",
 	'profile.password.sent': "Un enlace para elegir una contraseña nueva va de camino a {email}.",
+	'profile.password.forgot': "¿No recuerdas tu contraseña actual? Podemos enviarte por correo un enlace para elegir una nueva.",
 	'emailChange.heading': "Confirma el cambio de correo",
 	'emailChange.prompt': "Confirma que quieres cambiar la dirección de correo con la que inicias sesión.",
 	'emailChange.confirm': "Confirmar",
@@ -3228,6 +3238,7 @@ const it: PluginMessages = {
 	'profile.password.intro': "Per cambiare la password ti inviamo un link per sceglierne una nuova.",
 	'profile.password.send': "Inviami un link",
 	'profile.password.sent': "Un link per scegliere una nuova password è in arrivo a {email}.",
+	'profile.password.forgot': "Non ricordi la password attuale? Possiamo inviarti via email un link per sceglierne una nuova.",
 	'emailChange.heading': "Conferma il cambio di email",
 	'emailChange.prompt': "Conferma che vuoi cambiare l'indirizzo email con cui accedi.",
 	'emailChange.confirm': "Conferma",
@@ -3534,6 +3545,7 @@ const pt: PluginMessages = {
 	'profile.password.intro': "Para alterar a palavra-passe, enviamos-lhe um link para escolher uma nova.",
 	'profile.password.send': "Enviar-me um link",
 	'profile.password.sent': "Um link para escolher uma nova palavra-passe está a caminho de {email}.",
+	'profile.password.forgot': "Não sabes a tua palavra-passe atual? Podemos enviar-te por email um link para escolheres uma nova.",
 	'emailChange.heading': "Confirme a alteração de e-mail",
 	'emailChange.prompt': "Confirme que quer alterar o endereço de e-mail com que inicia sessão.",
 	'emailChange.confirm': "Confirmar",
@@ -3840,6 +3852,7 @@ const pl: PluginMessages = {
 	'profile.password.intro': "Aby zmienić hasło, wyślemy ci link do ustawienia nowego.",
 	'profile.password.send': "Wyślij mi link",
 	'profile.password.sent': "Link do ustawienia nowego hasła jest w drodze na {email}.",
+	'profile.password.forgot': "Nie pamiętasz obecnego hasła? Możemy wysłać Ci e-mailem link do ustawienia nowego.",
 	'emailChange.heading': "Potwierdź zmianę adresu e-mail",
 	'emailChange.prompt': "Potwierdź, że chcesz zmienić adres e-mail, którym się logujesz.",
 	'emailChange.confirm': "Potwierdź",

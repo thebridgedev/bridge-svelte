@@ -1,0 +1,24 @@
+/**
+ * My profile's Security settings (TBP-835): the ready-made two-step and password component (TBP-848/869) is placed in it,
+ * not copied, beside passkeys and the emailed link for someone who does not know their current password.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+describe("My profile's Security settings", () => {
+	it("renders the ready-made <SecuritySettings> (two-step and change password), passkeys and the password link", () => {
+		const section = source("./SecuritySettings.svelte");
+		expect(section).toContain("import TwoStepAndPassword from \x27../auth/SecuritySettings.svelte\x27");
+		expect(section).toMatch(/<TwoStepAndPassword[^>]*showPassword=\{methods\.includes\(\x27password\x27\)\}/);
+		expect(section).toContain("<PasskeyManager");
+		expect(section).toContain("profile.password.forgot");
+		// One implementation: no second copy of the two-step screens in the profile folder.
+		expect(section).not.toContain("security.totp");
+	});
+
+	it("My profile'shows it unless showSecurity is false", () => {
+		expect(source("./MyProfile.svelte")).toMatch(/\{#if showSecurity\}\s*<SecuritySettings /);
+	});
+});

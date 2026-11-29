@@ -119,6 +119,10 @@ describe('leaked passwords (TBP-85)', () => {
 		const step = sourceOf('auth/LeakedPasswordStep.svelte');
 		expect(step).toMatch(/password\.forgot\(email\)/);
 		expect(step).toMatch(/\{#if mode === 'warn'\}[\s\S]*data-bridge-leaked-not-now/);
+		// On an app set to codes (TBP-70), the emailed code is typed on the step, then the new password chosen there.
+		expect(step).toMatch(/if \(step !== undefined\) codeStep = step;/);
+		expect(step).toMatch(/<EmailCodeScreen[\s\S]*data-bridge-leaked-code/);
+		expect(step).toMatch(/<SetPassword token=\{resetToken\}[\s\S]*data-bridge-leaked-choose/);
 	});
 });
 

@@ -284,6 +284,11 @@
 
   async function choosePassword(event: SubmitEvent) {
     event.preventDefault();
+    await sendChosenPassword(false);
+  }
+
+  /** The password chosen after the code; one from a public leak is caught here too, and on Warn may be used anyway (TBP-85). */
+  async function sendChosenPassword(acceptLeaked: boolean) {
     if (loading || codeStep === null) return;
     failure = null;
     if (!checklistMet(checklistOf(options?.password, password, email.trim() || null))) {
@@ -292,8 +297,9 @@
     }
     loading = true;
     try {
-      follow(await codeStep.choosePassword(password));
+      follow(await codeStep.choosePassword(password, acceptLeaked ? { acceptLeaked: true } : {}));
     } catch (error) {
+      leakedFor = isBridgeError(error, 'password-leaked') && error.leakedPasswords === 'warn' && !acceptLeaked ? password : null;
       failure = errorMessage(error, t, 'signup.error.create');
       onError?.(error);
     } finally {
@@ -455,6 +461,12 @@
           hideLabel={t('action.hidePassword')}
         />
         <PasswordChecklist id="signup-password-rules" rules={options?.password} {password} email={email.trim() || null} {t} />
+        <PasswordStrength {password} rules={options?.password} userInputs={[email, firstName, lastName].filter((each) => each.trim() !== '')} {t} />
+        {#if confirmLeak}
+          <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void sendChosenPassword(true)} disabled={loading}>
+            {t('password.leaked.useAnyway')}
+          </button>
+        {/if}
       </div>
       <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !password}>
         {#if loading}<Spinner size={16} />{:else}{t('signup.finish')}{/if}

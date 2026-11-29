@@ -334,3 +334,8 @@ describe('the setup guides give the app a default sign-in return (TBP-292 cold r
 		expect(read(join(REPO, 'mcp/integration-prompt.md'))).toMatch(/a page that was open before stays open/);
 	});
 });
+
+// TBP-831 cold run (29 Nov): an assistant put <SignOutButton /> in an app with no global button styles, and it showed as a bare browser button.
+describe('the look guide says header controls take the app\'s own class (TBP-831 cold run)', () => {
+	it('mcp/branding-prompt.md', () => expect(read(join(REPO, 'mcp/branding-prompt.md'))).toMatch(/`<SignOutButton>`[^\n]*no Bridge look[^\n]*class/));
+});

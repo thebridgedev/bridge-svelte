@@ -80,6 +80,12 @@
      */
     attribution?: SignUpAttribution | (() => SignUpAttribution | undefined);
     /**
+     * The sign-in request this page answers for a CLI or an assistant being connected, if any (a function is read when the
+     * form is sent). The address is then proved by an emailed code typed here, whatever the app's emails carry, so the
+     * sign-up works whichever device reads the email; the request is approved after, as before. Leave out for none.
+     */
+    connectRequest?: string | (() => string | undefined | null);
+    /**
      * The plan the new workspace starts on, by its key: a plan-specific sign-up link. Bridge applies it when the app
      * offers that plan, and otherwise ignores it. @default the page address's `signupPlan` (or `plan`), if any
      */
@@ -108,6 +114,7 @@
     showLoginLink = true,
     loginHref = undefined,
     attribution = undefined,
+    connectRequest = undefined,
     plan = undefined,
     currency = undefined,
     interval = undefined,
@@ -125,6 +132,11 @@
   function attributionOf(): { attribution?: SignUpAttribution } {
     const given = typeof attribution === 'function' ? attribution() : attribution;
     return given === undefined ? {} : { attribution: given };
+  }
+
+  function connectRequestOf(): { connectRequest?: string } {
+    const given = typeof connectRequest === 'function' ? connectRequest() : connectRequest;
+    return typeof given === 'string' && given !== '' ? { connectRequest: given } : {};
   }
 
   /** The plan to sign up for: the `plan` prop, else the address's `signupPlan` or `plan`, as plan-specific links name it. */
@@ -341,6 +353,7 @@
         ...(workspace === 'ask' ? { workspace: workspaceName.trim() || true } : workspace ? { workspace: true } : {}),
         ...attributionOf(),
         ...planOf(),
+        ...connectRequestOf(),
       });
       onSent?.(address);
       // An app set to codes: the code is typed here.

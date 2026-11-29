@@ -74,6 +74,7 @@ export { default as ConnectedTools } from './components/auth/ConnectedTools.svel
 export { default as Approvals } from './components/auth/Approvals.svelte';
 export { approvalRows, withAnswer } from './components/auth/approvals.js';
 export type { ApprovalRow, ApprovalStatus, ListedApproval } from './components/auth/approvals.js';
+export { default as DeleteAccount } from './components/auth/DeleteAccount.svelte';
 export { toolRows, type ListedSession, type ToolRow } from './components/auth/connected-tools.js';
 export { default as ForgotPassword } from './components/auth/ForgotPassword.svelte';
 export { default as SetPassword } from './components/auth/SetPassword.svelte';

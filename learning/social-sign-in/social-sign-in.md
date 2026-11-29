@@ -6,7 +6,7 @@ Setting up a provider takes four steps, the same for every provider:
 
 1. Make an app (a "client") in the provider's developer console.
 2. Register the **return address** Bridge shows you. It is different for each of your apps and each provider: `https://<bridge>/v2/identity-access/apps/<your app id>/federated/<provider>/return`.
-3. Enter the provider's details in Bridge: in the dashboard (Authentication › Login › the provider's card), with the CLI, or through your assistant.
+3. Enter the provider's details in Bridge yourself: in the dashboard (Authentication › Login › the provider's card), or with the CLI in your own terminal. An assistant never takes the keys: it tells you where to enter them.
 4. Click **Test** in the provider's panel. Bridge does one sign-in with the provider and shows what came back. Nobody is signed in and no account is made. Then switch the provider on.
 
 ```bash
@@ -15,7 +15,7 @@ bridge auth providers set google --client-id <id> --client-secret <secret> --ena
 bridge auth providers list
 ```
 
-With an assistant, the Bridge MCP tool `setup_social_provider` does the same and answers the return address.
+With an assistant: it asks you to paste the keys into the dashboard or to run the command above yourself, and never runs it (or the MCP tool `setup_social_provider`) with your keys. It can show the return address (`bridge auth providers list`) and switch a provider on once its keys are saved.
 
 ## Who gets in, and which account
 

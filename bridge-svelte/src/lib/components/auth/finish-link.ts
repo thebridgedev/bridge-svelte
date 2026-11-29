@@ -4,6 +4,7 @@
  * the page goes on even when another navigation cancels its first try.
  */
 import { BridgeError, passkeyHandOver } from '@nebulr-group/bridge-auth-core';
+import { leaveFor } from '../../core/leave.js';
 
 /** How long finishing a link may take before the page says it failed. */
 export const FINISH_WAIT_MS = 30_000;
@@ -53,8 +54,15 @@ export async function leave(go: () => Promise<unknown>, left: () => boolean, tri
  * A sign-in finished for another app's sign-in request: the browser goes to
  * the app's registered return with the code, and this page makes no session.
  * True when it went.
+ *
+ * The page that hands off is Bridge's hosted page, which answers with
+ * `Cross-Origin-Opener-Policy: same-origin`, and leaving it for the app is a
+ * switch out of its browsing context group, as reaching it is: so it leaves as
+ * a page leaves for it, asking again while it is still here (`leaveFor`,
+ * TBP-987). Seen once on 29 Nov in WebKit: back from a company's login, the
+ * hosted page's hop to the app's callback had not finished after 10 s (TBP-984).
  */
-export function handOff(step: { readonly done: boolean; readonly handoff?: string; readonly confirmReturn?: true }, go: (url: string) => void = (url) => location.assign(url)): boolean {
+export function handOff(step: { readonly done: boolean; readonly handoff?: string; readonly confirmReturn?: true }, go: (url: string) => void = (url) => void leaveFor(url)): boolean {
 	if (!step.done || step.handoff === undefined || step.confirmReturn === true) return false;
 	go(step.handoff);
 	return true;

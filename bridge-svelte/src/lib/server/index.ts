@@ -176,11 +176,14 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 	const server = serverFor(serverOptions);
 	return async ({ event, resolve }) => {
 		let actor: Actor | null = null;
+		// Read for the workspace check on a person's write: a gate on this request uses it, not a second call.
+		let checkedFlags: FlagSet | null = null;
 		if (skip?.(event) !== true && carriesBridgeCredential(event.request, options.issuer)) {
 			const strict = strictWrites && WRITES.has(event.request.method);
 			const checked = await server.check(event.request, { strict });
 			if (!checked.ok) return refusal(checked.error.status === 503 ? 503 : 401, checked.error.message);
 			actor = checked.actor;
+			checkedFlags = checked.flags ?? null;
 		}
 		let flags: Promise<FlagSet> | null = null;
 		const state: RequestState = { actor, admitted: actor === null || !isKey(actor) };
@@ -194,7 +197,8 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 				// from someone else's Bridge app, and that app's flag results would come back.
 				if (actor === null && carriesBridgeCredential(event.request, options.issuer)) return Promise.resolve(new FlagSet());
 				const workspace = actor !== null && isKey(actor) ? workspaceNamedBy(event.request.headers) : undefined;
-				flags ??= server.flags.forRequest(event.request, hints, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
+				const noHints = hints === undefined || Object.keys(hints).length === 0;
+				flags ??= noHints && checkedFlags !== null ? Promise.resolve(checkedFlags) : server.flags.forRequest(event.request, hints, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
 				return flags;
 			},
 			meter(metric, quantity, countOptions) {

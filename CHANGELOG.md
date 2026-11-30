@@ -7,6 +7,10 @@
 - **Supported versions, stated and proven (TBP-825, TBP-823).** The READMEs say "SvelteKit 2 and 3, with Svelte 5" with the peer ranges, and a test keeps them equal. The quickstart shows what differs in your app on SvelteKit 3 (settings in the `sveltekit()` Vite plugin, `$app/tsconfig`, `#lib`, `src/env.ts`). Every pull request and every publish runs the type check, the unit tests and the demo build on SvelteKit 2 and 3.
 - **A release is built into a real app before it is published (TBP-741).** CI packs the package, installs it into a small SvelteKit 2 and SvelteKit 3 app, builds and starts each, and runs a short browser smoke test; a tag publishes only when both pass. A file with merge-conflict markers fails the build first.
 
+### Fixed
+
+- **A person's write behind `requireFlag` asks Bridge for flags once (TBP-1040).** `bridgeHandle` kept only the caller from the workspace check and threw away the flag results it had read, so `locals.flags()` asked Bridge again. A read with no hints now uses those results, as bridge-nestjs does; a read with hints still asks Bridge with them.
+
 ## [1.0.0-alpha.22] - 2026-11-30
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.19 (the revocation list every 5 s while checked, TBP-1025; flags read once on a signed-in page load, TBP-1027).

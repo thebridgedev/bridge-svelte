@@ -478,7 +478,7 @@
         <PasswordInput
           id="signup-password"
           autocomplete="new-password"
-          placeholder={t('placeholder.newPassword')}
+          placeholder={t('rules.minLength', { count: minLength })}
           required
           minlength={minLength}
           bind:value={password}
@@ -578,7 +578,7 @@
         <PasswordInput
           id="signup-password"
           autocomplete="new-password"
-          placeholder={t('placeholder.newPassword')}
+          placeholder={t('rules.minLength', { count: minLength })}
           required
           minlength={minLength}
           bind:value={password}

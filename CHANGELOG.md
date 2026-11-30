@@ -10,6 +10,7 @@
 ### Fixed
 
 - **A person's write behind `requireFlag` asks Bridge for flags once (TBP-1040).** `bridgeHandle` kept only the caller from the workspace check and threw away the flag results it had read, so `locals.flags()` asked Bridge again. A read with no hints now uses those results, as bridge-nestjs does; a read with hints still asks Bridge with them.
+- **The new-password hint says the app's real minimum (TBP-1042).** The hint in the new-password fields (sign-up, set password, the email link's password step) always said "At least 8 characters", while the recommended and compliance presets ask for 12 and strict for 15. It now shows the app's minimum in the checklist's own words (`rules.minLength`), in all 12 languages. auth-core's `placeholder.newPassword` is no longer read by these screens.
 
 ## [1.0.0-alpha.22] - 2026-11-30
 

@@ -168,6 +168,16 @@
       {/each}
     </ul>
   {/if}
+  {#if supported}
+    <form onsubmit={(event) => { event.preventDefault(); void add(); }} class="bridge-passkey-add">
+      <input type="text" maxlength="64" placeholder={t('passkey.namePlaceholder')} bind:value={name} disabled={busy} />
+      <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-passkey-add disabled={busy}>
+        {#if busy}<Spinner size={16} />{/if} {t('passkey.add')}
+      </button>
+    </form>
+  {:else}
+    <p>{t('passkey.unsupported')}</p>
+  {/if}
   {#if password !== null}
     <div class="bridge-password-row" data-bridge-password-row={password.set ? 'set' : 'none'}>
       <h4>{t('password.rowHeading')}</h4>
@@ -189,15 +199,5 @@
         {/if}
       {/if}
     </div>
-  {/if}
-  {#if supported}
-    <form onsubmit={(event) => { event.preventDefault(); void add(); }} class="bridge-passkey-add">
-      <input type="text" maxlength="64" placeholder={t('passkey.namePlaceholder')} bind:value={name} disabled={busy} />
-      <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-passkey-add disabled={busy}>
-        {#if busy}<Spinner size={16} />{/if} {t('passkey.add')}
-      </button>
-    </form>
-  {:else}
-    <p>{t('passkey.unsupported')}</p>
   {/if}
 </div>

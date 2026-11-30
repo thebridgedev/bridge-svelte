@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **The plan box waits quietly in a hidden tab.** While an upgrade waits for its payment, `CurrentPlan` asks Bridge nothing while its tab is hidden, and once as soon as it is shown again (it asked every 30 seconds for as long as the tab stayed open).
+
 ## [1.0.0-alpha.21] - 2026-11-30
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.18 (`activity.list`, `signUp.fields`, sign-in by username).

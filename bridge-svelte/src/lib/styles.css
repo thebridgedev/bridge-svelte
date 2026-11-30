@@ -255,6 +255,11 @@
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
   }
 
+  /* An alert in a form keeps a field's distance from what follows it (TBP-996): never flush on a label or a button. */
+  [data-bridge-auth-form] [data-bridge-alert]:not(:last-child) {
+    margin-bottom: 1rem;
+  }
+
   :where([data-bridge-alert]) {
     border-radius: var(--bridge-border-radius);
     border: 1px solid var(--bridge-border);
@@ -368,6 +373,15 @@
     flex-direction: column;
     gap: 0.5rem;
   }
+
+  /* The sign-in buttons after the one "or" (TBP-996): full-width rows, 0.5rem apart, as the providers' list. */
+  [data-bridge-auth-form] .bridge-sign-in-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  [data-bridge-auth-form] .bridge-sign-in-buttons > .bridge-sso-row { margin-bottom: 0; }
+  [data-bridge-auth-form] .bridge-sign-in-buttons .bridge-btn { width: 100%; }
 
   /* Sign in with Apple: Apple's own look, which a theme does not restyle (Human Interface Guidelines). */
   [data-bridge-auth-form] .bridge-social-apple {

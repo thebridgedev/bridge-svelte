@@ -400,6 +400,15 @@
       fail(error);
     }
   }
+
+  // TBP-996: what the credentials step shows after its email form, and whether the one "or" sits between them.
+  const stepOpen = $derived(!linkSent && !setupLinkSent && !ssoMode);
+  const emailFormShown = $derived(stepOpen && (passwordOffered || linkOffered));
+  const passkeyButton = $derived(stepOpen && passkeysOffered);
+  const linkButton = $derived(stepOpen && passwordOffered && linkOffered);
+  const companyButton = $derived(stepOpen && companyOffered);
+  const socialButtons = $derived(stepOpen && social.length > 0);
+  const buttonsShown = $derived(passkeyButton || linkButton || companyButton || socialButtons || (noAccountWith !== null && options?.signUp !== false && !linkSent && !setupLinkSent));
 </script>
 
 {#if offering}
@@ -528,12 +537,6 @@
             <a href={forgotPasswordHref ?? `${authBase}/forgot-password`} class="bridge-link">{t('login.forgotPassword')}</a>
           </div>
         {/if}
-        {#if linkOffered}
-          <div class="bridge-divider" data-bridge-sign-in-or>{t('magicLink.or')}</div>
-          <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-magic-link-send onclick={sendLink} disabled={loading || !email.trim()}>
-            {codeOffered ? t('magicLink.sendCode') : t('magicLink.send')}
-          </button>
-        {/if}
       </form>
     {:else if linkOffered}
       <form onsubmit={sendLink} data-bridge-magic-link-form>
@@ -562,32 +565,46 @@
       </form>
     {/if}
 
-    {#if passkeysOffered && !linkSent && !setupLinkSent && !ssoMode}
-      {#if passwordOffered || linkOffered}<div class="bridge-divider" data-bridge-sign-in-or>{t('magicLink.or')}</div>{/if}
-      <button type="button" class="bridge-btn {passwordOffered || linkOffered ? 'bridge-btn-secondary' : 'bridge-btn-primary'}" data-bridge-passkey-sign-in onclick={signInWithPasskey} disabled={loading}>
-        {t('passkey.signIn')}
-      </button>
-      <div class="bridge-forgot-row">
-        <button type="button" class="bridge-link" data-bridge-passkey-setup-link onclick={sendSetupLink} disabled={loading || !email.trim()}>{t('passkey.setupLinkSend')}</button>
+    <!--
+      TBP-996: as the sign-in screen shipped on the hosted page (bridge-svelte 0.x LoginForm) draws it: the email form, one "or",
+      then every other way as a full-width row. Never an "or" between two buttons.
+    -->
+    {#if buttonsShown}
+      {#if emailFormShown}<div class="bridge-divider" data-bridge-sign-in-or>{t('magicLink.or')}</div>{/if}
+      <div class="bridge-sign-in-buttons" data-bridge-sign-in-buttons>
+        {#if passkeyButton}
+          <div class="bridge-sso-row">
+            <button type="button" class="bridge-btn {emailFormShown ? 'bridge-btn-secondary' : 'bridge-btn-primary'} bridge-sso-btn" data-bridge-passkey-sign-in onclick={signInWithPasskey} disabled={loading}>
+              {t('passkey.signIn')}
+            </button>
+            <div class="bridge-forgot-row">
+              <button type="button" class="bridge-link" data-bridge-passkey-setup-link onclick={sendSetupLink} disabled={loading || !email.trim()}>{t('passkey.setupLinkSend')}</button>
+            </div>
+          </div>
+        {/if}
+        {#if linkButton}
+          <div class="bridge-sso-row">
+            <button type="button" class="bridge-btn bridge-btn-secondary bridge-sso-btn" data-bridge-magic-link-send onclick={sendLink} disabled={loading || !email.trim()}>
+              {codeOffered ? t('magicLink.sendCode') : t('magicLink.send')}
+            </button>
+          </div>
+        {/if}
+        {#if noAccountWith !== null && options?.signUp !== false && !linkSent && !setupLinkSent}
+          <div data-bridge-social-create>
+            <SocialButtons providers={[noAccountWith]} intent="sign-up" disabled={loading} label={(name) => t('social.createAccount', { provider: name })} onError={(message, error) => { failure = message; onError?.(error); }} {messages} />
+          </div>
+        {/if}
+        {#if companyButton}
+          <div class="bridge-sso-row">
+            <button type="button" class="bridge-btn bridge-btn-secondary bridge-sso-btn" data-bridge-sso-sign-in onclick={() => { ssoMode = true; failure = null; notice = null; }} disabled={loading}>
+              {t('company.signIn')}
+            </button>
+          </div>
+        {/if}
+        {#if socialButtons}
+          <SocialButtons providers={social} disabled={loading} onError={(message, error) => { failure = message; onError?.(error); }} {messages} />
+        {/if}
       </div>
-    {/if}
-
-    {#if noAccountWith !== null && options?.signUp !== false && !linkSent && !setupLinkSent}
-      <div data-bridge-social-create>
-        <SocialButtons providers={[noAccountWith]} intent="sign-up" disabled={loading} label={(name) => t('social.createAccount', { provider: name })} onError={(message, error) => { failure = message; onError?.(error); }} {messages} />
-      </div>
-    {/if}
-
-    {#if companyOffered && !ssoMode && !linkSent && !setupLinkSent}
-      <div class="bridge-divider" data-bridge-sign-in-or>{t('magicLink.or')}</div>
-      <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-sso-sign-in onclick={() => { ssoMode = true; failure = null; notice = null; }} disabled={loading}>
-        {t('company.signIn')}
-      </button>
-    {/if}
-
-    {#if social.length > 0 && !linkSent && !setupLinkSent && !ssoMode}
-      {#if passwordOffered || linkOffered || passkeysOffered}<div class="bridge-divider" data-bridge-sign-in-or>{t('magicLink.or')}</div>{/if}
-      <SocialButtons providers={social} disabled={loading} onError={(message, error) => { failure = message; onError?.(error); }} {messages} />
     {/if}
 
     {#if footer}

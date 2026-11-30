@@ -67,7 +67,9 @@ export const variables = defineEnvVars({
 });
 ```
 
-SvelteKit 2 reads `.env` as it is. Either way you may pass `issuer` to `bridgeBootstrap()` yourself instead.
+SvelteKit 2 reads `.env` as it is; only SvelteKit 3 needs the declaration. Either way you may pass `issuer` to `bridgeBootstrap()` yourself instead.
+
+On SvelteKit 3 the app's own setup differs, not Bridge's files: its settings (adapter, preprocess) go in the `sveltekit()` plugin in `vite.config.ts` (there is no `svelte.config.js`), TypeScript extends `$app/tsconfig`, and `src/lib` is imported as `#lib`. The quickstart's "SvelteKit 2 or 3" shows both.
 
 ## 3. The three files
 

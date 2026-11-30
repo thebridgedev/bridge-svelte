@@ -4,6 +4,37 @@
 
 This is the 1.0 alpha. It runs in the browser (`ssr = false`) and signs people in with email and password. Other sign-in methods join later without changes to your code.
 
+## SvelteKit 2 or 3
+
+bridge-svelte works on SvelteKit 2 and SvelteKit 3, with Svelte 5. The three files below are the same on both. What differs is your app's own setup:
+
+| | SvelteKit 2 | SvelteKit 3 |
+|---|---|---|
+| Settings (adapter, preprocess) | `svelte.config.js` | the `sveltekit()` plugin in `vite.config.ts` |
+| TypeScript | `"extends": "./.svelte-kit/tsconfig.json"` | `"extends": "$app/tsconfig"` |
+| Your `src/lib` folder | `$lib/…` | `#lib/…` (or keep `$lib` with `alias: { $lib: 'src/lib' }`) |
+| Environment variables | read from `.env` as they are | declared in `src/env.ts` (step 2) |
+
+```js
+// svelte.config.js (SvelteKit 2; SvelteKit 3 has none, see below)
+import adapter from '@sveltejs/adapter-auto';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+
+export default { preprocess: vitePreprocess(), kit: { adapter: adapter() } };
+```
+
+```ts
+// vite.config.ts (SvelteKit 3: no svelte.config.js)
+import adapter from '@sveltejs/adapter-auto';
+import { sveltekit } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [sveltekit({ preprocess: vitePreprocess(), adapter: adapter() })],
+});
+```
+
 ## 1. Install
 
 ```sh
@@ -31,7 +62,7 @@ export const variables = defineEnvVars({
 });
 ```
 
-(or pass `issuer` to `bridgeBootstrap()` yourself). SvelteKit 2 reads `.env` as it is.
+(or pass `issuer` to `bridgeBootstrap()` yourself). SvelteKit 2 reads `.env` as it is; only SvelteKit 3 needs the declaration.
 
 In your app's settings in Bridge, also add:
 

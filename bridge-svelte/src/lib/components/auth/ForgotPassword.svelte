@@ -41,13 +41,18 @@
   let failure = $state<string | null>(null);
   /** On an app set to codes: the code screen, then the token to choose a new password with. */
   let codes = $state(false);
+  /** An app whose people sign in with a username: asked for it here too; the code still goes to the email. */
+  let byUsername = $state(false);
   let codeStep = $state<EmailCodeStep<PasswordResetToken> | null>(null);
   let resetToken = $state<string | null>(null);
 
   onMount(() => {
     getBridge()
       .signIn.options()
-      .then((found) => (codes = emailConfirmationOf(found) === 'code'))
+      .then((found) => {
+        codes = emailConfirmationOf(found) === 'code';
+        byUsername = found.signInWith === 'username';
+      })
       .catch(() => undefined);
   });
 
@@ -57,7 +62,7 @@
     failure = null;
     loading = true;
     try {
-      const step = await getBridge().password.forgot(email.trim());
+      const step = await getBridge().password.forgot(email.trim(), { username: byUsername });
       if (step !== undefined) codeStep = step;
       else sent = true;
       onSent?.(email.trim());
@@ -106,8 +111,13 @@
   {:else}
     <form onsubmit={submit}>
       <div class="bridge-form-group">
-        <label for="forgot-email">{t('field.email')}</label>
-        <input id="forgot-email" type="email" autocomplete="email" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} />
+        {#if byUsername}
+          <label for="forgot-email">{t('field.username')}</label>
+          <input id="forgot-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required bind:value={email} disabled={loading} data-bridge-forgot-username />
+        {:else}
+          <label for="forgot-email">{t('field.email')}</label>
+          <input id="forgot-email" type="email" autocomplete="email" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} />
+        {/if}
       </div>
       <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !email.trim()}>
         {#if loading}<Spinner size={16} />{:else}{codes ? t('forgot.sendCode') : t('forgot.submit')}{/if}

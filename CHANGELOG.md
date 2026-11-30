@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.0-alpha.21] - 2026-11-30
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.18 (`activity.list`, `signUp.fields`, sign-in by username).
+
+### Added
+
+- **The app's user fields on the sign-up form.** `SignUpForm` asks the built-in fields the app turns on (names, username, phone number; optional or required) and the app's own fields; on an app whose people sign in with a username, the sign-in and forgot-password forms ask for it.
+- **The person's own settings as cards.** `SecuritySettings`, `ChangePassword`, `PasskeyManager`, `ConnectedTools` and `DeleteAccount` are card sections, as the dashboard draws its settings; `data-bridge-plain` switches the look off. Inside `<MyProfile>` they draw no second card.
+- **The workspace's sign-in code.** The code screen shows a workspace's own sign-in code requirement, and the team panel has the Owner's "Require sign-in by code" switch.
+- The plugin tells Bridge its version with auth-core's, once per start, for the app's command center.
+- **The team panel's Activity tab.** `<TeamPanel showActivityTab />` adds Activity after Invites (off by default, so an app that changes nothing looks the same): the workspace's audit log, newest first, When / Who / What in plain words for Bridge's event types (an app's own `app.*` events by their name), a search by name, email or event, and Show more. It says "Workspace Activity" or "Your Activity" by the scope Bridge answered. Also `<ActivityList>` alone, and `whatOf` / `whoOf` for your own view. Needs the auth-core that carries `activity.list`.
+
+### Fixed
+
+- One "or" between the email form and the sign-in buttons. Every message box and field error keeps the same space around it. My profile's selects look like its fields.
+- The hosted page's hand-off to the app asks again while the page is still there.
+
 ## [1.0.0-alpha.20] - 2026-11-30
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.17, which carries `passkeyHandOver`, `usable`, `confirmReturn`, `isPasswordChangeRequired`, `emailCode`, `security`, `codeRefusal` and `isPasswordExpired` (M42), and `language`, `links.preview` and `logout()` (M45).
@@ -7,7 +24,6 @@ Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.17, which carries `passkeyHan
 ### Fixed
 
 - **Sign-in problems at startup never break a page.** A page that is public and gated by no flag (a rule with `public: true`, or any page with `defaultAccess: 'public'`) now shows at once and waits for nothing the sign-in startup does: before, every page waited for Bridge to answer, up to 8 seconds when Bridge did not. Any failure the guard does not expect is taken as a signed-out visitor, so a page that needs sign-in sends the visitor to sign in instead of failing. Refused or failed renewals, an unreachable Bridge and failing flags were already handled and are now held by a test.
-
 
 ### Added
 
@@ -28,7 +44,6 @@ Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.17, which carries `passkeyHan
   - A password strength meter (weak / fair / strong) on every screen that sets a password, never "strong" for a password the app's rules refuse. The estimator (`@zxcvbn-ts`) loads the first time a password is typed.
   - A repeat sign-up at the app's workspace limit: the sign-up link's page says "You already have an account, so we signed you in", then the usual workspace pick.
   - All new copy in the 12 languages.
-- **The team panel's Activity tab.** `<TeamPanel showActivityTab />` adds Activity after Invites (off by default, so an app that changes nothing looks the same): the workspace's audit log, newest first, When / Who / What in plain words for Bridge's event types (an app's own `app.*` events by their name), a search by name, email or event, and Show more. It says "Workspace Activity" or "Your Activity" by the scope Bridge answered. Also `<ActivityList>` alone, and `whatOf` / `whoOf` for your own view. Needs the auth-core that carries `activity.list`.
 - **Email codes.** On an app set to codes, the sign-in form offers "Email me a code" instead of the link (link apps are unchanged): a code screen (`<EmailCodeScreen>`) with the address partly hidden, a six-digit field, "Send a new code" after its 60-second countdown, "Wrong email?", and "Wrong code, N tries left" or "This code has expired". Sign-up asks for the address, then the code, then the password against the app's checklist. Forgot password goes code, "Choose a new password" with the checklist, then "Password changed": a code reset never signs in.
 - **`<CodeInput>`.** One input drawn as six boxes: `inputmode="numeric"`, `autocomplete="one-time-code"`, a pasted code keeps its digits, one label for screen readers.
 - **The second step's ways.** `<SecondStepForm>` asks for the authenticator app's code, an email code or a text, with "Use another way" (the other ways and a recovery code), "Remember this device for N days", and, the first time, setting up an authenticator app (a QR code drawn in the page by a small built-in encoder, `encodeQr`, no new dependency, and the key to type) or a phone. Recovery codes are shown once (`<RecoveryCodes>`: copy, download, print, "I've saved these"). An older Bridge's text message and backup code work as before.
@@ -52,7 +67,6 @@ Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.17, which carries `passkeyHan
 - **Phone number fields have a country picker.** `<PhoneInput>` shows the country's flag (an image, so it shows on Windows too) and calling code next to the number; clicking it opens every country with a search (by name, English name, country code or a calling code such as `+44`). The country to start on comes only from the browser's language and region settings, never from a location. A number is typed with or without the leading 0 and saved as the full international number; a number pasted with `+` switches the flag; a number that cannot exist for the chosen country is caught before it is saved or a code is sent. The profile form and the phone setup of the text-message second step (`<SecondStepForm>`) use it. New dependencies: `libphonenumber-js` and `country-flag-icons` (the flags load only when the picker is used).
 - **The email typed on sign-in carries to Forgot password.** It shows in the field there and can be changed; opening Forgot password directly shows an empty field, and the email is never put in the web address (`carryEmail` / `takeCarriedEmail` for sign-in pages of your own).
 - **Enter submits every sign-in form, once.** The forms that let a second press through while they were sending (the password step of an email link, the profile form) now stop it, and a test holds every end-user screen, the second step's code, backup-code and phone forms included: each field is in a form with a submit button, and nothing submits by itself.
-
 
 ## [1.0.0-alpha.19] - Unreleased
 

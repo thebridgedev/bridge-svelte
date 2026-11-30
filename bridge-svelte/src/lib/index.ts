@@ -114,6 +114,9 @@ export { default as WorkspaceForm } from './components/team/WorkspaceForm.svelte
 export { default as TermsNotice } from './components/shared/TermsNotice.svelte';
 export { default as PhoneInput } from './components/shared/PhoneInput.svelte';
 export { default as ProfileForm } from './components/team/ProfileForm.svelte';
+export { default as ActivityList } from './components/team/ActivityList.svelte';
+export { activitySearch, activityWhen } from './components/team/activity.js';
+export { personWord, roleWord, whatOf, whoOf, type WordsEvent, type WordsLookup } from './components/team/activity-words.js';
 export { default as BridgeBillingRoutes } from './components/billing/BridgeBillingRoutes.svelte';
 export { default as PlanPicker } from './components/billing/PlanPicker.svelte';
 export { default as BillingPortalButton } from './components/billing/BillingPortalButton.svelte';

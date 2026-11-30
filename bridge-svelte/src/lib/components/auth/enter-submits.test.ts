@@ -78,6 +78,9 @@ describe('Enter submits every end-user screen', () => {
     ['PasskeyManager', /async function add\(\)[\s\S]{0,60}if \(busy\) return/],
     ['ProfileForm', /async function save\(\)[\s\S]{0,60}saving\) return/],
     ['SecondStepForm', /async function run\([\s\S]{0,80}if \(loading\) return/],
+    ['ChangePassword', /async function submit[\s\S]{0,120}if \(loading\) return/],
+    ['SecuritySettings', /async function act\([\s\S]{0,80}if \(busy\) return/],
+    ['DeleteAccount', /async function remove\(\)[\s\S]{0,60}if \(busy/],
   ])('%s: a second press while it works does nothing', (name, guard) => {
     expect(SCREENS.find((s) => s.name === name)!.source).toMatch(guard);
   });

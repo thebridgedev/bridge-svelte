@@ -17,6 +17,7 @@
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
   import CodeInput from '../shared/CodeInput.svelte';
+  import PhoneInput from '../shared/PhoneInput.svelte';
   import QrCode from '../shared/QrCode.svelte';
   import RecoveryCodes from '../shared/RecoveryCodes.svelte';
   import ChangePassword from './ChangePassword.svelte';
@@ -43,6 +44,8 @@
   /** What is being added now: the authenticator app (its QR code and key), or a phone (its number, then its code). */
   let adding = $state<{ kind: 'totp'; secret: string; uri: string } | { kind: 'phone'; sent: boolean; phone: string } | null>(null);
   let phone = $state('');
+  /** True while the phone field holds a number that cannot exist for its country. */
+  let phoneInvalid = $state(false);
   let code = $state('');
   /** Recovery codes to show once. */
   let codes = $state<readonly string[] | null>(null);
@@ -103,6 +106,11 @@
 
   const sendPhone = (event: SubmitEvent) => {
     event.preventDefault();
+    // A number that cannot exist for the chosen country is caught here, before any code is sent.
+    if (phoneInvalid) {
+      failure = t('phone.invalid');
+      return;
+    }
     return act(async () => {
       const sent = await withRecheck(() => getBridge().security.sms.start(phone.trim()));
       code = '';
@@ -219,7 +227,7 @@
           <form onsubmit={sendPhone} class="bridge-security-phone" data-bridge-security-add="sms">
             <div class="bridge-form-group">
               <label for="security-phone">{t('field.phone')}</label>
-              <input id="security-phone" type="tel" autocomplete="tel" placeholder="+46 70 123 45 67" bind:value={phone} disabled={busy} />
+              <PhoneInput id="security-phone" bind:value={phone} bind:invalid={phoneInvalid} disabled={busy} {messages} />
             </div>
             <button type="submit" class="bridge-btn bridge-btn-secondary" disabled={busy || !phone.trim()}>{t('security.addPhone')}</button>
           </form>

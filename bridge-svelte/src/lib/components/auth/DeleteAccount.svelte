@@ -31,7 +31,7 @@
   const email = $derived(get(user)?.email ?? '');
 
   async function remove() {
-    if (busy || typed.trim().toLowerCase() !== email.toLowerCase()) return;
+    if (busy || email === '' || typed.trim().toLowerCase() !== email.toLowerCase()) return;
     busy = true;
     failure = null;
     try {

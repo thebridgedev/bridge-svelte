@@ -612,7 +612,7 @@
               </label>
             {:else}
               <label for={`signup-own-${field.label}`}>{field.userLabel}</label>
-              <input id={`signup-own-${field.label}`} {...inputOf(field.type)} required={field.asked === 'required'} value={ownValues[field.label] ?? ''} oninput={(event) => (ownValues = { ...ownValues, [field.label]: event.currentTarget.value })} disabled={loading} data-bridge-sign-up-field={field.label} />
+              <input id={`signup-own-${field.label}`} {...inputOf(field.type)} required={field.asked === 'required'} bind:value={ownValues[field.label]} disabled={loading} data-bridge-sign-up-field={field.label} />
             {/if}
           </div>
         {/each}

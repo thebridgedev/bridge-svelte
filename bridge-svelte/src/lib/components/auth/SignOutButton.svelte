@@ -33,8 +33,6 @@
   async function signOut() {
     if (busy) return;
     busy = true;
-    // Where the person lands follows the app's "Users sign in" setting (TBP-871): Bridge's hosted page when they sign in there.
-    const options = redirectTo === undefined && !onSignOut ? getBridge().signIn.options().catch(() => null) : Promise.resolve(null);
     try {
       // With your own `onSignOut` and no address, the page stays and your code decides what comes next.
       await getBridge().logout({ ...(redirectTo === undefined ? {} : { redirectTo }), ...(silent || (onSignOut !== undefined && redirectTo === undefined) ? { silent: true } : {}) });

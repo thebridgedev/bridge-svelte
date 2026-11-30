@@ -111,6 +111,8 @@
   let notice = $state<string | null>(null);
   let linkSent = $state(false);
   let options = $state<SignInOptions | null>(null);
+  /** The app's people sign in with a username: the password form asks for it instead of the email. */
+  const byUsername = $derived(options?.signInWith === 'username');
   let choice = $state<{ workspaces: readonly WorkspaceChoice[]; choose: (id: string) => Promise<SignInStep> } | null>(null);
   let settled = $state(false);
   /** A finished sign-in whose return to the person's own machine waits for a click (a Continue button). */
@@ -382,7 +384,7 @@
     notice = null;
     loading = true;
     try {
-      await follow(await getBridge().signIn.start({ email: email.trim(), password, ...(workspace ? { workspace } : {}) }));
+      await follow(await getBridge().signIn.start({ ...(byUsername ? { email: '', username: email.trim() } : { email: email.trim() }), password, ...(workspace ? { workspace } : {}) }));
     } catch (error) {
       // The password is right, but the app's rules changed: a link to choose a new one is on its way.
       // An expired password says so; either way the link is on its way.
@@ -398,7 +400,7 @@
     if (loading || !email.trim()) return;
     loading = true;
     try {
-      await getBridge().password.forgot(email.trim());
+      await getBridge().password.forgot(email.trim(), { username: byUsername });
       mustChoose = 'resent';
     } catch (error) {
       fail(error);
@@ -581,6 +583,10 @@
     {:else if passwordOffered}
       <form onsubmit={submit}>
         <div class="bridge-form-group">
+          {#if byUsername}
+            <label for="login-email">{t('field.username')}</label>
+            <input id="login-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required bind:value={email} disabled={loading} data-bridge-sign-in-username />
+          {:else}
           <label for="login-email">{t('field.email')}</label>
           <input
             id="login-email"
@@ -591,6 +597,7 @@
             bind:value={email}
             disabled={loading}
           />
+          {/if}
         </div>
         <div class="bridge-form-group">
           <label for="login-password">{t('field.password')}</label>

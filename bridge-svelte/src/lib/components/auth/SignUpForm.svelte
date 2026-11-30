@@ -34,7 +34,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { emailConfirmationOf, hostedPageRedirect, isBridgeError, type SignInOptions, type SignInStep, type SignUpCodeStep, type WorkspaceChoice } from '@nebulr-group/bridge-auth-core';
+  import { emailConfirmationOf, hostedPageRedirect, isBridgeError, type SignInOptions, type SignUpFields, type SignInStep, type SignUpCodeStep, type WorkspaceChoice } from '@nebulr-group/bridge-auth-core';
   import { getBridge, peekConfig } from '../../core/client.js';
   import type { BridgeMessages } from '../../core/config.js';
   import { errorMessage, translator } from '../../core/i18n.js';
@@ -188,6 +188,17 @@
   /** The password Bridge said is in a public leak, on Warn: the person may use it anyway. */
   let leakedFor = $state<string | null>(null);
   const confirmLeak = $derived(leakedFor !== null && leakedFor === password);
+  // The app's user fields: which built-in ones the form asks, and the app's own that are on. Until read: as before.
+  let fields = $state<SignUpFields | null>(null);
+  let username = $state('');
+  let phoneNumber = $state('');
+  let ownValues = $state<Record<string, string>>({});
+  const asked = $derived(fields?.builtIn ?? { firstName: 'optional', lastName: 'optional', username: 'off', phoneNumber: 'off' });
+  const askFirst = $derived(showNameFields && asked.firstName !== 'off');
+  const askLast = $derived(showNameFields && asked.lastName !== 'off');
+  /** What each own field takes, for the browser's own check before Bridge checks it again. */
+  const inputOf = (type: SignUpFields['own'][number]['type']) =>
+    type === 'integer' ? { type: 'text', inputmode: 'numeric' as const, pattern: '-?[0-9]+' } : type === 'number' ? { type: 'text', inputmode: 'decimal' as const } : type === 'email' ? { type: 'email' } : type === 'phone' ? { type: 'tel' } : { type: 'text' };
 
   const minLength = $derived(options?.password?.minLength ?? 8);
   /** An app that offers sign-in links only takes no password: the person signs in by link. */
@@ -275,7 +286,8 @@
     try {
       follow(await codeStep.finishWithoutPasskey());
     } catch (error) {
-      failure = errorMessage(error, t, 'signup.error.create');
+      // A field Bridge refused: the username taken, or a value not of its field's type, said as Bridge says it.
+      failure = isBridgeError(error) && error.code === 'username_taken' ? t('signup.error.usernameTaken') : isBridgeError(error) && error.code === 'invalid_field' ? error.message : errorMessage(error, t, 'signup.error.create');
       onError?.(error);
     } finally {
       loading = false;
@@ -334,6 +346,14 @@
   onMount(() => {
     openedAt = Date.now();
     const bridge = getBridge();
+    if (!invite) {
+      bridge.signUp
+        .fields()
+        .then((found) => {
+          fields = found;
+        })
+        .catch(() => undefined);
+    }
     bridge.signIn
       .options()
       .then(async (found) => {
@@ -382,6 +402,10 @@
       }
       // On Block, the bot check's answer (it waits a moment for one); without one Bridge refuses, and the form says so.
       const turnstileToken = botCheck === undefined ? '' : await bot.take();
+      const own = (fields?.own ?? []).flatMap((field) => {
+        const value = field.type === 'boolean' ? (ownValues[field.label] === 'true' ? 'true' : ownValues[field.label] === undefined ? '' : 'false') : (ownValues[field.label] ?? '').trim();
+        return value === '' ? [] : [{ label: field.label, value }];
+      });
       const started = await getBridge().signUp.start({
         email: address,
         ...secret,
@@ -390,6 +414,9 @@
         ...(turnstileToken === '' ? {} : { turnstileToken }),
         formMs: Date.now() - openedAt,
         website,
+        ...(asked.username !== 'off' && username.trim() ? { username: username.trim() } : {}),
+        ...(asked.phoneNumber !== 'off' && phoneNumber.trim() ? { phoneNumber: phoneNumber.trim() } : {}),
+        ...(own.length === 0 ? {} : { customParams: own }),
         ...(workspace === 'ask' ? { workspace: workspaceName.trim() || true } : workspace ? { workspace: true } : {}),
         ...attributionOf(),
         ...planOf(),
@@ -517,16 +544,26 @@
           <input id="signup-hp" name="bridge-hp" type="text" tabindex="-1" autocomplete="off" data-1p-ignore data-lpignore="true" bind:value={website} />
         </div>
       {/if}
-      {#if showNameFields}
+      {#if askFirst || askLast}
         <div class="bridge-form-row">
+          {#if askFirst}
           <div class="bridge-form-group">
             <label for="signup-first-name">{t('field.firstName')}</label>
-            <input id="signup-first-name" type="text" autocomplete="given-name" placeholder={t('placeholder.firstName')} bind:value={firstName} disabled={loading} />
+            <input id="signup-first-name" type="text" autocomplete="given-name" placeholder={t('placeholder.firstName')} required={!invite && asked.firstName === 'required'} bind:value={firstName} disabled={loading} />
           </div>
+          {/if}
+          {#if askLast}
           <div class="bridge-form-group">
             <label for="signup-last-name">{t('field.lastName')}</label>
-            <input id="signup-last-name" type="text" autocomplete="family-name" placeholder={t('placeholder.lastName')} bind:value={lastName} disabled={loading} />
+            <input id="signup-last-name" type="text" autocomplete="family-name" placeholder={t('placeholder.lastName')} required={!invite && asked.lastName === 'required'} bind:value={lastName} disabled={loading} />
           </div>
+          {/if}
+        </div>
+      {/if}
+      {#if !invite && asked.username !== 'off'}
+        <div class="bridge-form-group">
+          <label for="signup-username">{t('field.username')}</label>
+          <input id="signup-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" pattern={'[A-Za-z0-9_-]{2,40}'} required={asked.username === 'required'} bind:value={username} disabled={loading} data-bridge-sign-up-field="username" />
         </div>
       {/if}
       {#if !invite}
@@ -558,6 +595,27 @@
           </button>
         {/if}
       </div>
+      {/if}
+      {#if !invite && asked.phoneNumber !== 'off'}
+        <div class="bridge-form-group">
+          <label for="signup-phone-number">{t('field.phoneNumber')}</label>
+          <input id="signup-phone-number" type="tel" autocomplete="tel" placeholder={t('placeholder.phoneNumber')} required={asked.phoneNumber === 'required'} bind:value={phoneNumber} disabled={loading} data-bridge-sign-up-field="phoneNumber" />
+        </div>
+      {/if}
+      {#if !invite}
+        {#each fields?.own ?? [] as field (field.label)}
+          <div class="bridge-form-group">
+            {#if field.type === 'boolean'}
+              <label class="bridge-checkbox">
+                <input type="checkbox" checked={ownValues[field.label] === 'true'} onchange={(event) => (ownValues = { ...ownValues, [field.label]: event.currentTarget.checked ? 'true' : 'false' })} required={field.asked === 'required'} disabled={loading} data-bridge-sign-up-field={field.label} />
+                {field.userLabel}
+              </label>
+            {:else}
+              <label for={`signup-own-${field.label}`}>{field.userLabel}</label>
+              <input id={`signup-own-${field.label}`} {...inputOf(field.type)} required={field.asked === 'required'} value={ownValues[field.label] ?? ''} oninput={(event) => (ownValues = { ...ownValues, [field.label]: event.currentTarget.value })} disabled={loading} data-bridge-sign-up-field={field.label} />
+            {/if}
+          </div>
+        {/each}
       {/if}
       {#if workspace === 'ask' && !invite}
         <div class="bridge-form-group">

@@ -32,6 +32,9 @@ KIT="$KIT" bun -e '
       if (dev["@sveltejs/adapter-auto"]) dev["@sveltejs/adapter-auto"] = "^9.0.0";
     }
     if (core && pkg.dependencies?.["@nebulr-group/bridge-auth-core"]) pkg.dependencies["@nebulr-group/bridge-auth-core"] = core;
+    // One Vite for the whole tree: the lock file keeps vitest on the Vite it was locked with (6), and two Vites fail the
+    // type check of vitest.config.ts.
+    if (process.env.KIT === "3" && file === "package.json") pkg.overrides = { ...(pkg.overrides ?? {}), vite: "^8.0.12" };
     fs.writeFileSync(file, JSON.stringify(pkg, null, "\t") + "\n");
   }
 '

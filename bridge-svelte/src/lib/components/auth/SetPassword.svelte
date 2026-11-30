@@ -17,6 +17,9 @@
   import type { PasswordRules } from '@nebulr-group/bridge-auth-core';
   import { checklistMet, checklistOf } from '../../core/password-rules.js';
   import { takeEmailLink } from './email-link.js';
+  import { previewLink } from '../../core/link-preview.js';
+  import LinkGone from './LinkGone.svelte';
+  import NoReferrer from '../shared/NoReferrer.svelte';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** The reset link's token. @default read from the page's address */
@@ -48,10 +51,14 @@
   let afterReset = $state<{ readonly pass: string; readonly verifier: string } | null>(null);
   let passkey = $state<'offer' | 'working' | 'made' | 'failed' | null>(null);
   let failure = $state<string | null>(null);
+  /** The link was used already or has expired: told on opening, before a new password is typed for nothing. */
+  let gone = $state<'used' | 'expired' | null>(null);
 
   onMount(() => {
     linkToken = token ?? takeEmailLink('reset-password');
     checked = true;
+    // The page's one button is the only thing that uses the link: looking at it first spends nothing.
+    if (linkToken !== null) void previewLink(linkToken).then((state) => (gone = state === 'open' ? null : state));
     getBridge()
       .signIn.options()
       .then((found) => (rules = found.password ?? null))
@@ -98,7 +105,10 @@
   }
 </script>
 
-{#if done && passkey === 'offer' && afterReset !== null}
+<NoReferrer />
+{#if gone !== null}
+  <LinkGone heading={t('forgot.headingSet')} {headingSnippet} state={gone} href={`${authBase}/forgot-password`} {messages} class={className} {style} data-bridge-set-password={gone} {...rest} />
+{:else if done && passkey === 'offer' && afterReset !== null}
   <AuthFormWrapper heading={t('forgot.successHeading')} description={t('passkey.afterReset')} class={className} {style} data-bridge-set-password="passkey-offer" {...rest}>
     <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-passkey-offer-create onclick={addPasskey}>{t('passkey.create')}</button>
     <div class="bridge-form-footer">

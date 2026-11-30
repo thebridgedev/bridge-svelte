@@ -1,6 +1,6 @@
 # Sign-in pages
 
-`<BridgeAuthRoutes />` in `src/routes/auth/[...bridge]/+page.svelte` serves every page a person signs in, signs up or recovers a password on. The plugin owns the list, so no page an email links to can be missing.
+`<BridgeAuthRoutes />` in `src/routes/auth/[...bridge]/+page.svelte` serves every page a person signs in, signs up or recovers a password on. The plugin owns the list, so no page an email links to can be missing: an app that signs people in on its own pages serves this one file, and nothing else, for Bridge's emails.
 
 | Page | What it does |
 |---|---|
@@ -29,6 +29,16 @@ An unknown page under `/auth` gets your app's own 404.
 ## Email links
 
 Bridge's emails link to your email-links address with the token in the fragment: `https://app.example.com/auth#bridge=verify-email&token=…`. The fragment never reaches a server log or a `Referer` header. `bridgeBootstrap` sends the browser to the matching page, and that page takes the token and clears it from the address bar.
+
+The page a link opens shows one button ("Confirm my email", "Sign in", "Set new password", "Accept invite"): nothing is used up until it is pressed, so a mail scanner that opens the link first spoils nothing. A link works once; a used or expired one says so, with a way to get a new one.
+
+**Where a link opens** is decided by your app's settings in Bridge, never by the plugin:
+
+- A sign-up, sign-in link or password reset started on one of your sites opens on that site's email-links address, so the person comes back where they started.
+- Every other email (an invite, a passkey setup link, a payment that failed, and the ones above when no site is known) opens on your app's first email-links address. With the "Your app" settings, that follows where your users sign in: on Bridge's pages, Bridge's sign-in page for your app; in your app, your email-links address, or your main address with its sign-in path when you listed none.
+- An admin's "copy reset link" in the dashboard opens on the same address, lasts one hour and is recorded in the app's log.
+
+So the one thing an app on its own pages must do is list `https://<your site>/auth` (where `[...bridge]` is mounted) as an email-links address. The pages each link opens: `verify-email` (sign-up), `magic-link` (sign-in link), `set-password` (password reset, and a paused or locked account), `passkey-setup`, `invite` (an invite or a new owner's welcome).
 
 ## Sign-in links
 
@@ -110,7 +120,17 @@ An invite that no longer works says why: revoked or expired (ask for a new one),
 <SignOutButton />
 ```
 
-Signing out ends the session here, in every open tab, and at Bridge. Switching workspace moves every tab to the new workspace; flag results, billing and the team panel follow.
+Signing out ends the session here, in every open tab, and at Bridge, so a copied token stops working. Then the person goes where you choose:
+
+```svelte
+<SignOutButton />                        <!-- where the app's settings on Bridge say, else the app's own sign-in page -->
+<SignOutButton redirectTo="/goodbye" />  <!-- another page of the app -->
+<SignOutButton silent />                 <!-- stay here: signed out, no page reload, show your own signed-out view -->
+```
+
+With nothing set, the person goes where the app's settings on Bridge say: the sign-out address listed among the app's addresses (an address with the "sign-out" use), or Bridge's sign-in page when the app's users sign in on Bridge's pages; otherwise the app's own sign-in page (`auth.afterSignOut`, `/auth/sign-in`). Changing it in the dashboard needs no change in the code.
+
+`redirectTo` is only ever a path on the page's own address, or an address on one of the app's browser origins as Bridge lists them (the addresses with the "browser-origin" use, read from Bridge: no list to keep in the code). Any other address is refused and the default is used, so a link can never sign somebody out and send them to another site. In your own code, `logout({ redirectTo, silent })` does the same; the `signed-out` event reaches everything that listens in every case. Switching workspace moves every tab to the new workspace; flag results, billing and the team panel follow.
 
 ## Using the forms on your own pages
 

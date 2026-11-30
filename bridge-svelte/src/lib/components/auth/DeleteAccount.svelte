@@ -31,7 +31,7 @@
   const email = $derived(get(user)?.email ?? '');
 
   async function remove() {
-    if (busy || typed.trim().toLowerCase() !== email.toLowerCase()) return;
+    if (busy || email === '' || typed.trim().toLowerCase() !== email.toLowerCase()) return;
     busy = true;
     failure = null;
     try {
@@ -60,11 +60,18 @@
       app's sign-in service erases what it keeps about you. Type your email, {email}, to confirm.
     </p>
     {#if failure}<Alert variant="error" data-bridge-delete-account-error>{failure}</Alert>{/if}
-    <label class="bridge-label" for="bridge-delete-account-email">Your email</label>
-    <input id="bridge-delete-account-email" class="bridge-input" type="email" autocomplete="off" bind:value={typed} disabled={busy} />
-    <div class="bridge-actions">
-      <button type="button" class="bridge-button bridge-button-danger" data-bridge-delete-account-confirm disabled={busy || typed.trim().toLowerCase() !== email.toLowerCase() || email === ''} onclick={remove}>Delete my account</button>
-      <button type="button" class="bridge-link" onclick={() => { open = false; typed = ''; failure = null; }} disabled={busy}>Cancel</button>
-    </div>
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        void remove();
+      }}
+    >
+      <label class="bridge-label" for="bridge-delete-account-email">Your email</label>
+      <input id="bridge-delete-account-email" class="bridge-input" type="email" autocomplete="off" bind:value={typed} disabled={busy} />
+      <div class="bridge-actions">
+        <button type="submit" class="bridge-button bridge-button-danger" data-bridge-delete-account-confirm disabled={busy || typed.trim().toLowerCase() !== email.toLowerCase() || email === ''}>Delete my account</button>
+        <button type="button" class="bridge-link" onclick={() => { open = false; typed = ''; failure = null; }} disabled={busy}>Cancel</button>
+      </div>
+    </form>
   {/if}
 </div>

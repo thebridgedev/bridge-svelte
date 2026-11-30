@@ -39,6 +39,7 @@
   import PasswordInput from '../shared/PasswordInput.svelte';
   import PasswordChecklist from '../shared/PasswordChecklist.svelte';
   import { checklistMet, checklistOf } from '../../core/password-rules.js';
+  import TermsNotice from '../shared/TermsNotice.svelte';
   import SocialButtons from './SocialButtons.svelte';
   import EmailCodeScreen from './EmailCodeScreen.svelte';
   import SecondStepForm from './SecondStepForm.svelte';
@@ -549,7 +550,7 @@
               </label>
             {:else}
               <label for={`signup-own-${field.label}`}>{field.userLabel}</label>
-              <input id={`signup-own-${field.label}`} {...inputOf(field.type)} required={field.asked === 'required'} value={ownValues[field.label] ?? ''} oninput={(event) => (ownValues = { ...ownValues, [field.label]: event.currentTarget.value })} disabled={loading} data-bridge-sign-up-field={field.label} />
+              <input id={`signup-own-${field.label}`} {...inputOf(field.type)} required={field.asked === 'required'} bind:value={ownValues[field.label]} disabled={loading} data-bridge-sign-up-field={field.label} />
             {/if}
           </div>
         {/each}
@@ -577,6 +578,7 @@
         {messages}
       />
     {/if}
+    <TermsNotice notice={options?.signUpNotice} appName={options?.app.name} {messages} />
     {#if footer}
       {@render footer()}
     {:else if showLoginLink}

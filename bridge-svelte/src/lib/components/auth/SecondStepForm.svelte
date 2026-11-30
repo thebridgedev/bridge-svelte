@@ -20,6 +20,7 @@
   import CodeInput from '../shared/CodeInput.svelte';
   import QrCode from '../shared/QrCode.svelte';
   import RecoveryCodes from '../shared/RecoveryCodes.svelte';
+  import PhoneInput from '../shared/PhoneInput.svelte';
 
   type Waiting = Extract<SignInStep, { next: 'second_step' } | { next: 'second_step_setup' }>;
   type Asking = Extract<Waiting, { next: 'second_step' }>;
@@ -40,6 +41,8 @@
   let recovery = $state<{ codes: readonly string[]; then: SignInStep } | null>(null);
   let code = $state('');
   let phone = $state('');
+  /** True while the phone field holds a number that cannot exist for its country. */
+  let phoneInvalid = $state(false);
   let recoveryInput = $state('');
   let backupInput = $state('');
   /** What the form shows: the code, the list of other ways, a recovery code, today's backup code, or the phone setup. */
@@ -128,10 +131,20 @@
       {/if}
     {:else}
       <p class="bridge-step-desc">{t('secondStep.setupIntro')}</p>
-      <form onsubmit={(event) => { event.preventDefault(); void run(() => settingUp.setUp(phone.trim())); }}>
+      <form
+        onsubmit={(event) => {
+          event.preventDefault();
+          // A number that cannot exist for the chosen country is caught here, before any code is sent.
+          if (phoneInvalid) {
+            failure = t('phone.invalid');
+            return;
+          }
+          void run(() => settingUp.setUp(phone.trim()));
+        }}
+      >
         <div class="bridge-form-group">
           <label for="second-step-phone">{t('field.phone')}</label>
-          <input id="second-step-phone" type="tel" autocomplete="tel" placeholder="+46 70 123 45 67" required bind:value={phone} disabled={loading} />
+          <PhoneInput id="second-step-phone" bind:value={phone} bind:invalid={phoneInvalid} disabled={loading} {messages} />
         </div>
         <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !phone.trim()}>
           {#if loading}<Spinner size={16} />{/if} {t('secondStep.sendCode')}

@@ -87,7 +87,11 @@
   const currentKey = $derived(facts?.plan?.key ?? null);
   const loading = $derived($plans.value === null && $plans.error === null);
   const loadError = $derived($plans.value === null && $plans.error !== null ? errorMessage($plans.error, translator(), 'error.generic') : null);
-  const list = $derived(($plans.value ?? []).filter((p) => !p.archived || p.key === currentKey));
+  // The person who created this workspace had used the app's free plans or trials per person: no free plan and no trial.
+  const freeUsed = $derived(facts?.freeUsed === true);
+  const list = $derived(
+    ($plans.value ?? []).filter((p) => (!p.archived || p.key === currentKey) && (!freeUsed || p.key === currentKey || minAmount(p) > 0)),
+  );
   const flagsKnown = $derived($flagsStatus === 'ready' || $flagsStatus === 'error');
   // A change on its way, shown on the plan it is for, so it never rests on a message that goes away.
   const waiting = $derived(facts?.waiting ?? null);
@@ -294,6 +298,9 @@
         {@render intervalTabs()}
       {/if}
 
+      {#if freeUsed && currentKey === null}
+        <p class="bridge-plan-manage-note" data-bridge-plan-free-used>You've already used your free plan. Choose a plan for this workspace.</p>
+      {/if}
       {#if flagsKnown && !$canManage}
         <p class="bridge-plan-manage-note" data-bridge-plan-manage-note>Ask the workspace owner to change the plan.</p>
       {/if}
@@ -304,7 +311,7 @@
           {@const onPick = (price?: Price) => handlePick(plan, price)}
           {@const visiblePrices = pricesForInterval(plan)}
           {@const kind = pickKind(plan, currentPlan)}
-          {@const days = trialDays(plan)}
+          {@const days = freeUsed ? null : trialDays(plan)}
           {@const features = planFeatures(plan)}
           {@const isScheduled = waiting?.waitsFor === 'period_end' && waiting.plan === plan.key}
           {@const isUpgrading = waiting?.waitsFor === 'payment' && facts?.plan != null && waiting.plan === plan.key}

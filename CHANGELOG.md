@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## [1.0.0-alpha.20] - 2026-11-30
 
-Needs the `@nebulr-group/bridge-auth-core` that carries `passkeyHandOver`, `usable`, `confirmReturn`, `isPasswordChangeRequired`, `emailCode`, `security`, `codeRefusal` and `isPasswordExpired` (M42), and `language`, `links.preview` and `logout()` (M45).
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.17, which carries `passkeyHandOver`, `usable`, `confirmReturn`, `isPasswordChangeRequired`, `emailCode`, `security`, `codeRefusal` and `isPasswordExpired` (M42), and `language`, `links.preview` and `logout()` (M45).
 
 ### Fixed
 

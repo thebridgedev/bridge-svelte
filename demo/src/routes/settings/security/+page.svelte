@@ -6,11 +6,17 @@
   as an app puts them in its own settings.
 -->
 <script lang="ts">
+	import { page } from "$app/state";
 	import { ConnectedTools, DeleteAccount, PasskeyManager, SecuritySettings } from "@nebulr-group/bridge-svelte";
+
+	// `?plain`: the same components with Bridge's default look switched off (data-bridge-plain, TBP-999), as an app that styles them itself.
+	const plain = $derived(page.url.searchParams.has("plain"));
 </script>
 
 <h1>Security</h1>
-<SecuritySettings />
-<PasskeyManager />
-<ConnectedTools />
-<DeleteAccount />
+<div data-bridge-plain={plain ? "" : undefined}>
+	<SecuritySettings />
+	<PasskeyManager />
+	<ConnectedTools />
+	<DeleteAccount />
+</div>

@@ -2,7 +2,7 @@
   The workspace's name and logo. Editable for someone who may manage the team
   (the `teamManage` flag); read-only for everyone else. Bridge decides the
   change; a refusal shows its message. The workspace's Owner also sees "Allow
-  AI assistants", saved as soon as it is switched (Bridge refuses anyone else).
+  AI assistants" and "Require sign-in by code" (TBP-998), each saved as soon as it is switched (Bridge refuses anyone else).
 -->
 <script lang="ts">
   import type { Workspace, WorkspaceUpdate } from '@nebulr-group/bridge-auth-core';
@@ -12,7 +12,7 @@
   import { canManageTeam } from '../../core/flags.js';
   import { errorMessage, translator } from '../../core/i18n.js';
   import { resource, workspace, workspaces } from '../../core/stores.js';
-  import { assistantsSwitch } from './workspace-assistants.js';
+  import { assistantsSwitch, emailCodeSwitch } from './workspace-assistants.js';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
 
@@ -43,6 +43,8 @@
   const dirty = $derived(Object.keys(changed).length > 0);
   // "Allow AI assistants": its value for the Owner, null when not shown.
   const assistants = $derived(assistantsSwitch(base, $workspace?.role));
+  // "Require sign-in by code" (TBP-998): its value for the Owner, null when not shown.
+  const emailCode = $derived(emailCodeSwitch(base, $workspace?.role));
 
   function adopt(value: Workspace) {
     base = value;
@@ -55,6 +57,21 @@
     const value = $current.value;
     if (value !== null) untrack(() => !dirty && adopt(value));
   });
+
+  async function switchEmailCode(on: boolean) {
+    saving = true;
+    error = null;
+    success = null;
+    try {
+      // The workspace field is newer than auth-core's type, which takes it as it is.
+      base = await getBridge().team.workspace.update({ emailCode: on } as WorkspaceUpdate);
+    } catch (err) {
+      error = errorMessage(err, t);
+      onError?.(err);
+    } finally {
+      saving = false;
+    }
+  }
 
   async function switchAssistants(on: boolean) {
     saving = true;
@@ -153,6 +170,23 @@
             {t('workspace.assistants')}
           </label>
           <p class="bridge-passkey-meta">{t('workspace.assistantsHelp')}</p>
+        </div>
+      {/if}
+
+      {#if emailCode !== null}
+        <div class="bridge-team-form-group" data-bridge-workspace-email-code>
+          <label>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={emailCode}
+              aria-checked={emailCode}
+              disabled={saving}
+              onchange={(event) => void switchEmailCode(event.currentTarget.checked)}
+            />
+            {t('workspace.emailCode')}
+          </label>
+          <p class="bridge-passkey-meta">{t('workspace.emailCodeHelp')}</p>
         </div>
       {/if}
 

@@ -53,7 +53,7 @@
   <h3 class="bridge-step-title">Delete account</h3>
   {#if !open}
     <p class="bridge-step-desc">Deletes your account in this app for good: your workspaces' memberships, every sign-in and connected tool, and your personal data.</p>
-    <button type="button" class="bridge-button bridge-button-danger" data-bridge-delete-account-start onclick={() => (open = true)}>Delete my account</button>
+    <button type="button" class="bridge-btn bridge-btn-danger" data-bridge-delete-account-start onclick={() => (open = true)}>Delete my account</button>
   {:else}
     <p class="bridge-step-desc" data-bridge-delete-account-warning>
       This cannot be undone. You leave every workspace of this app, every session and connected tool (CLI, AI assistants) stops, and the
@@ -64,7 +64,7 @@
     <label class="bridge-label" for="bridge-delete-account-email">Your email</label>
     <input id="bridge-delete-account-email" class="bridge-input" type="email" autocomplete="off" bind:value={typed} disabled={busy} />
     <div class="bridge-actions">
-      <button type="submit" class="bridge-button bridge-button-danger" data-bridge-delete-account-confirm disabled={busy || typed.trim().toLowerCase() !== email.toLowerCase() || email === ''}>Delete my account</button>
+      <button type="submit" class="bridge-btn bridge-btn-danger" data-bridge-delete-account-confirm disabled={busy || typed.trim().toLowerCase() !== email.toLowerCase() || email === ''}>Delete my account</button>
       <button type="button" class="bridge-link" onclick={() => { open = false; typed = ''; failure = null; }} disabled={busy}>Cancel</button>
     </div>
     </form>

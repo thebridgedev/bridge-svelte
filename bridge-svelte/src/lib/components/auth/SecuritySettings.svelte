@@ -155,10 +155,18 @@
     <h4>{t('recovery.heading')}</h4>
     <RecoveryCodes {codes} {t} onDone={() => (codes = null)} doneLabel={t('action.done')} />
   {:else}
-    <p data-bridge-security-status={status.on ? 'on' : 'off'}>
-      {status.on ? t('security.statusOn') : t('security.statusOff')}
-      {#if status.requiredIn === 'all'}<span class="bridge-security-meta"> {t('security.required')}</span>{/if}
-    </p>
+    <!-- TBP-999: the status and its switch on one row, as the dashboard's settings put a setting and its control. -->
+    <div class="bridge-security-row bridge-security-status-row">
+      <p data-bridge-security-status={status.on ? 'on' : 'off'}>
+        {status.on ? t('security.statusOn') : t('security.statusOff')}
+        {#if status.requiredIn === 'all'}<span class="bridge-security-meta"> {t('security.required')}</span>{/if}
+      </p>
+      {#if status.requiredIn !== 'all'}
+        <button type="button" class="bridge-btn {status.self ? 'bridge-btn-secondary' : 'bridge-btn-primary'}" data-bridge-security-turn={status.self ? 'off' : 'on'} onclick={() => turn(!status?.self)} disabled={busy}>
+          {status.self ? t('security.turnOff') : t('security.turnOn')}
+        </button>
+      {/if}
+    </div>
     <p class="bridge-security-meta" data-bridge-security-strongest>{t('security.strongest')}</p>
 
     <ul class="bridge-security-ways">
@@ -219,11 +227,6 @@
       </div>
     {/if}
 
-    {#if status.requiredIn !== 'all'}
-      <button type="button" class="bridge-btn {status.self ? 'bridge-btn-secondary' : 'bridge-btn-primary'}" data-bridge-security-turn={status.self ? 'off' : 'on'} onclick={() => turn(!status?.self)} disabled={busy}>
-        {status.self ? t('security.turnOff') : t('security.turnOn')}
-      </button>
-    {/if}
 
     {#if status.setUp}
       <div class="bridge-security-row" data-bridge-security-recovery>

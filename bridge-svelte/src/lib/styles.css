@@ -7,6 +7,11 @@
  * contract. With it, they get their structure plus a small default look driven
  * entirely by the `--bridge-*` tokens below.
  *
+ * The person's own settings (SecuritySettings, ChangePassword, PasskeyManager,
+ * ConnectedTools, DeleteAccount) are drawn as card sections. To keep this file
+ * but switch that look off for some of them, put `data-bridge-plain` on the
+ * component or on any wrapper:  <div data-bridge-plain><SecuritySettings /></div>
+ *
  * ── THE TOKEN CONTRACT ────────────────────────────────────────────────────
  *
  * The `--bridge-*` custom properties are the supported way to restyle every
@@ -228,6 +233,16 @@
     background-color: var(--bridge-primary-hover, color-mix(in srgb, var(--bridge-primary) 85%, #000000));
     border-color: var(--bridge-primary-hover, color-mix(in srgb, var(--bridge-primary) 85%, #000000));
   }
+  /* A destructive action (deleting the account, removing a member): the error colour, as the primary button is drawn. */
+  :where(.bridge-btn-danger) {
+    background-color: var(--bridge-alert-error-fg);
+    color: #ffffff;
+    border: 1px solid var(--bridge-alert-error-fg);
+    border-radius: var(--bridge-border-radius);
+  }
+  :where(.bridge-btn-danger:hover:not(:disabled)) {
+    background-color: color-mix(in srgb, var(--bridge-alert-error-fg) 85%, #000000);
+  }
   :where(.bridge-btn-secondary, .bridge-btn-outline) {
     background-color: transparent;
     color: inherit;
@@ -257,6 +272,11 @@
   [data-bridge-alert] {
     padding: 0.625rem 0.875rem;
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  /* An alert in a form keeps a field's distance from what follows it (TBP-996): never flush on a label or a button. */
+  [data-bridge-auth-form] [data-bridge-alert]:not(:last-child) {
+    margin-bottom: 1rem;
   }
 
   :where([data-bridge-alert]) {
@@ -372,6 +392,15 @@
     flex-direction: column;
     gap: 0.5rem;
   }
+
+  /* The sign-in buttons after the one "or" (TBP-996): full-width rows, 0.5rem apart, as the providers' list. */
+  [data-bridge-auth-form] .bridge-sign-in-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  [data-bridge-auth-form] .bridge-sign-in-buttons > .bridge-sso-row { margin-bottom: 0; }
+  [data-bridge-auth-form] .bridge-sign-in-buttons .bridge-btn { width: 100%; }
 
   /* Sign in with Apple: Apple's own look, which a theme does not restyle (Human Interface Guidelines). */
   [data-bridge-auth-form] .bridge-social-apple {
@@ -905,6 +934,176 @@
   .bridge-team-actions-cell {
     width: 48px;
     text-align: right;
+  }
+
+  /* ─── The person's own settings (TBP-999) ─────────────────────────────────
+   *
+   * SecuritySettings, ChangePassword, PasskeyManager, ConnectedTools and DeleteAccount: each a card section, as the
+   * dashboard's settings draw theirs (a title, a muted description, then rows with their buttons on the right), on the
+   * surface Bridge's plan cards use (--bridge-card-bg, --bridge-border, --bridge-card-shadow, the radius) and in the app's
+   * font. Switch the look off with `data-bridge-plain` on a component or on any wrapper: the parts then render as plain
+   * HTML with their structure and data attributes, for an app that styles them itself (or leave this stylesheet out). */
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) {
+    display: block;
+    box-sizing: border-box;
+    margin: 0 0 1.5rem;
+    padding: 1.5rem;
+    background: var(--bridge-card-bg, var(--bridge-bg));
+    color: var(--bridge-foreground);
+    border: 1px solid var(--bridge-border);
+    border-radius: calc(var(--bridge-border-radius) * 1.5);
+    box-shadow: var(--bridge-card-shadow, 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.04));
+    font-family: var(--bridge-font-family, inherit);
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    line-height: 1.5;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) h3 {
+    margin: 0 0 0.375rem;
+    font-size: calc(1.125 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-heading, 600);
+    line-height: 1.4;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) h4 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: calc(0.9375 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-heading, 600);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) p {
+    margin: 0 0 1rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) h3 + p,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-passkey-meta,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-meta,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-step-desc {
+    color: var(--bridge-muted);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-passkey-meta,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-meta {
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) [data-bridge-alert] {
+    margin: 0 0 1rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-passkey-list,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-security-ways {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+    border-bottom: 1px solid var(--bridge-border);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-passkey-list > li,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-security-ways > li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--bridge-border);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-passkey-list > li > div,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-security-ways > li > div {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-form-group {
+    margin-bottom: 1rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) label:not(.bridge-link) {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: var(--bridge-font-weight-label, 500);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) input[type="text"],
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) input[type="email"],
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) input[type="password"],
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) input[type="tel"] {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    box-sizing: border-box;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    background: var(--bridge-bg);
+    color: inherit;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-input {
+    margin-bottom: 1rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form[data-bridge-passkey-rename-form] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add input,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form[data-bridge-passkey-rename-form] input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-actions,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-actions,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) [data-bridge-connected-tool-confirm] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) [data-bridge-connected-tool-confirm] p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-password-row {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--bridge-border);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-password-row > h4 {
+    margin-top: 0;
+  }
+
+  /* The card's padding ends it: the last part adds no margin of its own. */
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) > :last-child,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) > :last-child > :last-child {
+    margin-bottom: 0;
+  }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-row p {
+    margin: 0;
+  }
+  /* The status and its switch: the section's first row, the ways' list draws the rules below it. */
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-row.bridge-security-status-row {
+    padding: 0;
+    margin: 0 0 0.75rem;
+    border-bottom: none;
+  }
+
+  /* Changing the password inside Security settings is a part of that card, under a rule, not a card in a card. */
+  .bridge-security .bridge-change-password:not([data-bridge-plain], [data-bridge-plain] *) {
+    margin: 1.5rem 0 0;
+    padding: 1.5rem 0 0;
+    background: none;
+    border: none;
+    border-top: 1px solid var(--bridge-border);
+    border-radius: 0;
+    box-shadow: none;
   }
 
   /* ─── TeamProfileForm / TeamWorkspaceForm ────────────────────────────────── */

@@ -54,8 +54,11 @@
   let busyId = $state<string | null>(null);
   let failure = $state<string | null>(null);
 
-  /** A row a person can choose: one needing nothing, or its company's login, which SignInForm starts. */
-  const choosable = (row: Row) => row.needs === undefined || row.needs === 'required_connection';
+  /**
+   * A row a person can choose: one needing nothing, its company's login, which SignInForm starts, or a code by email, which
+   * Bridge sends when it is chosen (TBP-998).
+   */
+  const choosable = (row: Row) => row.needs === undefined || row.needs === 'required_connection' || row.needs === 'email_code';
 
   async function select(row: Row) {
     if (busyId !== null || !choosable(row)) return;

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.22] - 2026-11-30
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.19 (the revocation list every 5 s while checked, TBP-1025; flags read once on a signed-in page load, TBP-1027).
+
 ### Fixed
 
 - **The plan box waits quietly in a hidden tab.** While an upgrade waits for its payment, `CurrentPlan` asks Bridge nothing while its tab is hidden, and once as soon as it is shown again (it asked every 30 seconds for as long as the tab stayed open).

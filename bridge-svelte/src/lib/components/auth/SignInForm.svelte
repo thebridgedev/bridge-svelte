@@ -401,6 +401,10 @@
     }
   }
 
+  // TBP-998: the workspace requires sign-in by code. Read without the newer auth-core's type, so an older one still compiles:
+  // it gives no reason, and the second step's own email screen is shown, which works the same.
+  const workspaceCode = $derived(second !== null && (second as { readonly reason?: unknown }).reason === 'workspace_code');
+
   // TBP-996: what the credentials step shows after its email form, and whether the one "or" sits between them.
   const stepOpen = $derived(!linkSent && !setupLinkSent && !ssoMode);
   const emailFormShown = $derived(stepOpen && (passwordOffered || linkOffered));
@@ -465,6 +469,27 @@
     {style}
     {messages}
     data-bridge-sign-in-step="email-code"
+  />
+{:else if second && second.next === 'second_step' && workspaceCode}
+  <!-- TBP-998: the workspace requires sign-in by code: the code screen a sign-in by code shows, not the second step's. -->
+  <EmailCodeScreen
+    email={second.email ?? ''}
+    resendIn={second.resendIn ?? 60}
+    verify={async (code) => {
+      if (second === null || second.next !== 'second_step') return;
+      await follow(await second.verify(code));
+    }}
+    resend={async () => {
+      if (second === null || second.next !== 'second_step') return 60;
+      const next = await second.resend();
+      await follow(next);
+      return next.done === false && next.next === 'second_step' ? (next.resendIn ?? 60) : 60;
+    }}
+    onBack={() => (second = null)}
+    class={className}
+    {style}
+    {messages}
+    data-bridge-sign-in-step="workspace-code"
   />
 {:else if second}
   <SecondStepForm step={second} onStep={(next) => void follow(next)} class={className} {style} {messages} />

@@ -95,6 +95,14 @@ describe('every end-user screen is held by the test above', () => {
       .map(([path]) => path.replace(/^.*\//, '').replace('.svelte', ''));
     // Team dialogs for admins are not sign-in screens; the rest must be held.
     const adminOnly = new Set(['InviteDialog', 'MemberList', 'WorkspaceForm', 'EditMemberDialog']);
-    expect(withFields.filter((name) => !held.has(name) && !adminOnly.has(name))).toEqual([]);
+    // A search that filters as it is typed (TBP-73's Activity tab) has nothing to submit: held here by what makes it so, no form and
+    // a search on every keystroke.
+    const filtersAsTyped = new Set(['ActivityList']);
+    for (const name of filtersAsTyped) {
+      const source = Object.entries(files).find(([path]) => path.endsWith(`/${name}.svelte`))?.[1] ?? '';
+      expect(source, name).toMatch(/type="search"[\s\S]{0,200}oninput=/);
+      expect(source, name).not.toMatch(/<form/);
+    }
+    expect(withFields.filter((name) => !held.has(name) && !adminOnly.has(name) && !filtersAsTyped.has(name))).toEqual([]);
   });
 });

@@ -21,4 +21,16 @@ describe("My profile's Security settings", () => {
 	it("My profile'shows it unless showSecurity is false", () => {
 		expect(source("./MyProfile.svelte")).toMatch(/\{#if showSecurity\}\s*<SecuritySettings /);
 	});
+
+	it("inside My profile's own card, the settings it places draw no second card (TBP-999's card look off with data-bridge-plain)", () => {
+		const section = source("./SecuritySettings.svelte");
+		expect(section).toMatch(/<div class="bridge-profile-setting" data-bridge-profile-two-step data-bridge-plain>/);
+		expect(section).toMatch(/<div class="bridge-profile-setting" data-bridge-passkeys-setting data-bridge-plain>\s*<PasskeyManager/);
+	});
+
+	it("My profile's selects look like its fields", () => {
+		const profile = source("./MyProfile.svelte");
+		expect(profile).toMatch(/<select\s+\{id\}\s+class="bridge-input"/);
+		expect(profile).toMatch(/<select id="bridge-profile-language" class="bridge-input"/);
+	});
 });

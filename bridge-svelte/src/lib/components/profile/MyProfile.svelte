@@ -193,6 +193,7 @@
             {:else if field.type === 'boolean'}
               <select
                 {id}
+                class="bridge-input"
                 bind:value={form.fields[field.label]}
                 disabled={saving}
                 aria-invalid={problem === undefined ? undefined : 'true'}
@@ -222,7 +223,7 @@
         {/each}
         <div class="bridge-team-form-group">
           <label for="bridge-profile-language">{t('profile.language')}</label>
-          <select id="bridge-profile-language" bind:value={form.language} disabled={saving} data-bridge-profile-language>
+          <select id="bridge-profile-language" class="bridge-input" bind:value={form.language} disabled={saving} data-bridge-profile-language>
             <option value="">{t('profile.languageNone')}</option>
             {#each PROFILE_LANGUAGES as each (each.code)}
               <option value={each.code} lang={each.code}>{each.name}</option>

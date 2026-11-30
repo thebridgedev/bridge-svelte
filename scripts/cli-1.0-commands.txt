@@ -27,6 +27,12 @@ bridge auth flagged-sign-ups	--limit --min-score --after
 bridge auth sign-up-counts	--days
 bridge auth leaked-passwords [mode]	
 bridge auth admin-notices [on|off]	
+bridge auth user-fields	
+bridge auth user-fields list	--json
+bridge auth user-fields add <name>	--type --at-sign-up --pattern --key --json
+bridge auth user-fields set <field>	--at-sign-up --name --type --pattern --json
+bridge auth user-fields remove <field>	--dry-run --yes --json
+bridge auth sign-in-with [choice]	--ask-username --json
 bridge app	
 bridge app list	
 bridge app create	--name --sign-in-return --email-links --browser-origin --mode --main --no-use --logo --website --privacy-policy --terms-of-service --support-contact
@@ -183,6 +189,9 @@ bridge domain
 bridge domain list	--workspace
 bridge domain block <domain>	--workspace --reason --suspend-existing
 bridge domain unblock <domain>	--workspace
+bridge email	
+bridge email list	--to --problems --limit
+bridge email unblock <address>	
 bridge doctor	--env-file --framework --dir
 bridge info	
 bridge info app	

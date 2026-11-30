@@ -22,10 +22,13 @@ describe("My profile's Security settings", () => {
 		expect(source("./MyProfile.svelte")).toMatch(/\{#if showSecurity\}\s*<SecuritySettings /);
 	});
 
-	it("inside My profile's own card, the settings it places draw no second card (TBP-999's card look off with data-bridge-plain)", () => {
-		const section = source("./SecuritySettings.svelte");
-		expect(section).toMatch(/<div class="bridge-profile-setting" data-bridge-profile-two-step data-bridge-plain>/);
-		expect(section).toMatch(/<div class="bridge-profile-setting" data-bridge-passkeys-setting data-bridge-plain>\s*<PasskeyManager/);
+	it("inside My profile's own card, the settings it places keep their look but draw no second card (TBP-999 x TBP-835)", () => {
+		const css = source("../../styles.css");
+		const rule = /\.bridge-profile-section :where\(\.bridge-security, \.bridge-change-password, \.bridge-passkeys[^)]*\) \{([^}]*)\}/.exec(css)?.[1] ?? "";
+		for (const each of ["border: 0", "box-shadow: none", "padding: 0", "background: transparent"]) expect(rule).toContain(each);
+		// Later in the sheet than the card rule, so it wins at the same weight.
+		expect(css.indexOf(".bridge-profile-section :where(")).toBeGreaterThan(css.indexOf(":where(.bridge-security, .bridge-change-password"));
+		expect(source("./SecuritySettings.svelte")).not.toContain("data-bridge-plain");
 	});
 
 	it("My profile's selects look like its fields", () => {

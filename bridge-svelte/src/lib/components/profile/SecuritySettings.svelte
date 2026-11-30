@@ -71,8 +71,7 @@
   {#if methods === null}
     <Spinner size={16} />
   {:else}
-    <!-- Inside My profile's own card: the settings it places draw no second card of their own (TBP-999's look off). -->
-    <div class="bridge-profile-setting" data-bridge-profile-two-step data-bridge-plain>
+    <div class="bridge-profile-setting" data-bridge-profile-two-step>
       <h5>{t('security.heading')}</h5>
       <TwoStepAndPassword heading={null} showPassword={methods.includes('password')} {messages} {onError} />
     </div>
@@ -90,7 +89,7 @@
       </div>
     {/if}
     {#if methods.includes('passkeys')}
-      <div class="bridge-profile-setting" data-bridge-passkeys-setting data-bridge-plain>
+      <div class="bridge-profile-setting" data-bridge-passkeys-setting>
         <PasskeyManager {locale} {messages} {onError} />
       </div>
     {/if}

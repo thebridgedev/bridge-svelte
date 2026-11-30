@@ -1210,6 +1210,15 @@
     background: var(--bridge-card-bg, var(--bridge-bg));
   }
 
+  /* Inside My profile's section card (TBP-835), the person's settings (TBP-999) keep their look but draw no second card: no frame of their own. */
+  .bridge-profile-section :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
   .bridge-profile-section-title {
     margin: 0 0 1rem;
     font-size: var(--bridge-text-base, 1rem);

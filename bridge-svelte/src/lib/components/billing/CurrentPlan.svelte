@@ -18,6 +18,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
   import { onDestroy } from 'svelte';
   import { getBridge } from '../../core/client.js';
+  import { watchPayment } from '../../core/payment-watch.js';
   import { canManageBilling } from '../../core/flags.js';
   import { errorMessage, translator } from '../../core/i18n.js';
   import { billing, plans } from '../../core/stores.js';
@@ -66,37 +67,30 @@
   let since = $state(0);
   let slow = $state(false);
   let arrived = $state<string | null>(null);
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let stopPolling: (() => void) | undefined;
   let slowTimer: ReturnType<typeof setTimeout> | undefined;
 
   function stopWatching(): void {
-    clearInterval(timer);
+    stopPolling?.();
     clearTimeout(slowTimer);
-    timer = undefined;
+    stopPolling = undefined;
     slowTimer = undefined;
   }
 
   // Read the facts again from Bridge (which asks the payment provider) while a payment is awaited: a live update moves it
-  // at once when there is one, and this catches the payment when live updates are off.
+  // at once when there is one, and this catches the payment when live updates are off. Every 4 seconds for the first two
+  // minutes, then every 30, and nothing while the tab is hidden (read once when it is shown again).
   function watch(): void {
     stopWatching();
     slow = false;
     since = Date.now();
     slowTimer = setTimeout(() => (slow = true), SLOW_MS);
-    const tick = async (): Promise<void> => {
-      try {
+    stopPolling = watchPayment({
+      refresh: async () => {
         await getBridge().billing.refresh();
         await billing.refresh();
-      } catch {
-        // Try again at the next tick.
-      }
-      // Every 4 seconds for the first two minutes, then every 30.
-      if (timer !== undefined && Date.now() - since > 120_000) {
-        clearInterval(timer);
-        timer = setInterval(tick, 30_000);
-      }
-    };
-    timer = setInterval(tick, 4_000);
+      },
+    });
   }
 
   $effect(() => {

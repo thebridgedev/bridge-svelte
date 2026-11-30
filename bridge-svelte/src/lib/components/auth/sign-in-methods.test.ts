@@ -144,7 +144,7 @@ describe('a password that no longer meets the rules is routed to choosing a new 
 		const form = source('SignInForm');
 		expect(form).toMatch(/isPasswordChangeRequired\(error\)\) mustChoose = isPasswordExpired\(error\) \? 'expired' : 'asked'/);
 		expect(form).toMatch(/data-bridge-sign-in-step="password-change"/);
-		expect(form).toMatch(/async function resendChoose\(\)[\s\S]*?password\.forgot\(email\.trim\(\)\)/);
+		expect(form).toMatch(/async function resendChoose\(\)[\s\S]*?password\.forgot\(email\.trim\(\), \{ username: byUsername \}\)/);
 		expect(form).toMatch(/\/forgot-password/);
 	});
 

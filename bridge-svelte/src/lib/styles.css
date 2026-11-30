@@ -55,6 +55,8 @@
  *   --bridge-alert-success-{bg,fg,border}   confirmations, active plan badge
  *   --bridge-alert-info-{bg,fg,border}      info notices, trial badge
  *   --bridge-alert-warning-{bg,fg,border}   warnings, quota nearing its limit
+ *   --bridge-alert-spacing                  space above and below a message box, and below an error under a field (1rem)
+ *   --bridge-field-error-spacing            space between a field and the error under it (0.375rem)
  *
  * Layout
  *   --bridge-auth-page-padding     default container of the sign-in pages
@@ -292,6 +294,25 @@
     background-color: var(--bridge-alert-success-bg);
     color: var(--bridge-alert-success-fg);
     border-color: var(--bridge-alert-success-border);
+  }
+
+  /* Space around every message box and every error under a field, set once here so no component draws one flush
+     against a label, a field or a button (owner, 30 Nov 2026). A box keeps --bridge-alert-spacing from what comes
+     before and after it, but no outer margin as the first or last thing in its container, so cards, dialogs and
+     flex rows keep their own padding and gaps. An error under a field sits just below it and keeps the same space
+     from what follows. Zero specificity: a component's own rule and any CSS of the app win. */
+  :where(* + [data-bridge-alert]) {
+    margin-block-start: var(--bridge-alert-spacing, 1rem);
+  }
+  :where([data-bridge-alert]:not(:last-child)) {
+    margin-block-end: var(--bridge-alert-spacing, 1rem);
+  }
+  :where(.bridge-field-error) {
+    display: block;
+    margin-block-start: var(--bridge-field-error-spacing, 0.375rem);
+  }
+  :where(.bridge-field-error:not(:last-child)) {
+    margin-block-end: var(--bridge-alert-spacing, 1rem);
   }
 
   /* ─── AuthFormWrapper ─────────────────────────────────────────────────────── */

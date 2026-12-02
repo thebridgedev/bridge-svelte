@@ -14,6 +14,7 @@
 | `/auth/magic-link` | Where a sign-in link lands: signs the person in on the device that asked for it |
 | `/auth/passkey-setup` | Where a passkey setup link lands: makes a passkey on the device that asked for it, then signs the person in |
 | `/auth/handoff` | Hand-off mode only: signs in for a program on the person's machine |
+| `/auth/profile` | The signed-in person's own profile (`<MyProfile>`): their details, and Security settings with two-step verification, passkeys and changing (or setting) the password. Signed out, it signs them in first and comes back. An app with its own profile page keeps it (create `src/routes/auth/profile/+page.svelte`, or link to yours) |
 
 An unknown page under `/auth` gets your app's own 404.
 

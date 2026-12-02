@@ -40,6 +40,10 @@
   let name = $state('');
   let busy = $state(false);
   let failure = $state<string | null>(null);
+  /** Why adding did not work, shown under the Add button with what to do (TBP-1075). */
+  let addFailure = $state<string | null>(null);
+  /** This device has a passkey for the person already (Bridge refused another, `passkey_exists`): the button asks for another device. */
+  let deviceHasOne = $state(false);
   /** The passkey being renamed, and the name typed. */
   let renaming = $state<string | null>(null);
   /** The person's password (TBP-862): whether they have one and may remove it, and the removal asked to be confirmed. */
@@ -91,6 +95,7 @@
     if (busy) return;
     busy = true;
     failure = null;
+    addFailure = null;
     try {
       const named = name.trim() || undefined;
       await withRecheck(() => getBridge().passkeys.add(named));
@@ -98,7 +103,16 @@
       await load();
       onChange?.(passkeys ?? []);
     } catch (error) {
-      fail(error);
+      // TBP-1075: the refusal is right (one passkey per device), and says what to do instead, next to the button.
+      if (isBridgeError(error, 'conflict') && error.code === 'passkey_exists') {
+        deviceHasOne = true;
+        addFailure = t('passkey.addAnotherHint');
+        onError?.(error);
+      } else {
+        fail(error);
+        addFailure = failure;
+        failure = null;
+      }
     } finally {
       busy = false;
     }
@@ -181,11 +195,15 @@
     </ul>
   {/if}
   {#if supported}
-    <form onsubmit={(event) => { event.preventDefault(); void add(); }} class="bridge-passkey-add">
-      <input type="text" maxlength="64" placeholder={t('passkey.namePlaceholder')} bind:value={name} disabled={busy} />
-      <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-passkey-add disabled={busy}>
-        {#if busy}<Spinner size={16} />{/if} {t('passkey.add')}
+    <form onsubmit={(event) => { event.preventDefault(); void add(); }} class="bridge-passkey-add" data-bridge-passkey-add-form>
+      <label for="bridge-passkey-name">{t('passkey.nameLabel')}</label>
+      <input id="bridge-passkey-name" type="text" maxlength="64" placeholder={t('passkey.namePlaceholder')} bind:value={name} disabled={busy} data-bridge-passkey-name />
+      <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-passkey-add data-another={deviceHasOne ? 'true' : undefined} disabled={busy}>
+        {#if busy}<Spinner size={16} />{/if} {deviceHasOne ? t('passkey.addAnother') : t('passkey.add')}
       </button>
+      {#if addFailure}
+        <Alert variant={deviceHasOne ? 'info' : 'error'} data-bridge-passkey-add-error>{addFailure}</Alert>
+      {/if}
     </form>
   {:else}
     <p>{t('passkey.unsupported')}</p>

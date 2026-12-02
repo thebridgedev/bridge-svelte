@@ -123,6 +123,10 @@ export function decide(config: ResolvedConfig, given: GuardInput): GuardDecision
 		if (signedIn && SIGNED_IN_SKIPS.has(authPage) && input.holding !== true && !(authPage === 'sign-in' && input.signInHeld === true)) {
 			return { type: 'redirect', to: sanitizeReturnTo(input.returnTo) ?? config.afterSignIn, reason: 'signed-in' };
 		}
+		// The profile page (TBP-1074) is the signed-in person's own: signed out, sign in first, then back to it.
+		if (authPage === 'profile' && !signedIn) {
+			return { type: 'sign-in', to: withReturnTo(`${config.authBase}/sign-in`, input.target, config.returnToParam) };
+		}
 		return { type: 'allow' };
 	}
 

@@ -27,7 +27,7 @@
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** Heading above two-step verification. @default "Two-step verification"; `null` for none */
     heading?: string | null;
-    /** Show "Change password" under it. @default when the app takes passwords */
+    /** Show "Change password" under it. @default when the app takes passwords and the person has one */
     showPassword?: boolean;
     onChange?: (status: SecurityStatus) => void;
     onError?: (error: unknown) => void;
@@ -84,9 +84,10 @@
 
   onMount(async () => {
     const bridge = getBridge();
-    bridge.signIn
-      .options()
-      .then((found) => (passwords = found.methods.includes('password')))
+    // Change password only for someone who has one (TBP-1075): a person who signs in with a passkey, by email or a provider has
+    // nothing to type as "Current password". An older server, with no answer about the password: as before.
+    Promise.all([bridge.signIn.options(), bridge.passkeys.passwordState().catch(() => null)])
+      .then(([found, state]) => (passwords = found.methods.includes('password') && state?.set !== false))
       .catch(() => undefined);
     try {
       if (!bridge.security.offered()) {

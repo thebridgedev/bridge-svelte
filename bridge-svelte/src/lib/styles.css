@@ -1130,6 +1130,28 @@
     min-width: 0;
   }
 
+  /* TBP-1075: the add form's label above its field, and what went wrong right under the button. */
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add {
+    flex-wrap: wrap;
+  }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > label {
+    flex: 1 0 100%;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > input {
+    flex: 1 1 12rem;
+  }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > button {
+    max-width: 100%;
+    white-space: normal;
+  }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > [data-bridge-passkey-add-error] {
+    flex: 1 0 100%;
+    margin: 0;
+    box-sizing: border-box;
+  }
+
   :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-actions,
   :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-actions,
   :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) [data-bridge-connected-tool-confirm] {

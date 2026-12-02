@@ -47,6 +47,13 @@ describe('defaults', () => {
 });
 
 describe('decide', () => {
+	it('the profile page (TBP-1074): signed out, sign in first and come back to it; signed in, it opens', () => {
+		const out = run({}, '/auth/profile', signedOut);
+		expect(out.type).toBe('sign-in');
+		expect(out.type === 'sign-in' && out.to).toBe('/auth/sign-in?redirectUri=%2Fauth%2Fprofile');
+		expect(run({}, '/auth/profile', signedIn)).toEqual({ type: 'allow' });
+	});
+
 	it('sends a visitor on a protected page to sign-in, keeping where they were going', () => {
 		expect(run({}, '/reports', signedOut)).toEqual({ type: 'sign-in', to: '/auth/sign-in?redirectUri=%2Freports' });
 	});

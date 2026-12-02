@@ -20,6 +20,7 @@ export const AUTH_PAGES = [
 	'email-change',
 	'email-revert',
 	'callback',
+	'profile',
 ] as const;
 
 export type AuthPage = (typeof AUTH_PAGES)[number];

@@ -164,6 +164,21 @@ describe('the strength meter never contradicts the rules (TBP-85)', () => {
 		expect(wordsOf(['Anna.Berg@acme.test', 'Anna', ' '])).toEqual(['anna.berg@acme.test', 'anna.berg', 'annaberg', 'anna', 'berg']);
 	});
 
+	it('can be hidden on every screen that sets a password, by the form (passwordStrength={false}) or the app (strengthMeter: false), shown by default (TBP-1086)', () => {
+		for (const name of ['auth/SignUpForm.svelte', 'auth/SetPassword.svelte', 'auth/VerifyEmail.svelte']) {
+			const source = sourceOf(name);
+			expect([name, /passwordStrength = true/.test(source)]).toEqual([name, true]);
+			const meters = source.match(/<PasswordStrength\b/g) ?? [];
+			const guarded = source.match(/\{#if passwordStrength && [^}]*strengthMeter !== false\}<PasswordStrength\b/g) ?? [];
+			expect([name, guarded.length]).toEqual([name, meters.length]);
+		}
+	});
+
+	it('is a component of its own that an app may place in its own form (TBP-1086)', async () => {
+		const exported = await import('../index.js');
+		expect(exported).toHaveProperty('PasswordStrength');
+	});
+
 	it('is on every screen that sets a password', () => {
 		for (const name of ['auth/SignUpForm.svelte', 'auth/SetPassword.svelte', 'auth/VerifyEmail.svelte']) {
 			expect([name, /<PasswordStrength\b/.test(sourceOf(name))]).toEqual([name, true]);

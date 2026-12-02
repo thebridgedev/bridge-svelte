@@ -114,6 +114,12 @@
     onSent?: (email: string) => void;
     onError?: (error: unknown) => void;
     footer?: Snippet;
+    /**
+     * Whether the password strength meter shows under the new password (TBP-1086). Default true; the app's own setting
+     * (Bridge's `passwordStrength`, sent as `password.strengthMeter`) can hide it too. Leave it out with `false`, or place the
+     * PasswordStrength component yourself.
+     */
+    passwordStrength?: boolean;
     messages?: BridgeMessages;
   }
 
@@ -135,6 +141,7 @@
     onSent,
     onError,
     footer,
+    passwordStrength = true,
     messages,
     class: className,
     style,
@@ -578,7 +585,7 @@
           hideLabel={t('action.hidePassword')}
         />
         <PasswordHint id="signup-password-rules" rules={options?.password} {password} email={email.trim() || null} problem={problemOf('password', password)} {t} />
-        <PasswordStrength {password} rules={options?.password} userInputs={[email, firstName, lastName].filter((each) => each.trim() !== '')} {t} />
+        {#if passwordStrength && options?.password?.strengthMeter !== false}<PasswordStrength {password} rules={options?.password} userInputs={[email, firstName, lastName].filter((each) => each.trim() !== '')} {t} />{/if}
         {#if confirmLeak}
           <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void sendChosenPassword(true)} disabled={loading}>
             {t('password.leaked.useAnyway')}
@@ -683,7 +690,7 @@
           hideLabel={t('action.hidePassword')}
         />
         <PasswordHint id="signup-password-rules" rules={options?.password} {password} email={email.trim() || null} problem={problemOf('password', password)} {t} />
-        <PasswordStrength {password} rules={options?.password} userInputs={[email, firstName, lastName].filter((each) => each.trim() !== '')} {t} />
+        {#if passwordStrength && options?.password?.strengthMeter !== false}<PasswordStrength {password} rules={options?.password} userInputs={[email, firstName, lastName].filter((each) => each.trim() !== '')} {t} />{/if}
         {#if confirmLeak}
           <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void send(true)} disabled={loading}>
             {t('password.leaked.useAnyway')}

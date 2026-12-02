@@ -1,11 +1,14 @@
 <!--
+  A component of its own (TBP-1086): Bridge's ready-made forms show it under a new password unless `passwordStrength={false}`
+  or the app's setting hides it; an app's own form may place it, or leave it out.
+
   How strong a new password is: weak, fair or strong. Never "strong" for a
   password the app's rules refuse. The estimator loads the first time a
   password is typed. Bridge checks the password again when it is sent.
 -->
 <script lang="ts">
   import type { SignInOptions } from '@nebulr-group/bridge-auth-core';
-  import type { BridgeTranslator } from '../../core/i18n.js';
+  import { translator, type BridgeTranslator } from '../../core/i18n.js';
   import { loadGuesser, meetsRules, strengthOf, type Guesser } from '../../core/login-security.js';
 
   interface Props {
@@ -14,10 +17,11 @@
     rules?: NonNullable<SignInOptions['password']>;
     /** Words the password should not lean on: the person's email and names. */
     userInputs?: readonly string[];
-    t: BridgeTranslator;
+    /** The words to show; the page's language unless given. */
+    t?: BridgeTranslator;
   }
 
-  let { password, rules = undefined, userInputs = [], t }: Props = $props();
+  let { password, rules = undefined, userInputs = [], t = translator() }: Props = $props();
 
   let guess = $state<Guesser | null>(null);
   $effect(() => {

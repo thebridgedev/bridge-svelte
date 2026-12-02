@@ -38,10 +38,16 @@
     doneHeading?: string;
     doneDescription?: string;
     onDone?: () => void;
+    /**
+     * Whether the password strength meter shows under the new password (TBP-1086). Default true; the app's own setting
+     * (Bridge's `passwordStrength`, sent as `password.strengthMeter`) can hide it too. Leave it out with `false`, or place the
+     * PasswordStrength component yourself.
+     */
+    passwordStrength?: boolean;
     messages?: BridgeMessages;
   }
 
-  let { token = undefined, heading = undefined, headingSnippet, loginHref = undefined, doneHeading = undefined, doneDescription = undefined, onDone, messages, class: className, style, ...rest }: Props = $props();
+  let { token = undefined, heading = undefined, headingSnippet, loginHref = undefined, doneHeading = undefined, doneDescription = undefined, onDone, passwordStrength = true, messages, class: className, style, ...rest }: Props = $props();
 
   const t = $derived(translator(messages));
   const authBase = peekConfig()?.authBase ?? '/auth';
@@ -170,7 +176,7 @@
           hideLabel={t('action.hidePassword')}
         />
         <PasswordHint id="set-password-rules" {rules} {password} problem={passwordProblem} {t} />
-        <PasswordStrength {password} rules={rules ?? undefined} {t} />
+        {#if passwordStrength && rules?.strengthMeter !== false}<PasswordStrength {password} rules={rules ?? undefined} {t} />{/if}
         {#if leakedFor !== null && leakedFor === password}
           <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void send(true)} disabled={loading}>
             {t('password.leaked.useAnyway')}

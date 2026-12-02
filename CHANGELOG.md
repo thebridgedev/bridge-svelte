@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The password strength meter can be left out (TBP-1086).** `SignUpForm`, `SetPassword` and `VerifyEmail` take `passwordStrength` (default `true`); the meter is also left out when the app hides it in its settings (sign-in options' `password.strengthMeter: false`, needs `@nebulr-group/bridge-auth-core` with `PasswordRules.strengthMeter`; an older Bridge shows it as before). `PasswordStrength` is exported as a component of its own, its `t` now optional. Nothing removed or renamed.
 - **Leaked passwords said as they are typed.** Where a new password is chosen, on an app set to Warn (the default) or Block, a password that meets the rules is checked against public leaks a moment after the last key: on Warn one line says "This password has appeared in a data leak." and the person goes on; on Block it says to choose another, and Bridge refuses it under the field. Off checks nothing. Existing apps on Refuse are on Block; all others on Warn. Needs `@nebulr-group/bridge-auth-core` with `password.leaked`; an older one checks nothing here.
 - **A ready-made profile page.** `<BridgeAuthRoutes>` serves `/auth/profile`: `<MyProfile>` with its Security settings (two-step verification, passkeys, change or set the password). Signed out, the person signs in first and comes back to it. An app with its own profile page is not changed (TBP-1074).
 

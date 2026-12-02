@@ -49,10 +49,16 @@
     /** Called once signed in. Without it, the page goes to `auth.afterSignIn`. */
     onSignIn?: () => void;
     onError?: (error: unknown) => void;
+    /**
+     * Whether the password strength meter shows under the new password (TBP-1086). Default true; the app's own setting
+     * (Bridge's `passwordStrength`, sent as `password.strengthMeter`) can hide it too. Leave it out with `false`, or place the
+     * PasswordStrength component yourself.
+     */
+    passwordStrength?: boolean;
     messages?: BridgeMessages;
   }
 
-  let { token = undefined, headingSnippet, onSignIn, onError, messages, class: className, style, ...rest }: Props = $props();
+  let { token = undefined, headingSnippet, onSignIn, onError, passwordStrength = true, messages, class: className, style, ...rest }: Props = $props();
 
   const t = $derived(translator(messages));
   const config = peekConfig();
@@ -256,7 +262,7 @@
           required
         />
         <PasswordHint id="verify-password-rules" {rules} password={chosen} problem={chosenProblem} {t} />
-        <PasswordStrength password={chosen} {rules} {t} />
+        {#if passwordStrength && rules?.strengthMeter !== false}<PasswordStrength password={chosen} {rules} {t} />{/if}
         {#if view.leaked !== undefined && view.leaked === chosen}
           <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void sendPassword(true)} disabled={view.sending}>
             {t('password.leaked.useAnyway')}

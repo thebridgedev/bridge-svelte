@@ -113,6 +113,8 @@ export { default as ConfirmDialog } from './components/team/ConfirmDialog.svelte
 export { default as WorkspaceForm } from './components/team/WorkspaceForm.svelte';
 export { default as TermsNotice } from './components/shared/TermsNotice.svelte';
 export { default as PhoneInput } from './components/shared/PhoneInput.svelte';
+/** The password strength meter on its own (TBP-1086): use it in an app's own form, or leave it out. */
+export { default as PasswordStrength } from './components/shared/PasswordStrength.svelte';
 export { default as ProfileForm } from './components/team/ProfileForm.svelte';
 export { default as ActivityList } from './components/team/ActivityList.svelte';
 export { activitySearch, activityWhen } from './components/team/activity.js';

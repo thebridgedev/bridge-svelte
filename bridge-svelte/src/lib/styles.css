@@ -319,7 +319,6 @@
   }
   /* "(optional)" after an optional field's label (TBP-1085, GOV.UK's convention): quieter than the label itself. */
   :where(.bridge-optional) {
-    margin-inline-start: 0.25em;
     font-weight: normal;
     color: var(--bridge-muted, #555);
   }
@@ -1011,6 +1010,10 @@
 
   :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) p {
     margin: 0 0 1rem;
+  }
+  /* A message or hint under a field (TBP-1085, TBP-1045) keeps its space from the field above, not a paragraph's 0. */
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) :is(.bridge-field-error, .bridge-password-hint) {
+    margin: var(--bridge-field-error-spacing, 0.375rem) 0 1rem;
   }
 
   :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) h3 + p,

@@ -31,7 +31,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { emailConfirmationOf, hostedPageRedirect, isBridgeError, type SignInOptions, type SignUpFields, type SignInStep, type SignUpCodeStep, type WorkspaceChoice } from '@nebulr-group/bridge-auth-core';
@@ -390,7 +390,7 @@
         })
         .catch(() => undefined);
     }
-    bridge.signIn
+    optionsArrived = bridge.signIn
       .options()
       .then(async (found) => {
         // Bridge's own page, opened for an app whose users sign in in the app, with no sign-in request and no invite:
@@ -407,10 +407,19 @@
       .catch(() => undefined);
   });
 
+  /** The app's sign-in options, once asked: they decide which fields the form asks (a code app asks no password at first). */
+  let optionsArrived: Promise<unknown> = Promise.resolve();
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (loading) return;
-    if (!checkForm(event.currentTarget as HTMLFormElement)) return;
+    const form = event.currentTarget as HTMLFormElement;
+    // Pressed before the app's options arrived: wait for them, so the form checks the fields it really asks.
+    if (options === null) {
+      await optionsArrived.catch(() => undefined);
+      await tick();
+    }
+    if (!checkForm(form)) return;
     await send(false);
   }
 
@@ -629,14 +638,14 @@
         <div class="bridge-form-row">
           {#if askFirst}
           <div class="bridge-form-group">
-            <label for="signup-first-name">{t('field.firstName')}{#if !invite && asked.firstName !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
+            <label for="signup-first-name">{t('field.firstName')}{#if !invite && asked.firstName !== 'required'}&nbsp;<span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
             <input id="signup-first-name" name="firstName" type="text" autocomplete="given-name" placeholder={t('placeholder.firstName')} required={!invite && asked.firstName === 'required'} bind:value={firstName} disabled={loading} aria-invalid={problemOf('firstName', firstName) ? 'true' : undefined} aria-describedby={problemOf('firstName', firstName) ? 'signup-first-name-problem' : undefined} />
             <FieldError id="signup-first-name-problem" field="firstName" message={problemOf('firstName', firstName)} />
           </div>
           {/if}
           {#if askLast}
           <div class="bridge-form-group">
-            <label for="signup-last-name">{t('field.lastName')}{#if !invite && asked.lastName !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
+            <label for="signup-last-name">{t('field.lastName')}{#if !invite && asked.lastName !== 'required'}&nbsp;<span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
             <input id="signup-last-name" name="lastName" type="text" autocomplete="family-name" placeholder={t('placeholder.lastName')} required={!invite && asked.lastName === 'required'} bind:value={lastName} disabled={loading} aria-invalid={problemOf('lastName', lastName) ? 'true' : undefined} aria-describedby={problemOf('lastName', lastName) ? 'signup-last-name-problem' : undefined} />
             <FieldError id="signup-last-name-problem" field="lastName" message={problemOf('lastName', lastName)} />
           </div>
@@ -645,7 +654,7 @@
       {/if}
       {#if !invite && asked.username !== 'off'}
         <div class="bridge-form-group">
-          <label for="signup-username">{t('field.username')}{#if !invite && asked.username !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
+          <label for="signup-username">{t('field.username')}{#if !invite && asked.username !== 'required'}&nbsp;<span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
           <input id="signup-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required={asked.username === 'required'} bind:value={username} disabled={loading} aria-invalid={problemOf('username', username) ? 'true' : undefined} aria-describedby={problemOf('username', username) ? 'signup-username-problem' : undefined} data-bridge-sign-up-field="username" />
           <FieldError id="signup-username-problem" field="username" message={problemOf('username', username)} />
         </div>
@@ -684,7 +693,7 @@
       {/if}
       {#if !invite && asked.phoneNumber !== 'off'}
         <div class="bridge-form-group">
-          <label for="signup-phone-number">{t('field.phoneNumber')}{#if !invite && asked.phoneNumber !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
+          <label for="signup-phone-number">{t('field.phoneNumber')}{#if !invite && asked.phoneNumber !== 'required'}&nbsp;<span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
           <input id="signup-phone-number" name="phoneNumber" type="tel" autocomplete="tel" placeholder={t('placeholder.phoneNumber')} required={asked.phoneNumber === 'required'} bind:value={phoneNumber} disabled={loading} aria-invalid={problemOf('phoneNumber', phoneNumber) ? 'true' : undefined} aria-describedby={problemOf('phoneNumber', phoneNumber) ? 'signup-phone-number-problem' : undefined} data-bridge-sign-up-field="phoneNumber" />
           <FieldError id="signup-phone-number-problem" field="phoneNumber" message={problemOf('phoneNumber', phoneNumber)} />
         </div>
@@ -695,10 +704,10 @@
             {#if field.type === 'boolean'}
               <label class="bridge-checkbox">
                 <input type="checkbox" name={`own-${field.label}`} checked={ownValues[field.label] === 'true'} onchange={(event) => (ownValues = { ...ownValues, [field.label]: event.currentTarget.checked ? 'true' : 'false' })} required={field.asked === 'required'} disabled={loading} aria-invalid={problemOf(`own-${field.label}`, ownValues[field.label]) ? 'true' : undefined} aria-describedby={problemOf(`own-${field.label}`, ownValues[field.label]) ? `signup-own-${field.label}-problem` : undefined} data-bridge-sign-up-field={field.label} />
-                {labelOf(field)}{#if field.asked !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}
+                {labelOf(field)}{#if field.asked !== 'required'}&nbsp;<span class="bridge-optional">{t('form.optional')}</span>{/if}
               </label>
             {:else}
-              <label for={`signup-own-${field.label}`}>{labelOf(field)}{#if field.asked !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
+              <label for={`signup-own-${field.label}`}>{labelOf(field)}{#if field.asked !== 'required'}&nbsp;<span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
               {#if field.type === 'integer' || field.type === 'number'}
                 <input id={`signup-own-${field.label}`} name={`own-${field.label}`} {...inputOf(field.type)} use:numbersOnly={field.type} required={field.asked === 'required'} bind:value={ownValues[field.label]} disabled={loading} aria-invalid={problemOf(`own-${field.label}`, ownValues[field.label]) ? 'true' : undefined} aria-describedby={problemOf(`own-${field.label}`, ownValues[field.label]) ? `signup-own-${field.label}-problem` : undefined} data-bridge-sign-up-field={field.label} />
               {:else}
@@ -711,7 +720,7 @@
       {/if}
       {#if workspace === 'ask' && !invite}
         <div class="bridge-form-group">
-          <label for="signup-workspace">{t('field.workspaceName')} <span class="bridge-optional">{t('form.optional')}</span></label>
+          <label for="signup-workspace">{t('field.workspaceName')}&nbsp;<span class="bridge-optional">{t('form.optional')}</span></label>
           <input id="signup-workspace" name="workspace" type="text" autocomplete="organization" bind:value={workspaceName} disabled={loading} />
         </div>
       {/if}

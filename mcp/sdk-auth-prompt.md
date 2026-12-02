@@ -86,7 +86,7 @@ The pages render inside the app's `+layout.svelte`, so they already take its nav
    <SignInForm heading={null} />
    ```
 
-   The forms are `SignInForm`, `SignUpForm`, `VerifyEmail`, `ForgotPassword`, `SetPassword`, `InviteLanding`, `WorkspaceChooser`, `MagicLinkLanding`, `PasskeySetupLanding`. Each takes `heading` (`null` for none), `headingSnippet`, `messages`, `class` and `style`. `SignInForm` also takes `showSignupLink`, `signupHref`, `showForgotPassword`, `forgotPasswordHref` and `onSignIn`.
+   The forms are `SignInForm`, `SignUpForm`, `VerifyEmail`, `ForgotPassword`, `SetPassword`, `InviteLanding`, `WorkspaceChooser`, `MagicLinkLanding`, `PasskeySetupLanding`. Each takes `heading` (`null` for none), `headingSnippet`, `messages`, `class` and `style`. `SignInForm` also takes `showSignupLink`, `signupHref`, `showForgotPassword`, `forgotPasswordHref` and `onSignIn`. `SignUpForm`, `SetPassword` and `VerifyEmail` take `passwordStrength={false}` to leave out the strength meter (the app's dashboard setting "Password strength meter" hides it everywhere, the hosted page too); `PasswordStrength` is also exported for an app's own form.
 4. **Headless**: your own screen on `getBridge()`, with `errorMessage(error, translator())` for Bridge's words:
 
    ```ts

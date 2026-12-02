@@ -147,7 +147,20 @@ Each page is also a component you can place anywhere: `SignInForm`, `SignUpForm`
 <SignInForm heading={null} />
 ```
 
-`SignInForm` goes to the page the person came from after signing in (else `auth.afterSignIn`), or calls `onSignIn` if you pass it. Every form takes `heading` (`null` for none), `headingSnippet`, `messages`, `class` and `style`. See [Theming](../theming/theming.md) for the four customisation rungs.
+`SignInForm` goes to the page the person came from after signing in (else `auth.afterSignIn`), or calls `onSignIn` if you pass it.
+
+**The password strength meter.** `SignUpForm`, `SetPassword` and `VerifyEmail` show how strong a new password is under the field. Leave it out with `passwordStrength={false}`, or for every form at once, and on Bridge's hosted page, switch "Password strength meter" off under Authentication → Security in the dashboard. It is also a component of its own, `PasswordStrength` (`password`, and optionally `rules`, `userInputs`), for your own form:
+
+```svelte
+<script lang="ts">
+  import { PasswordStrength } from '@nebulr-group/bridge-svelte';
+  let password = $state('');
+</script>
+
+<input type="password" bind:value={password} autocomplete="new-password" />
+<PasswordStrength {password} />
+```
+ Every form takes `heading` (`null` for none), `headingSnippet`, `messages`, `class` and `style`. See [Theming](../theming/theming.md) for the four customisation rungs.
 
 ## Your own sign-in screens
 

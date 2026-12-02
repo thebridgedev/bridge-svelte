@@ -19,6 +19,7 @@
   import { bridgeClient, bridgeConfig } from '../core/client.js';
   import { closeUpgrade, upgradeRequest } from '../core/upgrade.js';
   import { cancelRecheck, recheckRequest } from '../core/recheck.js';
+  import { clearNotice, notice } from '../core/notice.js';
   import { canManageBilling } from '../core/flags.js';
   import { FLAGS_DEPENDENCY, SESSION_DEPENDENCY } from '../bootstrap.js';
   import UpgradeDialog from './billing/UpgradeDialog.svelte';
@@ -93,6 +94,16 @@
 
 {#if dialogOn && $upgradeRequest}
   <Dialog request={$upgradeRequest} {upgradeHref} canUpgrade={$mayUpgrade} onclose={closeUpgrade} />
+{/if}
+
+{#if $notice}
+  <!-- A step that went well, said where the person went on to (TBP-1055), never a page of its own. -->
+  {#key $notice.id}
+    <div class="bridge-notice" data-bridge-notice role="status">
+      <span>{$notice.text}</span>
+      <button type="button" class="bridge-notice-close" aria-label="Close" data-bridge-notice-close onclick={clearNotice}>×</button>
+    </div>
+  {/key}
 {/if}
 
 {#if $recheckRequest}

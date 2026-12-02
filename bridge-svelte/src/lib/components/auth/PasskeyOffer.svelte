@@ -16,6 +16,7 @@
   import AuthFormWrapper from '../shared/AuthFormWrapper.svelte';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import { showNotice } from '../../core/notice.js';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** Called once the person goes on: offered and answered, made, or nothing to offer. */
@@ -26,7 +27,7 @@
   let { onDone, messages, class: className, style, ...rest }: Props = $props();
 
   const t = $derived(translator(messages));
-  let view = $state<'checking' | 'offer' | 'working' | 'made' | 'saved' | 'failed'>('checking');
+  let view = $state<'checking' | 'offer' | 'working' | 'failed'>('checking');
   let finished = false;
 
   function done() {
@@ -39,7 +40,9 @@
     const passkeys = getBridge().passkeys;
     const offer = await passkeys.offer();
     if (offer.automatic && (await passkeys.addAutomatically()) !== null) {
-      view = 'saved';
+      // Saved: said as a notice where the person goes on to, not a page of its own (TBP-1055).
+      showNotice(t('passkey.automaticDone'));
+      done();
       return;
     }
     if (offer.offer) view = 'offer';
@@ -50,7 +53,8 @@
     view = 'working';
     try {
       await getBridge().passkeys.add();
-      view = 'made';
+      showNotice(t('passkey.offerDone'));
+      done();
     } catch {
       // A closed dialog, a device that has one, anything: the person goes on, told that none was made.
       view = 'failed';
@@ -82,7 +86,7 @@
   </AuthFormWrapper>
 {:else}
   <AuthFormWrapper heading={null} class={className} {style} data-bridge-passkey-offer={view} {...rest}>
-    <Alert variant={view === 'failed' ? 'info' : 'success'}>{t(view === 'failed' ? 'passkey.offerFailed' : view === 'saved' ? 'passkey.automaticDone' : 'passkey.offerDone')}</Alert>
+    <Alert variant="info">{t('passkey.offerFailed')}</Alert>
     <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-passkey-offer-continue onclick={done}>{t('passkey.offerContinue')}</button>
   </AuthFormWrapper>
 {/if}

@@ -290,6 +290,41 @@
     color: var(--bridge-alert-error-fg);
     border-color: var(--bridge-alert-error-border);
   }
+  /* A step that went well, said where the person went on to (TBP-1055): bottom centre, above the page, a few seconds. */
+  .bridge-notice {
+    position: fixed;
+    left: 50%;
+    bottom: 1.5rem;
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    max-width: min(28rem, calc(100vw - 2rem));
+    width: max-content;
+    box-sizing: border-box;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--bridge-alert-success-border);
+    border-radius: var(--bridge-border-radius, 0.5rem);
+    background-color: var(--bridge-alert-success-bg);
+    color: var(--bridge-alert-success-fg);
+    font-family: var(--bridge-font-family, inherit);
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    line-height: 1.4;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  }
+  .bridge-notice > span { min-width: 0; overflow-wrap: anywhere; }
+  .bridge-notice-close {
+    flex: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.125rem;
+  }
+
   :where([data-bridge-alert][data-variant="success"]) {
     background-color: var(--bridge-alert-success-bg);
     color: var(--bridge-alert-success-fg);

@@ -63,6 +63,7 @@
   import { holdSignInPage as holdForLeak } from '../../core/sign-in-hold.js';
   import EmailCodeScreen from './EmailCodeScreen.svelte';
   import PasskeyOffer from './PasskeyOffer.svelte';
+  import { showNotice } from '../../core/notice.js';
   import TermsNotice from '../shared/TermsNotice.svelte';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
@@ -415,12 +416,16 @@
     leaked = null;
     releaseHold?.();
     releaseHold = null;
-    // A provider the person tried first is now linked to this account: said once, before anything else, the hosted
-    // page's hand-off to the app included. Continue then goes on with the same step.
+    // A provider the person tried first is now linked to this account: said once, before anything else.
     if (step.done && step.linked !== undefined && afterLinked === null) {
+      // Said once as a notice where the person goes on to, not a page with Continue (TBP-1055). The hosted page's
+      // hand-off to another app keeps the page: the notice would not reach the app there.
       afterLinked = step;
-      linkedName = step.linked.name;
-      return;
+      if (step.handoff !== undefined) {
+        linkedName = step.linked.name;
+        return;
+      }
+      showNotice(t('social.linked', { provider: step.linked.name }));
     }
     const held = heldReturn(step);
     if (held !== null) {

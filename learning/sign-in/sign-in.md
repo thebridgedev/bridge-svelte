@@ -60,7 +60,7 @@ Switch passkeys on in your app's sign-in settings in Bridge, and list every page
 
 The sign-in form then shows "Sign in with a passkey", and its email field offers the person's passkeys in the browser's autofill list where the browser supports it, so one tap signs them in. The button stays for a phone (by QR code) or a security key. Every passkey asks for the person's fingerprint, face, PIN or screen lock, and works without typing an address. A person who typed their address first signs in only with that address's passkey.
 
-"Email me a link to set up a passkey" is the way to a first passkey, or back in after losing one: the link lands on `/auth/passkey-setup`, works once, for 24 hours, and only in the browser that asked for it. With `storage: 'memory'`, its one-time key alone waits in `localStorage`, as long as the link works.
+A person without a passkey signs in another way and is then offered one. The sign-in form has no link to set one up by email (since TBP-1054); an app that wants one can still ask for it headless (`passkeys.setupLink.request`, below): the link lands on `/auth/passkey-setup`, works once, for 24 hours, and only in the browser that asked for it. With `storage: 'memory'`, its one-time key alone waits in `localStorage`, as long as the link works.
 
 Signed in, `<PasskeyManager />` lists the person's passkeys (name, added, last used, whether it syncs to their other devices), adds one from this device and removes one. Adding or removing needs a recent sign-in; otherwise it asks the person to sign in again. The last way to sign in cannot be removed.
 

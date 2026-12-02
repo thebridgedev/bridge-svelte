@@ -6,6 +6,19 @@
 	let password = $state('');
 	let message = $state<string | null>(null);
 
+	let setupSent = $state(false);
+
+	/** A link to set up a passkey on this device, from the client alone (the sign-in form offers none since TBP-1054). */
+	async function requestSetupLink() {
+		message = null;
+		try {
+			await getBridge().passkeys.setupLink.request(email.trim());
+			setupSent = true;
+		} catch (error) {
+			message = errorMessage(error, translator());
+		}
+	}
+
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		message = null;
@@ -26,6 +39,8 @@
 		<input type="email" name="email" placeholder="Email" bind:value={email} />
 		<input type="password" name="password" placeholder="Password" bind:value={password} />
 		<button type="submit">Go</button>
+		<button type="button" data-testid="headless-passkey-setup-link" onclick={requestSetupLink}>Email me a link to set up a passkey</button>
 	</form>
+	{#if setupSent}<p data-testid="headless-setup-sent">If this address has an account, a link to set up a passkey is on its way.</p>{/if}
 	{#if message}<p role="alert" data-testid="headless-error">{message}</p>{/if}
 {/if}

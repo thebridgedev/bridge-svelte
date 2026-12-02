@@ -22,6 +22,8 @@
     /** Seconds until a new code may be asked for. @default 60 */
     resendIn?: number;
     heading?: string | null;
+    /** Why the code was sent, said above it: e.g. a provider that did not confirm the address (TBP-1064). @default none */
+    reason?: string | null;
     /** Goes on with the code; a refusal it throws is shown here. */
     verify: (code: string) => Promise<void>;
     /** Asks for a new code; answers the seconds until the next one may be asked for. */
@@ -31,7 +33,7 @@
     messages?: BridgeMessages;
   }
 
-  let { email, resendIn = 60, heading = undefined, verify, resend, onBack, messages, class: className, style, ...rest }: Props = $props();
+  let { email, resendIn = 60, heading = undefined, reason = null, verify, resend, onBack, messages, class: className, style, ...rest }: Props = $props();
   const t = $derived(translator(messages));
 
   let code = $state('');
@@ -89,6 +91,7 @@
 </script>
 
 <AuthFormWrapper heading={heading === undefined ? t('code.heading') : heading} class={className} {style} data-bridge-code-screen {...rest}>
+  {#if reason}<p class="bridge-step-desc" data-bridge-code-reason>{reason}</p>{/if}
   <p class="bridge-step-desc" data-bridge-code-sent-to>{t('code.sentTo', { email })}</p>
   {#if notice}<Alert variant="info">{notice}</Alert>{/if}
   {#if failure}<Alert variant="error" id="bridge-code-error" data-bridge-code-error>{failure}</Alert>{/if}

@@ -237,6 +237,7 @@ export type PluginMessageKey =
 	| 'code.resendIn'
 	| 'code.resent'
 	| 'code.wrongEmail'
+	| 'code.providerCheck'
 	| 'code.wrong'
 	| 'code.wrongOne'
 	| 'code.wrongAny'
@@ -577,6 +578,7 @@ const en: PluginMessages = {
 	'code.resendIn': "Send a new code in {time}",
 	'code.resent': "A new code is on its way.",
 	'code.wrongEmail': "Wrong email?",
+	'code.providerCheck': "{provider} didn't confirm this address, so we'll check it once.",
 	'code.wrong': "Wrong code, {count} tries left.",
 	'code.wrongOne': "Wrong code, 1 try left.",
 	'code.wrongAny': "Wrong code.",
@@ -902,6 +904,7 @@ const sv: PluginMessages = {
 	'code.resendIn': "Skicka en ny kod om {time}",
 	'code.resent': "En ny kod är på väg.",
 	'code.wrongEmail': "Fel e-postadress?",
+	'code.providerCheck': "{provider} har inte bekräftat den här adressen, så vi kontrollerar den en gång.",
 	'code.wrong': "Fel kod, {count} försök kvar.",
 	'code.wrongOne': "Fel kod, 1 försök kvar.",
 	'code.wrongAny': "Fel kod.",
@@ -1227,6 +1230,7 @@ const da: PluginMessages = {
 	'code.resendIn': "Send en ny kode om {time}",
 	'code.resent': "En ny kode er på vej.",
 	'code.wrongEmail': "Forkert e-mail?",
+	'code.providerCheck': "{provider} har ikke bekræftet denne adresse, så vi tjekker den én gang.",
 	'code.wrong': "Forkert kode, {count} forsøg tilbage.",
 	'code.wrongOne': "Forkert kode, 1 forsøg tilbage.",
 	'code.wrongAny': "Forkert kode.",
@@ -1552,6 +1556,7 @@ const nb: PluginMessages = {
 	'code.resendIn': "Send en ny kode om {time}",
 	'code.resent': "En ny kode er på vei.",
 	'code.wrongEmail': "Feil e-post?",
+	'code.providerCheck': "{provider} har ikke bekreftet denne adressen, så vi sjekker den én gang.",
 	'code.wrong': "Feil kode, {count} forsøk igjen.",
 	'code.wrongOne': "Feil kode, 1 forsøk igjen.",
 	'code.wrongAny': "Feil kode.",
@@ -1877,6 +1882,7 @@ const nl: PluginMessages = {
 	'code.resendIn': "Nieuwe code over {time}",
 	'code.resent': "Er is een nieuwe code onderweg.",
 	'code.wrongEmail': "Verkeerd e-mailadres?",
+	'code.providerCheck': "{provider} heeft dit adres niet bevestigd, dus we controleren het één keer.",
 	'code.wrong': "Verkeerde code, nog {count} pogingen.",
 	'code.wrongOne': "Verkeerde code, nog 1 poging.",
 	'code.wrongAny': "Verkeerde code.",
@@ -2202,6 +2208,7 @@ const de: PluginMessages = {
 	'code.resendIn': "Neuer Code in {time}",
 	'code.resent': "Ein neuer Code ist unterwegs.",
 	'code.wrongEmail': "Falsche E-Mail-Adresse?",
+	'code.providerCheck': "{provider} hat diese Adresse nicht bestätigt, deshalb prüfen wir sie einmal.",
 	'code.wrong': "Falscher Code, noch {count} Versuche.",
 	'code.wrongOne': "Falscher Code, noch 1 Versuch.",
 	'code.wrongAny': "Falscher Code.",
@@ -2527,6 +2534,7 @@ const fi: PluginMessages = {
 	'code.resendIn': "Uusi koodi {time} kuluttua",
 	'code.resent': "Uusi koodi on matkalla.",
 	'code.wrongEmail': "Väärä sähköpostiosoite?",
+	'code.providerCheck': "{provider} ei vahvistanut tätä osoitetta, joten tarkistamme sen kerran.",
 	'code.wrong': "Väärä koodi, {count} yritystä jäljellä.",
 	'code.wrongOne': "Väärä koodi, 1 yritys jäljellä.",
 	'code.wrongAny': "Väärä koodi.",
@@ -2852,6 +2860,7 @@ const fr: PluginMessages = {
 	'code.resendIn': "Nouveau code dans {time}",
 	'code.resent': "Un nouveau code est en route.",
 	'code.wrongEmail': "Mauvaise adresse e-mail ?",
+	'code.providerCheck': "{provider} n'a pas confirmé cette adresse, alors nous la vérifions une fois.",
 	'code.wrong': "Code incorrect, encore {count} essais.",
 	'code.wrongOne': "Code incorrect, encore 1 essai.",
 	'code.wrongAny': "Code incorrect.",
@@ -3177,6 +3186,7 @@ const es: PluginMessages = {
 	'code.resendIn': "Nuevo código en {time}",
 	'code.resent': "Un código nuevo va en camino.",
 	'code.wrongEmail': "¿Correo equivocado?",
+	'code.providerCheck': "{provider} no ha confirmado esta dirección, así que la comprobamos una vez.",
 	'code.wrong': "Código incorrecto, te quedan {count} intentos.",
 	'code.wrongOne': "Código incorrecto, te queda 1 intento.",
 	'code.wrongAny': "Código incorrecto.",
@@ -3502,6 +3512,7 @@ const it: PluginMessages = {
 	'code.resendIn': "Nuovo codice tra {time}",
 	'code.resent': "Un nuovo codice è in arrivo.",
 	'code.wrongEmail': "Email sbagliata?",
+	'code.providerCheck': "{provider} non ha confermato questo indirizzo, quindi lo verifichiamo una volta.",
 	'code.wrong': "Codice errato, restano {count} tentativi.",
 	'code.wrongOne': "Codice errato, resta 1 tentativo.",
 	'code.wrongAny': "Codice errato.",
@@ -3827,6 +3838,7 @@ const pt: PluginMessages = {
 	'code.resendIn': "Novo código em {time}",
 	'code.resent': "Um novo código está a caminho.",
 	'code.wrongEmail': "E-mail errado?",
+	'code.providerCheck': "{provider} não confirmou este endereço, por isso vamos verificá-lo uma vez.",
 	'code.wrong': "Código errado, restam {count} tentativas.",
 	'code.wrongOne': "Código errado, resta 1 tentativa.",
 	'code.wrongAny': "Código errado.",
@@ -4152,6 +4164,7 @@ const pl: PluginMessages = {
 	'code.resendIn': "Nowy kod za {time}",
 	'code.resent': "Nowy kod jest w drodze.",
 	'code.wrongEmail': "Zły adres e-mail?",
+	'code.providerCheck': "{provider} nie potwierdził tego adresu, więc sprawdzimy go raz.",
 	'code.wrong': "Zły kod, pozostało prób: {count}.",
 	'code.wrongOne': "Zły kod, pozostała 1 próba.",
 	'code.wrongAny': "Zły kod.",

@@ -31,11 +31,13 @@
   import { continueOnAppPage, handOff, heldReturn } from './finish-link.js';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { emailConfirmationOf, hostedPageRedirect, isBridgeError, isPasswordChangeRequired, isPasswordExpired, passkeyHandOver, readReturnTo, takeCompanyReturn, takeSocialReturn, type CompanyLinkRequired, type EmailCodeStep, type SignInOptions, type SignInStep, type SocialProvider, type WorkspaceChoice } from '@nebulr-group/bridge-auth-core';
+  import { emailConfirmationOf, hostedPageRedirect, readCompanyReturn, readSocialReturn, isBridgeError, isPasswordChangeRequired, isPasswordExpired, passkeyHandOver, readReturnTo, takeCompanyReturn, takeSocialReturn, type CompanyLinkRequired, type EmailCodeStep, type SignInOptions, type SignInStep, type SignUpCodeStep, type SocialProvider, type WorkspaceChoice } from '@nebulr-group/bridge-auth-core';
   import { get } from 'svelte/store';
   import { getBridge, peekConfig, takeEndedReason } from '../../core/client.js';
   import { holdSignInPage } from '../../core/guard.js';
   import { carryEmail } from '../../core/carry.js';
+  import { takeSocialProvider } from '../../core/social-provider.js';
+  import { providerName } from '../../core/profile.js';
   import { session } from '../../core/stores.js';
   import type { BridgeMessages } from '../../core/config.js';
   import { errorMessage, translator } from '../../core/i18n.js';
@@ -115,16 +117,28 @@
   const byUsername = $derived(options?.signInWith === 'username');
   let choice = $state<{ workspaces: readonly WorkspaceChoice[]; choose: (id: string) => Promise<SignInStep> } | null>(null);
   let settled = $state(false);
+  /**
+   * Back from a social provider or a company's login (TBP-1060): one calm "Signing you in" from the first render until the
+   * answer is finished, never the form. A refusal brings the form back with its message.
+   */
+  let returning = $state(typeof window !== 'undefined' && (readSocialReturn(window.location.hash) !== null || readCompanyReturn(window.location.hash) !== null));
   /** A finished sign-in whose return to the person's own machine waits for a click (a Continue button). */
   let heldBack = $state<string | null>(null);
   /** The right password that no longer meets the app's rules: a link to choose a new one was emailed. */
   let mustChoose = $state<'asked' | 'expired' | 'resent' | null>(null);
   /** On an app set to codes: the code emailed to sign in with, waiting to be typed. */
   let codeStep = $state<EmailCodeStep<SignInStep> | null>(null);
+  /**
+   * Back from a provider that did not confirm the address, on an app set to codes (TBP-1064): the code Bridge emailed, typed here.
+   * Then the sign-up goes on as every provider's does (TBP-1068): the passkey offer when the app makes one, a workspace, the app.
+   */
+  let providerCode = $state<{ step: SignUpCodeStep; provider: string | null } | null>(null);
   /** The second step, while it waits for its code or a number. */
   let second = $state<Extract<SignInStep, { next: 'second_step' } | { next: 'second_step_setup' }> | null>(null);
   /** A social sign-up whose address the provider did not confirm: the address Bridge emailed its own link to. */
   let checkEmail = $state<string | null>(null);
+  /** Why the address is checked: the provider did not confirm it (TBP-1064). */
+  let checkReason = $state<string | null>(null);
   const social = $derived(options?.social ?? []);
   const support = $derived(failureKind === 'suspended' ? supportLink(options?.supportContact) : null);
   /** A social sign-in found no account for the address: the provider, for a one-click "Create an account with …". */
@@ -182,18 +196,36 @@
     const company = takeCompanyReturn();
     if (company !== null) {
       loading = true;
-      ('start' in company ? bridge.companyLogin.start({ connection: company.start }).then((url) => { settled = true; location.assign(url); }) : bridge.companyLogin.finish(company).then((step) => (step.done === false && step.next === 'link_required' ? linkFirst(step) : follow(step))))
-        .catch((error: unknown) => fail(error))
+      ('start' in company ? bridge.companyLogin.start({ connection: company.start }).then((url) => { settled = true; location.assign(url); }) : bridge.companyLogin.finish(company).then((step) => {
+          if (!step.done) returning = false;
+          return step.done === false && step.next === 'link_required' ? linkFirst(step) : follow(step);
+        }))
+        .catch((error: unknown) => {
+          returning = false;
+          fail(error);
+        })
         .finally(() => (loading = false));
     }
     // Back from a social provider: its answer finishes here, in the browser that started.
     const answer = takeSocialReturn();
     if (answer !== null) {
       loading = true;
+      const provider = takeSocialProvider();
       bridge.social
         .finish(answer)
-        .then(follow)
+        .then((step) => {
+          if (step.done === false && step.next === 'verify_code') {
+            returning = false;
+            providerCode = { step, provider };
+            return;
+          }
+          // A step to take here (a workspace, a second step, an email check): the calm state gives way to it.
+          if (!step.done) returning = false;
+          if (step.done === false && step.next === 'verify_email' && provider !== null) checkReason = t('code.providerCheck', { provider: providerName(provider) });
+          return follow(step);
+        })
         .catch((error: unknown) => {
+          returning = false;
           if (isBridgeError(error, 'cancelled')) notice = t('passkey.cancelled');
           // No account for the address: one click makes one with the same provider, when the app takes sign-ups.
           else if (isBridgeError(error) && error.code === 'no_account' && PROVIDERS.includes(error.reason as SocialProvider)) {
@@ -489,12 +521,44 @@
 {:else if leaked !== null}
   <LeakedPasswordStep email={email.trim()} mode={leaked.mode} onNotNow={() => leaked?.then?.()} class={className} {style} {messages} />
 {:else if checkEmail !== null}
-  <CheckYourEmail email={checkEmail} {onSignIn} class={className} {style} {messages} />
-  <!-- Link required (D24): an address that already has an account signs in the way it always does, here, on this page and
-       its sign-in request, so the provider tried first is linked as the sign-in finishes. -->
-  <p class="bridge-step-desc" data-bridge-check-email-sign-in>
-    {t('signup.loginPrompt')} <button type="button" class="bridge-link" onclick={() => (checkEmail = null)}>{t('signup.loginLink')}</button>
-  </p>
+  <CheckYourEmail email={checkEmail} reason={checkReason} {onSignIn} class={className} {style} {messages}>
+    {#snippet footer()}
+      <!-- Link required (D24): an address that already has an account signs in the way it always does, here, on this page and
+           its sign-in request, so the provider tried first is linked as the sign-in finishes. Inside the card, under its text (TBP-1064). -->
+      <p class="bridge-step-desc" data-bridge-check-email-sign-in>
+        {t('signup.loginPrompt')} <button type="button" class="bridge-link" onclick={() => (checkEmail = null)}>{t('signup.loginLink')}</button>
+      </p>
+    {/snippet}
+  </CheckYourEmail>
+{:else if providerCode}
+  <!-- TBP-1064: the provider did not confirm the address, so it is checked once, by the app's own code, right here. -->
+  <EmailCodeScreen
+    email={providerCode.step.email}
+    resendIn={providerCode.step.resendIn}
+    reason={providerCode.provider === null ? null : t('code.providerCheck', { provider: providerName(providerCode.provider) })}
+    verify={async (code) => {
+      if (providerCode === null) return;
+      // Held while it finishes, as a provider's return is: the app's own guard must not move on before the passkey offer.
+      loading = true;
+      try {
+        const next = await providerCode.step.verify(code);
+        providerCode = null;
+        await follow(next);
+      } finally {
+        loading = false;
+      }
+    }}
+    resend={async () => {
+      if (providerCode === null) return 60;
+      providerCode = { ...providerCode, step: await providerCode.step.resend() };
+      return providerCode.step.resendIn;
+    }}
+    onBack={() => (providerCode = null)}
+    class={className}
+    {style}
+    {messages}
+    data-bridge-sign-in-step="provider-code"
+  />
 {:else if codeStep}
   <EmailCodeScreen
     email={codeStep.email}
@@ -542,6 +606,13 @@
 {:else if choice}
   <AuthFormWrapper heading={t('workspace.chooseHeading')} class={className} {style} data-bridge-sign-in-step="workspace" {...rest}>
     <WorkspaceChooser workspaces={choice.workspaces} onChoose={choose} {messages} />
+  </AuthFormWrapper>
+{:else if returning}
+  <AuthFormWrapper heading={null} class={className} {style} data-bridge-sign-in-step="returning" {...rest}>
+    <div class="bridge-auth-settling" data-bridge-auth-settling role="status">
+      <Spinner size={24} />
+      <span>{t('login.submitting')}</span>
+    </div>
   </AuthFormWrapper>
 {:else}
   <AuthFormWrapper

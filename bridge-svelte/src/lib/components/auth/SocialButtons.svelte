@@ -9,6 +9,7 @@
 <script lang="ts">
   import { isBridgeError, type SocialProvider, type SocialStartInput } from '@nebulr-group/bridge-auth-core';
   import { getBridge } from '../../core/client.js';
+  import { rememberSocialProvider } from '../../core/social-provider.js';
   import type { BridgeMessages } from '../../core/config.js';
   import { errorMessage, translator } from '../../core/i18n.js';
 
@@ -48,6 +49,8 @@
   async function go(provider: SocialProvider) {
     if (going !== null || disabled) return;
     going = provider;
+    // Which provider this tab went to, for the page it comes back to (TBP-1064: "<provider> didn't confirm this address").
+    rememberSocialProvider(provider);
     try {
       const url = await getBridge().social.start(provider, { intent, returnPage: await pageToReturnTo(), ...(intent === 'sign-up' ? (signUp?.() ?? {}) : {}) });
       window.location.assign(url);

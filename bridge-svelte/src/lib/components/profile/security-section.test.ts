@@ -11,7 +11,7 @@ describe("My profile's Security settings", () => {
 	it("renders the ready-made <SecuritySettings> (two-step and change password), passkeys and the password link", () => {
 		const section = source("./SecuritySettings.svelte");
 		expect(section).toContain("import TwoStepAndPassword from \x27../auth/SecuritySettings.svelte\x27");
-		expect(section).toMatch(/<TwoStepAndPassword[^>]*showPassword=\{methods\.includes\(\x27password\x27\)\}/);
+		expect(section).toMatch(/<TwoStepAndPassword[^>]*showPassword=\{methods\.includes\(\x27password\x27\) && passwordSet !== false\}/);
 		expect(section).toContain("<PasskeyManager");
 		expect(section).toContain("profile.password.forgot");
 		// One implementation: no second copy of the two-step screens in the profile folder.
@@ -35,5 +35,21 @@ describe("My profile's Security settings", () => {
 		const profile = source("./MyProfile.svelte");
 		expect(profile).toMatch(/<select\s+\{id\}\s+class="bridge-input"/);
 		expect(profile).toMatch(/<select id="bridge-profile-language" class="bridge-input"/);
+	});
+
+	it("someone with no password is offered \"Set a password\" by an emailed link, never Change password with a Current password field (TBP-1075)", () => {
+		const section = source("./SecuritySettings.svelte");
+		expect(section).toContain("passkeys.passwordState()");
+		expect(section).toMatch(/\{#if methods\.includes\(\x27password\x27\) && passwordSet === false\}[\s\S]*profile\.password\.noneText[\s\S]*data-bridge-profile-password-set[\s\S]*profile\.password\.set\x27\)/);
+	});
+
+	it("adding a passkey: the name field is labelled, a device that has one already is told to add one on another device, next to the button (TBP-1075)", () => {
+		const manager = source("../auth/PasskeyManager.svelte");
+		expect(manager).toMatch(/<label for="bridge-passkey-name">\{t\(\x27passkey\.nameLabel\x27\)\}<\/label>\s*<input id="bridge-passkey-name"/);
+		expect(manager).toMatch(/error\.code === \x27passkey_exists\x27\) \{\s*deviceHasOne = true;\s*addFailure = t\(\x27passkey\.addAnotherHint\x27\)/);
+		expect(manager).toContain("deviceHasOne ? t(\x27passkey.addAnother\x27) : t(\x27passkey.add\x27)");
+		// The error sits in the add form, under the button.
+		const form = /class="bridge-passkey-add" data-bridge-passkey-add-form>[\s\S]*?<\/form>/.exec(manager)?.[0] ?? "";
+		expect(form).toContain("data-bridge-passkey-add-error");
 	});
 });

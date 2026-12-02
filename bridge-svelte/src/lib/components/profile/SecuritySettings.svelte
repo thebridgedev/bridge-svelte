@@ -37,6 +37,8 @@
 
   const t = $derived(translator(messages, locale));
   let methods = $state<readonly string[] | null>(null);
+  /** Whether the person has a password (TBP-1075): without one, "Set a password" by an emailed link, not "Change password". Null: not known (an older server), as before. */
+  let passwordSet = $state<boolean | null>(null);
   let sending = $state(false);
   let sent = $state(false);
   let failure = $state<string | null>(null);
@@ -47,6 +49,12 @@
       .then(
         (options) => (methods = options.methods),
         () => (methods = []),
+      );
+    getBridge()
+      .passkeys.passwordState()
+      .then(
+        (state) => (passwordSet = state.set),
+        () => (passwordSet = null),
       );
   });
 
@@ -73,9 +81,22 @@
   {:else}
     <div class="bridge-profile-setting" data-bridge-profile-two-step>
       <h5>{t('security.heading')}</h5>
-      <TwoStepAndPassword heading={null} showPassword={methods.includes('password')} {messages} {onError} />
+      <TwoStepAndPassword heading={null} showPassword={methods.includes('password') && passwordSet !== false} {messages} {onError} />
     </div>
-    {#if methods.includes('password')}
+    {#if methods.includes('password') && passwordSet === false}
+      <div class="bridge-profile-setting" data-bridge-profile-password="none">
+        <h5>{t('password.rowHeading')}</h5>
+        {#if sent}
+          <Alert variant="success" data-bridge-profile-password-sent>{t('profile.password.setSent', { email })}</Alert>
+        {:else}
+          <p class="bridge-profile-hint">{t('profile.password.noneText')}</p>
+          <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-profile-password-set onclick={sendPasswordLink} disabled={sending}>
+            {#if sending}<Spinner size={16} />{/if} {t('profile.password.set')}
+          </button>
+        {/if}
+        {#if failure}<Alert variant="error">{failure}</Alert>{/if}
+      </div>
+    {:else if methods.includes('password')}
       <div class="bridge-profile-setting" data-bridge-profile-password>
         {#if failure}<Alert variant="error">{failure}</Alert>{/if}
         {#if sent}

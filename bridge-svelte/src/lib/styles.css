@@ -319,6 +319,7 @@
   }
   /* "(optional)" after an optional field's label (TBP-1085, GOV.UK's convention): quieter than the label itself. */
   :where(.bridge-optional) {
+    margin-inline-start: 0.25em;
     font-weight: normal;
     color: var(--bridge-muted, #555);
   }

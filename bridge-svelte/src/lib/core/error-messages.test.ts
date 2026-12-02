@@ -16,6 +16,10 @@ describe('named refusals on the forms (TBP-59, TBP-859, TBP-216)', () => {
 		expect(errorMessage(new BridgeError('unavailable', 'x', { code: 'provider_error', reason: 'secret_expired' }), t)).toContain('secret has expired');
 		// A cause Bridge does not name: the general message, as before.
 		expect(errorMessage(new BridgeError('unavailable', 'x', { code: 'provider_error' }), t)).toBe(t('error.unavailable'));
+		// TBP-1063: the app's keys rejected, or a provider error Bridge names to no visitor: honest, with the provider's name.
+		expect(errorMessage(new BridgeError('unavailable', 'x', { code: 'provider_error', reason: 'credentials_rejected', provider: 'github' }), t)).toBe("Sign in with GitHub didn't work. Please try another way.");
+		expect(errorMessage(new BridgeError('unavailable', 'x', { code: 'provider_error', provider: 'google' }), t)).toBe("Sign in with Google didn't work. Please try another way.");
+		expect(errorMessage(new BridgeError('unavailable', 'x', { code: 'provider_error', reason: 'credentials_rejected', provider: 'github' }), translator(undefined, 'sv'))).toBe('Inloggning med GitHub fungerade inte. Logga in på ett annat sätt.');
 	});
 
 	it('lists the rules a new password broke, in the checklist\'s words', () => {

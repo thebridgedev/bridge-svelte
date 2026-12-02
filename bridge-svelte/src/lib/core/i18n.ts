@@ -82,6 +82,8 @@ const REFUSAL_KEYS: Readonly<Record<string, PluginMessageKey>> = {
 	'provider_error:wrong_account_types': 'provider.wrongAccountTypes',
 	'provider_error:app_not_in_directory': 'provider.appNotInDirectory',
 	'provider_error:admin_approval_needed': 'provider.adminApproval',
+	// The app's keys rejected by the provider (TBP-1063).
+	'provider_error:credentials_rejected': 'provider.didNotWork',
 };
 
 const reportedOrigins = new Set<string>();
@@ -112,8 +114,10 @@ export function errorMessage(error: unknown, t: BridgeTranslator, fallback: Brid
 	const refused = socialRefusal(e);
 	if (refused !== null) {
 		const key = REFUSAL_KEYS[`${refused.code}:${refused.reason}`];
-		if (key !== undefined) return t(key);
+		if (key !== undefined) return t(key, { provider: providerName(e.provider) });
 	}
+	// The provider refused for a cause Bridge does not name to visitors (TBP-1063): honest, and never how the app is set up.
+	if (e.code === 'provider_error' && e.provider !== null && providerName(e.provider) !== '') return t('provider.didNotWork', { provider: providerName(e.provider) });
 	// A new password the app's rules refuse: which rules, in the checklist's words.
 	if (e.code === 'password_rules' && e.failed !== null && e.failed.length > 0) {
 		// The length's line needs the number, which the form's checklist shows; the others name themselves.

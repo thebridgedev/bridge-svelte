@@ -227,6 +227,7 @@ export type PluginMessageKey =
 	| 'provider.wrongReturnAddress'
 	| 'provider.wrongAccountTypes'
 	| 'provider.appNotInDirectory'
+	| 'provider.didNotWork'
 	| 'provider.adminApproval'
 	| 'code.heading'
 	| 'code.sentTo'
@@ -566,6 +567,7 @@ const en: PluginMessages = {
 	'provider.wrongReturnAddress': "Signing in this way is not set up right: the app's return address is not registered. Sign in another way, or tell the app's team.",
 	'provider.wrongAccountTypes': "Signing in this way is not set up right: this kind of account is not accepted. Sign in another way, or tell the app's team.",
 	'provider.appNotInDirectory': "Signing in this way is not set up right: the app is not registered in this directory. Sign in another way, or tell the app's team.",
+	'provider.didNotWork': "Sign in with {provider} didn't work. Please try another way.",
 	'provider.adminApproval': "Your organisation's IT admin must approve this app before you can sign in with Microsoft.",
 	'code.heading': "Check your email",
 	'code.sentTo': "We sent a 6-digit code to {email}. It works for 10 minutes.",
@@ -890,6 +892,7 @@ const sv: PluginMessages = {
 	'provider.wrongReturnAddress': "Inloggningen är inte rätt inställd: appens returadress är inte registrerad. Logga in på annat sätt eller kontakta appens team.",
 	'provider.wrongAccountTypes': "Inloggningen är inte rätt inställd: den här typen av konto tas inte emot. Logga in på annat sätt eller kontakta appens team.",
 	'provider.appNotInDirectory': "Inloggningen är inte rätt inställd: appen är inte registrerad i den här katalogen. Logga in på annat sätt eller kontakta appens team.",
+	'provider.didNotWork': "Inloggning med {provider} fungerade inte. Logga in på ett annat sätt.",
 	'provider.adminApproval': "Din organisations IT-administratör måste godkänna appen innan du kan logga in med Microsoft.",
 	'code.heading': "Kolla din e-post",
 	'code.sentTo': "Vi har skickat en sexsiffrig kod till {email}. Den gäller i 10 minuter.",
@@ -1214,6 +1217,7 @@ const da: PluginMessages = {
 	'provider.wrongReturnAddress': "Login på denne måde er ikke sat rigtigt op: appens returadresse er ikke registreret. Log ind på en anden måde, eller kontakt appens team.",
 	'provider.wrongAccountTypes': "Login på denne måde er ikke sat rigtigt op: denne type konto accepteres ikke. Log ind på en anden måde, eller kontakt appens team.",
 	'provider.appNotInDirectory': "Login på denne måde er ikke sat rigtigt op: appen er ikke registreret i denne mappe. Log ind på en anden måde, eller kontakt appens team.",
+	'provider.didNotWork': "Login med {provider} virkede ikke. Log ind på en anden måde.",
 	'provider.adminApproval': "Din organisations it-administrator skal godkende appen, før du kan logge ind med Microsoft.",
 	'code.heading': "Tjek din e-mail",
 	'code.sentTo': "Vi har sendt en 6-cifret kode til {email}. Den virker i 10 minutter.",
@@ -1538,6 +1542,7 @@ const nb: PluginMessages = {
 	'provider.wrongReturnAddress': "Innlogging på denne måten er ikke satt opp riktig: appens returadresse er ikke registrert. Logg inn på en annen måte, eller kontakt appens team.",
 	'provider.wrongAccountTypes': "Innlogging på denne måten er ikke satt opp riktig: denne kontotypen godtas ikke. Logg inn på en annen måte, eller kontakt appens team.",
 	'provider.appNotInDirectory': "Innlogging på denne måten er ikke satt opp riktig: appen er ikke registrert i denne katalogen. Logg inn på en annen måte, eller kontakt appens team.",
+	'provider.didNotWork': "Innlogging med {provider} fungerte ikke. Logg inn på en annen måte.",
 	'provider.adminApproval': "IT-administratoren i organisasjonen din må godkjenne appen før du kan logge inn med Microsoft.",
 	'code.heading': "Sjekk e-posten din",
 	'code.sentTo': "Vi har sendt en sekssifret kode til {email}. Den virker i 10 minutter.",
@@ -1862,6 +1867,7 @@ const nl: PluginMessages = {
 	'provider.wrongReturnAddress': "Inloggen op deze manier is niet goed ingesteld: het terugkeeradres van de app is niet geregistreerd. Log op een andere manier in of laat het team van de app het weten.",
 	'provider.wrongAccountTypes': "Inloggen op deze manier is niet goed ingesteld: dit soort account wordt niet geaccepteerd. Log op een andere manier in of laat het team van de app het weten.",
 	'provider.appNotInDirectory': "Inloggen op deze manier is niet goed ingesteld: de app is niet geregistreerd in deze directory. Log op een andere manier in of laat het team van de app het weten.",
+	'provider.didNotWork': "Inloggen met {provider} is niet gelukt. Log op een andere manier in.",
 	'provider.adminApproval': "De IT-beheerder van je organisatie moet deze app goedkeuren voordat je met Microsoft kunt inloggen.",
 	'code.heading': "Controleer je e-mail",
 	'code.sentTo': "We hebben een code van 6 cijfers naar {email} gestuurd. Hij werkt 10 minuten.",
@@ -2186,6 +2192,7 @@ const de: PluginMessages = {
 	'provider.wrongReturnAddress': "Diese Anmeldung ist nicht richtig eingerichtet: Die Rücksprungadresse der App ist nicht registriert. Melde dich auf andere Weise an oder wende dich an das Team der App.",
 	'provider.wrongAccountTypes': "Diese Anmeldung ist nicht richtig eingerichtet: Diese Art von Konto wird nicht akzeptiert. Melde dich auf andere Weise an oder wende dich an das Team der App.",
 	'provider.appNotInDirectory': "Diese Anmeldung ist nicht richtig eingerichtet: Die App ist in diesem Verzeichnis nicht registriert. Melde dich auf andere Weise an oder wende dich an das Team der App.",
+	'provider.didNotWork': "Die Anmeldung mit {provider} hat nicht funktioniert. Melde dich bitte auf andere Weise an.",
 	'provider.adminApproval': "Die IT-Administration deiner Organisation muss diese App freigeben, bevor du dich mit Microsoft anmelden kannst.",
 	'code.heading': "Prüfe deine E-Mails",
 	'code.sentTo': "Wir haben einen 6-stelligen Code an {email} gesendet. Er gilt 10 Minuten.",
@@ -2510,6 +2517,7 @@ const fi: PluginMessages = {
 	'provider.wrongReturnAddress': "Tätä kirjautumistapaa ei ole määritetty oikein: sovelluksen paluuosoitetta ei ole rekisteröity. Kirjaudu muulla tavalla tai kerro sovelluksen tiimille.",
 	'provider.wrongAccountTypes': "Tätä kirjautumistapaa ei ole määritetty oikein: tämäntyyppistä tiliä ei hyväksytä. Kirjaudu muulla tavalla tai kerro sovelluksen tiimille.",
 	'provider.appNotInDirectory': "Tätä kirjautumistapaa ei ole määritetty oikein: sovellusta ei ole rekisteröity tähän hakemistoon. Kirjaudu muulla tavalla tai kerro sovelluksen tiimille.",
+	'provider.didNotWork': "Kirjautuminen palvelulla {provider} ei onnistunut. Kirjaudu muulla tavalla.",
 	'provider.adminApproval': "Organisaatiosi IT-järjestelmänvalvojan on hyväksyttävä tämä sovellus, ennen kuin voit kirjautua Microsoftilla.",
 	'code.heading': "Tarkista sähköpostisi",
 	'code.sentTo': "Lähetimme 6-numeroisen koodin osoitteeseen {email}. Se toimii 10 minuuttia.",
@@ -2834,6 +2842,7 @@ const fr: PluginMessages = {
 	'provider.wrongReturnAddress': "Cette connexion n'est pas bien configurée : l'adresse de retour de l'application n'est pas enregistrée. Connectez-vous autrement ou prévenez l'équipe de l'application.",
 	'provider.wrongAccountTypes': "Cette connexion n'est pas bien configurée : ce type de compte n'est pas accepté. Connectez-vous autrement ou prévenez l'équipe de l'application.",
 	'provider.appNotInDirectory': "Cette connexion n'est pas bien configurée : l'application n'est pas enregistrée dans cet annuaire. Connectez-vous autrement ou prévenez l'équipe de l'application.",
+	'provider.didNotWork': "La connexion avec {provider} n'a pas fonctionné. Connectez-vous autrement.",
 	'provider.adminApproval': "L'administrateur informatique de votre organisation doit approuver cette application avant que vous puissiez vous connecter avec Microsoft.",
 	'code.heading': "Vérifie tes e-mails",
 	'code.sentTo': "Nous avons envoyé un code à 6 chiffres à {email}. Il est valable 10 minutes.",
@@ -3158,6 +3167,7 @@ const es: PluginMessages = {
 	'provider.wrongReturnAddress': "Este inicio de sesión no está bien configurado: la dirección de retorno de la aplicación no está registrada. Inicia sesión de otra forma o avisa al equipo de la aplicación.",
 	'provider.wrongAccountTypes': "Este inicio de sesión no está bien configurado: este tipo de cuenta no se acepta. Inicia sesión de otra forma o avisa al equipo de la aplicación.",
 	'provider.appNotInDirectory': "Este inicio de sesión no está bien configurado: la aplicación no está registrada en este directorio. Inicia sesión de otra forma o avisa al equipo de la aplicación.",
+	'provider.didNotWork': "No se pudo iniciar sesión con {provider}. Inicia sesión de otra forma.",
 	'provider.adminApproval': "El administrador de TI de tu organización debe aprobar esta aplicación antes de que puedas iniciar sesión con Microsoft.",
 	'code.heading': "Revisa tu correo",
 	'code.sentTo': "Enviamos un código de 6 dígitos a {email}. Funciona durante 10 minutos.",
@@ -3482,6 +3492,7 @@ const it: PluginMessages = {
 	'provider.wrongReturnAddress': "Questo accesso non è configurato bene: l'indirizzo di ritorno dell'app non è registrato. Accedi in un altro modo o avvisa il team dell'app.",
 	'provider.wrongAccountTypes': "Questo accesso non è configurato bene: questo tipo di account non è accettato. Accedi in un altro modo o avvisa il team dell'app.",
 	'provider.appNotInDirectory': "Questo accesso non è configurato bene: l'app non è registrata in questa directory. Accedi in un altro modo o avvisa il team dell'app.",
+	'provider.didNotWork': "L'accesso con {provider} non è riuscito. Accedi in un altro modo.",
 	'provider.adminApproval': "L'amministratore IT della tua organizzazione deve approvare questa app prima che tu possa accedere con Microsoft.",
 	'code.heading': "Controlla la tua email",
 	'code.sentTo': "Abbiamo inviato un codice di 6 cifre a {email}. Vale 10 minuti.",
@@ -3806,6 +3817,7 @@ const pt: PluginMessages = {
 	'provider.wrongReturnAddress': "Este início de sessão não está bem configurado: o endereço de retorno da aplicação não está registado. Inicie sessão de outra forma ou avise a equipa da aplicação.",
 	'provider.wrongAccountTypes': "Este início de sessão não está bem configurado: este tipo de conta não é aceite. Inicie sessão de outra forma ou avise a equipa da aplicação.",
 	'provider.appNotInDirectory': "Este início de sessão não está bem configurado: a aplicação não está registada neste diretório. Inicie sessão de outra forma ou avise a equipa da aplicação.",
+	'provider.didNotWork': "O início de sessão com {provider} não funcionou. Inicie sessão de outra forma.",
 	'provider.adminApproval': "O administrador de TI da sua organização tem de aprovar esta aplicação antes de poder iniciar sessão com a Microsoft.",
 	'code.heading': "Verifique seu e-mail",
 	'code.sentTo': "Enviamos um código de 6 dígitos para {email}. Ele vale por 10 minutos.",
@@ -4130,6 +4142,7 @@ const pl: PluginMessages = {
 	'provider.wrongReturnAddress': "To logowanie nie jest dobrze skonfigurowane: adres powrotny aplikacji nie jest zarejestrowany. Zaloguj się w inny sposób lub powiadom zespół aplikacji.",
 	'provider.wrongAccountTypes': "To logowanie nie jest dobrze skonfigurowane: ten rodzaj konta nie jest przyjmowany. Zaloguj się w inny sposób lub powiadom zespół aplikacji.",
 	'provider.appNotInDirectory': "To logowanie nie jest dobrze skonfigurowane: aplikacja nie jest zarejestrowana w tym katalogu. Zaloguj się w inny sposób lub powiadom zespół aplikacji.",
+	'provider.didNotWork': "Logowanie przez {provider} nie powiodło się. Zaloguj się w inny sposób.",
 	'provider.adminApproval': "Administrator IT twojej organizacji musi zatwierdzić tę aplikację, zanim zalogujesz się przez Microsoft.",
 	'code.heading': "Sprawdź swoją skrzynkę",
 	'code.sentTo': "Wysłaliśmy 6-cyfrowy kod na adres {email}. Działa przez 10 minut.",

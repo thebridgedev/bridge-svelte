@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Leaked passwords said as they are typed.** Where a new password is chosen, on an app set to Warn (the default) or Block, a password that meets the rules is checked against public leaks a moment after the last key: on Warn one line says "This password has appeared in a data leak." and the person goes on; on Block it says to choose another, and Bridge refuses it under the field. Off checks nothing. Existing apps on Refuse are on Block; all others on Warn. Needs `@nebulr-group/bridge-auth-core` with `password.leaked`; an older one checks nothing here.
+
 ### Fixed
 
 - **Enter always signs in (TBP-1103).** The sign-in, sign-up, forgot-password, code, set-password, change-password and hand-off forms never grey out their submit button while a field looks empty: a browser that fills saved details in by itself (Chrome, as the page loads) does not tell the page until a key is pressed, so Enter did nothing. Each form now reads its fields when it is sent. A passkey autofill wait starts once per page, and a sign-in form that goes away no longer ends the wait of the one that replaced it.

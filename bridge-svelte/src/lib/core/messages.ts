@@ -125,6 +125,7 @@ export type PluginMessageKey =
 	| 'form.emailMissing'
 	| 'form.usernameMissing'
 	| 'form.passwordMissing'
+	| 'password.leaked.inline'
 	| 'form.confirmMissing'
 	| 'form.currentPasswordMissing'
 	| 'form.optional'
@@ -527,6 +528,7 @@ const en: PluginMessages = {
 	'form.emailMissing': "Enter your email address.",
 	'form.usernameMissing': "Enter your username.",
 	'form.passwordMissing': "Enter your password.",
+	'password.leaked.inline': "This password has appeared in a data leak.",
 	'form.confirmMissing': "Type the password again.",
 	'form.currentPasswordMissing': "Enter your current password.",
 	'form.optional': "(optional)",
@@ -876,6 +878,7 @@ const sv: PluginMessages = {
 	'form.emailMissing': "Ange din e-postadress.",
 	'form.usernameMissing': "Ange ditt användarnamn.",
 	'form.passwordMissing': "Ange ditt lösenord.",
+	'password.leaked.inline': "Det här lösenordet har förekommit i en dataläcka.",
 	'form.confirmMissing': "Skriv lösenordet igen.",
 	'form.currentPasswordMissing': "Ange ditt nuvarande lösenord.",
 	'form.optional': "(valfritt)",
@@ -1225,6 +1228,7 @@ const da: PluginMessages = {
 	'form.emailMissing': "Indtast din e-mailadresse.",
 	'form.usernameMissing': "Indtast dit brugernavn.",
 	'form.passwordMissing': "Indtast din adgangskode.",
+	'password.leaked.inline': "Denne adgangskode er dukket op i et datalæk.",
 	'form.confirmMissing': "Skriv adgangskoden igen.",
 	'form.currentPasswordMissing': "Indtast din nuværende adgangskode.",
 	'form.optional': "(valgfrit)",
@@ -1574,6 +1578,7 @@ const nb: PluginMessages = {
 	'form.emailMissing': "Skriv inn e-postadressen din.",
 	'form.usernameMissing': "Skriv inn brukernavnet ditt.",
 	'form.passwordMissing': "Skriv inn passordet ditt.",
+	'password.leaked.inline': "Dette passordet har dukket opp i en datalekkasje.",
 	'form.confirmMissing': "Skriv passordet på nytt.",
 	'form.currentPasswordMissing': "Skriv inn det nåværende passordet ditt.",
 	'form.optional': "(valgfritt)",
@@ -1923,6 +1928,7 @@ const nl: PluginMessages = {
 	'form.emailMissing': "Vul je e-mailadres in.",
 	'form.usernameMissing': "Vul je gebruikersnaam in.",
 	'form.passwordMissing': "Vul je wachtwoord in.",
+	'password.leaked.inline': "Dit wachtwoord is voorgekomen in een datalek.",
 	'form.confirmMissing': "Typ het wachtwoord nog een keer.",
 	'form.currentPasswordMissing': "Vul je huidige wachtwoord in.",
 	'form.optional': "(optioneel)",
@@ -2272,6 +2278,7 @@ const de: PluginMessages = {
 	'form.emailMissing': "Gib deine E-Mail-Adresse ein.",
 	'form.usernameMissing': "Gib deinen Benutzernamen ein.",
 	'form.passwordMissing': "Gib dein Passwort ein.",
+	'password.leaked.inline': "Dieses Passwort ist in einem Datenleck aufgetaucht.",
 	'form.confirmMissing': "Gib das Passwort noch einmal ein.",
 	'form.currentPasswordMissing': "Gib dein aktuelles Passwort ein.",
 	'form.optional': "(optional)",
@@ -2621,6 +2628,7 @@ const fi: PluginMessages = {
 	'form.emailMissing': "Anna sähköpostiosoitteesi.",
 	'form.usernameMissing': "Anna käyttäjänimesi.",
 	'form.passwordMissing': "Anna salasanasi.",
+	'password.leaked.inline': "Tämä salasana on ollut tietovuodossa.",
 	'form.confirmMissing': "Kirjoita salasana uudelleen.",
 	'form.currentPasswordMissing': "Anna nykyinen salasanasi.",
 	'form.optional': "(valinnainen)",
@@ -2970,6 +2978,7 @@ const fr: PluginMessages = {
 	'form.emailMissing': "Saisissez votre adresse e-mail.",
 	'form.usernameMissing': "Saisissez votre nom d’utilisateur.",
 	'form.passwordMissing': "Saisissez votre mot de passe.",
+	'password.leaked.inline': "Ce mot de passe est apparu dans une fuite de données.",
 	'form.confirmMissing': "Saisissez de nouveau le mot de passe.",
 	'form.currentPasswordMissing': "Saisissez votre mot de passe actuel.",
 	'form.optional': "(facultatif)",
@@ -3319,6 +3328,7 @@ const es: PluginMessages = {
 	'form.emailMissing': "Introduce tu dirección de correo.",
 	'form.usernameMissing': "Introduce tu nombre de usuario.",
 	'form.passwordMissing': "Introduce tu contraseña.",
+	'password.leaked.inline': "Esta contraseña ha aparecido en una filtración de datos.",
 	'form.confirmMissing': "Vuelve a escribir la contraseña.",
 	'form.currentPasswordMissing': "Introduce tu contraseña actual.",
 	'form.optional': "(opcional)",
@@ -3668,6 +3678,7 @@ const it: PluginMessages = {
 	'form.emailMissing': "Inserisci il tuo indirizzo email.",
 	'form.usernameMissing': "Inserisci il tuo nome utente.",
 	'form.passwordMissing': "Inserisci la tua password.",
+	'password.leaked.inline': "Questa password è comparsa in una fuga di dati.",
 	'form.confirmMissing': "Digita di nuovo la password.",
 	'form.currentPasswordMissing': "Inserisci la tua password attuale.",
 	'form.optional': "(facoltativo)",
@@ -4017,6 +4028,7 @@ const pt: PluginMessages = {
 	'form.emailMissing': "Introduza o seu endereço de e-mail.",
 	'form.usernameMissing': "Introduza o seu nome de utilizador.",
 	'form.passwordMissing': "Introduza a sua palavra-passe.",
+	'password.leaked.inline': "Esta palavra-passe apareceu numa fuga de dados.",
 	'form.confirmMissing': "Escreva a palavra-passe outra vez.",
 	'form.currentPasswordMissing': "Introduza a sua palavra-passe atual.",
 	'form.optional': "(opcional)",
@@ -4366,6 +4378,7 @@ const pl: PluginMessages = {
 	'form.emailMissing': "Wpisz swój adres e-mail.",
 	'form.usernameMissing': "Wpisz swoją nazwę użytkownika.",
 	'form.passwordMissing': "Wpisz swoje hasło.",
+	'password.leaked.inline': "To hasło pojawiło się w wycieku danych.",
 	'form.confirmMissing': "Wpisz hasło jeszcze raz.",
 	'form.currentPasswordMissing': "Wpisz swoje obecne hasło.",
 	'form.optional': "(opcjonalnie)",

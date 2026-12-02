@@ -217,7 +217,7 @@
     </div>
   </AuthFormWrapper>
 {:else if view.step === 'confirm'}
-  <LinkConfirm heading={t('signup.heading')} {headingSnippet} label={t('link.button.verifyEmail')} onconfirm={confirm} {messages} class={className} {style} data-bridge-verify-email="confirm" {...rest} />
+  <LinkConfirm heading={t('link.verifyEmail.heading')} {headingSnippet} label={t('link.button.verifyEmail')} description={t('link.verifyEmail.description')} onconfirm={confirm} {messages} class={className} {style} data-bridge-verify-email="confirm" {...rest} />
 {:else if view.step === 'gone'}
   <LinkGone heading={t('signup.heading')} {headingSnippet} state={view.state} href={`${authBase}/sign-up`} {messages} class={className} {style} data-bridge-verify-email={view.state} {...rest} />
 {:else if view.step === 'working'}

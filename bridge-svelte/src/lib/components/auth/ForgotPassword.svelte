@@ -9,7 +9,7 @@
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { onMount } from 'svelte';
-  import { emailConfirmationOf, type EmailCodeStep, type PasswordResetToken } from '@nebulr-group/bridge-auth-core';
+  import { emailConfirmationOf, type EmailCodeStep, type PasswordResetToken, type SignInOptions } from '@nebulr-group/bridge-auth-core';
   import { takeCarriedEmail } from '../../core/carry.js';
   import { getBridge, peekConfig } from '../../core/client.js';
   import type { BridgeMessages } from '../../core/config.js';
@@ -32,15 +32,21 @@
     /** On an app set to codes: called once the new password is set. */
     onDone?: () => void;
     messages?: BridgeMessages;
+    /**
+     * Draws the form for these sign-in options (as `signIn.options()` answers them) and asks Bridge for nothing: no
+     * options, no passkey wait, no provider return. A picture of the form, such as a dashboard's preview of the sign-in
+     * page; put it where nobody can use it (`inert`). @default none: the form asks Bridge for the app's options
+     */
+    preview?: SignInOptions;
   }
 
-  let { heading = undefined, headingSnippet, description = undefined, loginHref = undefined, onSent, onDone, messages, class: className, style, ...rest }: Props = $props();
+  let { heading = undefined, headingSnippet, description = undefined, loginHref = undefined, onSent, onDone, messages, preview = undefined, class: className, style, ...rest }: Props = $props();
 
   const t = $derived(translator(messages));
   const authBase = peekConfig()?.authBase ?? '/auth';
 
   // The address typed on the sign-in screen, when the person came from there: shown, and still theirs to change.
-  let email = $state(takeCarriedEmail());
+  let email = $state(preview === undefined ? takeCarriedEmail() : '');
   let loading = $state(false);
   let sent = $state(false);
   let failure = $state<string | null>(null);
@@ -52,6 +58,12 @@
   let resetToken = $state<string | null>(null);
 
   onMount(() => {
+    // A preview (TBP-1083): the given options, and nothing asked.
+    if (preview !== undefined) {
+      codes = emailConfirmationOf(preview) === 'code';
+      byUsername = preview.signInWith === 'username';
+      return;
+    }
     getBridge()
       .signIn.options()
       .then((found) => {

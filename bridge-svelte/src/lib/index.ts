@@ -75,6 +75,7 @@ export { default as PasskeyManager } from './components/auth/PasskeyManager.svel
 export { default as SecuritySettings } from './components/auth/SecuritySettings.svelte';
 export { default as ChangePassword } from './components/auth/ChangePassword.svelte';
 export { default as EmailCodeScreen } from './components/auth/EmailCodeScreen.svelte';
+export { default as CheckYourEmail } from './components/auth/CheckYourEmail.svelte';
 export { default as CodeInput } from './components/shared/CodeInput.svelte';
 export { default as QrCode } from './components/shared/QrCode.svelte';
 export { default as RecoveryCodes } from './components/shared/RecoveryCodes.svelte';

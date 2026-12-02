@@ -121,6 +121,14 @@
      */
     passwordStrength?: boolean;
     messages?: BridgeMessages;
+    /**
+     * Draws the form for these sign-in options (as `signIn.options()` answers them) and asks Bridge for nothing: no
+     * options, no passkey wait, no provider return. A picture of the form, such as a dashboard's preview of the sign-in
+     * page; put it where nobody can use it (`inert`). @default none: the form asks Bridge for the app's options
+     */
+    preview?: SignInOptions;
+    /** With `preview`: the fields the sign-up asks, as `signUp.fields()` answers them. @default first and last name, optional */
+    previewFields?: SignUpFields;
   }
 
   let {
@@ -143,6 +151,8 @@
     footer,
     passwordStrength = true,
     messages,
+    preview = undefined,
+    previewFields = undefined,
     class: className,
     style,
     ...rest
@@ -191,7 +201,8 @@
   /** The bot check's answer, when the app asks for one; a new one is made after each sign-up sent. */
   const bot = botAnswer();
   let botRound = $state(0);
-  const botCheck = $derived(invite ? undefined : options?.botCheck);
+  // A preview loads no bot check: it is invisible on the page, and the preview starts nothing.
+  const botCheck = $derived(invite || preview !== undefined ? undefined : options?.botCheck);
   /** A field people never see: a script that fills in every field fills it in too. */
   let website = $state('');
   let openedAt = Date.now();
@@ -388,6 +399,12 @@
 
   onMount(() => {
     openedAt = Date.now();
+    // A preview (TBP-1083): the given options and fields, and nothing asked.
+    if (preview !== undefined) {
+      options = preview;
+      if (previewFields !== undefined) fields = previewFields;
+      return;
+    }
     const bridge = getBridge();
     if (!invite) {
       bridge.signUp

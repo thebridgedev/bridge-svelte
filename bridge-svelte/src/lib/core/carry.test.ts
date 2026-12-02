@@ -28,7 +28,7 @@ describe('the email carried from sign-in to Forgot password', () => {
     const forgot = source('../components/auth/ForgotPassword.svelte');
     expect(signIn).toMatch(/onclick=\{\(\) => carryEmail\(email\)\}/);
     expect(signIn).not.toMatch(/forgot-password[^`'"]*[?&]email/);
-    expect(forgot).toMatch(/let email = \$state\(takeCarriedEmail\(\)\)/);
+    expect(forgot).toMatch(/let email = \$state\(preview === undefined \? takeCarriedEmail\(\) : ''\)/);
     expect(forgot).not.toMatch(/searchParams|location\.search|page\.url/);
   });
 });

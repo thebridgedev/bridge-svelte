@@ -30,6 +30,10 @@
   import Spinner from '../shared/Spinner.svelte';
   import PasswordInput from '../shared/PasswordInput.svelte';
   import PasswordStrength from '../shared/PasswordStrength.svelte';
+  import PasswordHint from '../shared/PasswordHint.svelte';
+  import { passwordHintOf } from '../../core/password-hint.js';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
+  import { fieldValue } from '../../core/form-check.js';
   import WorkspaceChooser from './WorkspaceChooser.svelte';
   import LinkConfirm from './LinkConfirm.svelte';
   import LinkGone from './LinkGone.svelte';
@@ -89,9 +93,17 @@
   /** A sign-up started with no password: the person chooses it here, and the link is finished with it. */
   let chosen = $state('');
 
+  // TBP-1085, TBP-1045: the password's own message under it, never the browser's bubble or a greyed-out button.
+  const checks = new FieldChecks();
+  const chosenProblem = $derived(checks.of('password', chosen));
+
   async function choosePassword(event: SubmitEvent) {
     event.preventDefault();
     if (view.step !== 'password' || view.sending) return;
+    const form = event.currentTarget as HTMLFormElement;
+    chosen = fieldValue(form, 'password') ?? chosen;
+    const hint = passwordHintOf(rules, chosen);
+    if (!checks.check(form, { password: !chosen ? t('form.newPasswordMissing') : hint !== null && hint.kind === 'fix' ? t(hint.key, hint.vars) : undefined }, { password: chosen })) return;
     await sendPassword(false);
   }
 
@@ -227,11 +239,14 @@
     {#if view.error}
       <Alert variant="error">{view.error}</Alert>
     {/if}
-    <form onsubmit={choosePassword}>
+    <form novalidate onsubmit={choosePassword}>
       <div class="bridge-form-group">
         <label for="verify-password">{t('field.newPassword')}</label>
         <PasswordInput
           id="verify-password"
+          name="password"
+          aria-describedby="verify-password-rules"
+          aria-invalid={chosenProblem ? 'true' : undefined}
           autocomplete="new-password"
           placeholder={t('placeholder.newPassword')}
           bind:value={chosen}
@@ -240,6 +255,7 @@
           disabled={view.sending}
           required
         />
+        <PasswordHint id="verify-password-rules" {rules} password={chosen} problem={chosenProblem} {t} />
         <PasswordStrength password={chosen} {rules} {t} />
         {#if view.leaked !== undefined && view.leaked === chosen}
           <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void sendPassword(true)} disabled={view.sending}>
@@ -247,7 +263,7 @@
           </button>
         {/if}
       </div>
-      <button type="submit" class="bridge-btn-primary" disabled={view.sending || chosen === ''}>
+      <button type="submit" class="bridge-btn-primary" disabled={view.sending}>
         {#if view.sending}<Spinner size={16} />{/if}
         {t('forgot.setSubmit')}
       </button>

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Enter always signs in (TBP-1103).** The sign-in, sign-up, forgot-password, code, set-password, change-password and hand-off forms never grey out their submit button while a field looks empty: a browser that fills saved details in by itself (Chrome, as the page loads) does not tell the page until a key is pressed, so Enter did nothing. Each form now reads its fields when it is sent. A passkey autofill wait starts once per page, and a sign-in form that goes away no longer ends the wait of the one that replaced it.
+
+### Changed
+
+- **Our own messages under each field, not the browser's bubble (TBP-1085).** Every form above sets `novalidate`; pressed (a click or Enter), it says under each field what blocks it ("Enter your password.", "Company size must be a whole number."), moves the cursor there, and sends nothing until it is right. Bridge's answers about a field (a wrong current password, a password used recently, a leaked password, the app's password rules) show under that field too. Optional fields say "(optional)" after the label; required fields carry no mark. The app's own fields show their label with a capital; number fields take only numbers as you type (`inputmode`, no spinner). `data-bridge-password-change-error` stays on the change-password messages.
+- **One short password hint, not a list of rules (TBP-1045).** Where a new password is chosen, one grey line gives the main rule ("At least 12 characters") before anything is typed, and then only the first rule the password still breaks ("Add a number."). The strength meter stays.
+
 ## [1.0.0-alpha.22] - 2026-11-30
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.19 (the revocation list every 5 s while checked, TBP-1025; flags read once on a signed-in page load, TBP-1027).

@@ -63,6 +63,21 @@ describe('Enter submits every end-user screen', () => {
     expect(source).not.toMatch(/requestSubmit\(|\.submit\(\)/);
   });
 
+  // TBP-1103, TBP-1085: Enter always reaches the form. A submit button greyed out until the page knows the fields are filled
+  // stops Enter dead when a browser filled them in by itself (the page is not told until a key is pressed); the browser's own
+  // bubble is off (novalidate) and the form says under each field what blocks it.
+  it.each(['SignInForm', 'SignUpForm', 'ForgotPassword', 'HandoffSignIn', 'EmailCodeScreen', 'SetPassword', 'ChangePassword', 'VerifyEmail'].map((name) => [name, sourceOf(name)]))(
+    '%s: every form checks its own fields, and no submit button waits greyed out for one',
+    (_, source) => {
+      for (const form of forms(source)) {
+        expect(form).toMatch(/<form\b[^>]*\bnovalidate\b/);
+        for (const button of form.match(/<button[^>]*type="submit"[^>]*>/g) ?? []) {
+          expect(button).not.toMatch(/disabled=\{[^}]*(\.trim\(\)|!password|!current|!confirm|code\.length|=== '')/);
+        }
+      }
+    },
+  );
+
   it('the shared password field\'s toggle is a plain button, so Enter never presses it', () => {
     expect(sourceOf('PasswordInput')).toMatch(/<button\s+type="button"/);
   });

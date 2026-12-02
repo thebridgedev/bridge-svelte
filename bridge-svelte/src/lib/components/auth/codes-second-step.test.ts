@@ -186,7 +186,7 @@ describe('the forms on an app set to codes', () => {
 		expect(form).toContain("'verify' in started");
 		expect(form).toContain("error.code === 'password_required'");
 		expect(form).toContain('codeStep.choosePassword(password, acceptLeaked ?');
-		expect(form).toContain('<PasswordChecklist');
+		expect(form).toContain('<PasswordHint');
 		// The password chosen after the code gets the strength meter and, on Warn, "use it anyway" (TBP-85 with TBP-70).
 		const step = form.slice(form.indexOf('data-bridge-sign-up-step="password"'), form.indexOf('{:else if codeStep}'));
 		expect(step).toContain('<PasswordStrength');

@@ -15,6 +15,8 @@
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
   import CodeInput from '../shared/CodeInput.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** The address the code went to, partly hidden, as Bridge gives it. */
@@ -54,9 +56,15 @@
     if (timer !== null) clearInterval(timer);
   });
 
+  const checks = new FieldChecks();
+  const codeProblem = $derived(checks.of('code', code));
+
   async function submit(event?: Event) {
     event?.preventDefault();
-    if (loading || code.length !== 6 || spent) return;
+    if (loading || spent) return;
+    // Enter or the button with the code not all typed: said under the field (TBP-1085), never a greyed-out button.
+    const form = event?.currentTarget instanceof HTMLFormElement ? event.currentTarget : null;
+    if (!checks.check(form, { code: code.length === 6 ? undefined : t('form.codeMissing') }, { code })) return;
     failure = null;
     notice = null;
     loading = true;
@@ -95,9 +103,10 @@
   <p class="bridge-step-desc" data-bridge-code-sent-to>{t('code.sentTo', { email })}</p>
   {#if notice}<Alert variant="info">{notice}</Alert>{/if}
   {#if failure}<Alert variant="error" id="bridge-code-error" data-bridge-code-error>{failure}</Alert>{/if}
-  <form onsubmit={submit}>
-    <CodeInput id="bridge-email-code" label={t('field.emailCode')} bind:value={code} disabled={loading || spent} invalid={failure !== null} describedBy={failure ? 'bridge-code-error' : undefined} onComplete={() => void submit()} />
-    <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || spent || code.length !== 6}>
+  <form novalidate onsubmit={submit}>
+    <CodeInput id="bridge-email-code" label={t('field.emailCode')} name="code" bind:value={code} disabled={loading || spent} invalid={failure !== null || codeProblem !== null} describedBy={failure ? 'bridge-code-error' : codeProblem ? 'bridge-email-code-problem' : undefined} onComplete={() => void submit()} />
+    <FieldError id="bridge-email-code-problem" field="code" message={codeProblem} />
+    <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || spent}>
       {#if loading}<Spinner size={16} />{/if} {t('code.verify')}
     </button>
   </form>

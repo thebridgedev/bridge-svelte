@@ -44,8 +44,11 @@
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
   import PasswordInput from '../shared/PasswordInput.svelte';
-  import PasswordChecklist from '../shared/PasswordChecklist.svelte';
-  import { checklistMet, checklistOf } from '../../core/password-rules.js';
+  import PasswordHint from '../shared/PasswordHint.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { passwordHintOf } from '../../core/password-hint.js';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
+  import { fieldValue, looksLikeEmail, numbersOnly } from '../../core/form-check.js';
   import TermsNotice from '../shared/TermsNotice.svelte';
   import SocialButtons from './SocialButtons.svelte';
   import BotCheck from './BotCheck.svelte';
@@ -196,11 +199,44 @@
   const asked = $derived(fields?.builtIn ?? { firstName: 'optional', lastName: 'optional', username: 'off', phoneNumber: 'off' });
   const askFirst = $derived(showNameFields && asked.firstName !== 'off');
   const askLast = $derived(showNameFields && asked.lastName !== 'off');
-  /** What each own field takes, for the browser's own check before Bridge checks it again. */
-  const inputOf = (type: SignUpFields['own'][number]['type']) =>
-    type === 'integer' ? { type: 'text', inputmode: 'numeric' as const, pattern: '-?[0-9]+' } : type === 'number' ? { type: 'text', inputmode: 'decimal' as const } : type === 'email' ? { type: 'email' } : type === 'phone' ? { type: 'tel' } : { type: 'text' };
+  type OwnField = SignUpFields['own'][number];
+  /** What each own field takes: the right keypad on a phone; numbers only as typed (numbersOnly); never type="number" (its spinner). */
+  const inputOf = (type: OwnField['type']) =>
+    type === 'integer' ? { type: 'text', inputmode: 'numeric' as const } : type === 'number' ? { type: 'text', inputmode: 'decimal' as const } : type === 'email' ? { type: 'email' } : type === 'phone' ? { type: 'tel' } : { type: 'text' };
+  /** An own field's label as the app's developer typed it, starting with a capital (TBP-1085): "size" shows as "Size". */
+  const labelOf = (field: OwnField): string => {
+    const label = (field.userLabel || field.label).trim();
+    return label.charAt(0).toLocaleUpperCase() + label.slice(1);
+  };
+  /** Our own check of an own field's value (TBP-1085); Bridge checks it again. */
+  function ownProblem(field: OwnField): string | undefined {
+    const label = labelOf(field);
+    const raw = ownValues[field.label] ?? '';
+    if (field.type === 'boolean') return field.asked === 'required' && raw !== 'true' ? t('form.fieldMissing', { label }) : undefined;
+    const value = raw.trim();
+    if (value === '') return field.asked === 'required' ? t('form.fieldMissing', { label }) : undefined;
+    if (field.type === 'integer' && !/^-?[0-9]+$/.test(value)) return t('form.wholeNumber', { label });
+    if (field.type === 'number' && !/^-?[0-9]+(\.[0-9]+)?$/.test(value)) return t('form.number', { label });
+    if (field.type === 'email' && !looksLikeEmail(value)) return t('form.emailField', { label });
+    if (field.type === 'phone' && !/^\+?[0-9 ()-]{5,}$/.test(value)) return t('form.phoneField', { label });
+    return undefined;
+  }
 
-  const minLength = $derived(options?.password?.minLength ?? 8);
+  // TBP-1085: every field's own message under it, never the browser's bubble; the button is never greyed out waiting for one.
+  const checks = new FieldChecks();
+  /** What blocks a new password before it is sent: missing, or the first rule it still breaks (TBP-1045). */
+  function passwordBlock(): string | undefined {
+    if (!password) return t('form.newPasswordMissing');
+    const hint = passwordHintOf(options?.password, password, email.trim() || null);
+    return hint !== null && hint.kind === 'fix' ? t(hint.key, hint.vars) : undefined;
+  }
+  /** Bridge's answer about the password (its rules, a leaked password): under the password field, not at the top. */
+  function passwordAnswer(error: unknown): boolean {
+    if (!(isBridgeError(error, 'password-leaked') || (isBridgeError(error) && error.code === 'password_rules'))) return false;
+    checks.add('password', errorMessage(error, t, 'signup.error.create'), password);
+    return true;
+  }
+
   /** An app that offers sign-in links only takes no password: the person signs in by link. */
   const passwordTaken = $derived(options === null || options.methods.includes('password'));
   /** An app set to codes: the address first, its code, then the password (when the app takes one). Never with an invite. */
@@ -296,6 +332,10 @@
 
   async function choosePassword(event: SubmitEvent) {
     event.preventDefault();
+    if (loading) return;
+    const form = event.currentTarget as HTMLFormElement;
+    password = fieldValue(form, 'password') ?? password;
+    if (!checks.check(form, { password: passwordBlock() }, { password })) return;
     await sendChosenPassword(false);
   }
 
@@ -303,16 +343,12 @@
   async function sendChosenPassword(acceptLeaked: boolean) {
     if (loading || codeStep === null) return;
     failure = null;
-    if (!checklistMet(checklistOf(options?.password, password, email.trim() || null))) {
-      failure = [...password.normalize('NFKC')].length < minLength ? t('password.tooShort', { count: minLength }) : t('rules.heading');
-      return;
-    }
     loading = true;
     try {
       follow(await codeStep.choosePassword(password, acceptLeaked ? { acceptLeaked: true } : {}));
     } catch (error) {
       leakedFor = isBridgeError(error, 'password-leaked') && error.leakedPasswords === 'warn' && !acceptLeaked ? password : null;
-      failure = errorMessage(error, t, 'signup.error.create');
+      if (!passwordAnswer(error)) failure = errorMessage(error, t, 'signup.error.create');
       onError?.(error);
     } finally {
       loading = false;
@@ -374,16 +410,60 @@
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (loading) return;
+    if (!checkForm(event.currentTarget as HTMLFormElement)) return;
     await send(false);
   }
+
+  /**
+   * Reads what the fields hold (a browser that filled saved details in may not have told the page yet, TBP-1103) and checks
+   * each one (TBP-1085). Answers whether the form may be sent; if not, each field says what blocks it and the cursor is on the first.
+   */
+  function checkForm(form: HTMLFormElement): boolean {
+    const read = (name: string, value: string): string => fieldValue(form, name) ?? value;
+    if (!invite) email = read('email', email);
+    if (passwordOffered) password = read('password', password);
+    if (askFirst) firstName = read('firstName', firstName);
+    if (askLast) lastName = read('lastName', lastName);
+    const found: Record<string, string | undefined> = {};
+    const values: Record<string, string> = {};
+    if (askFirst && !invite) {
+      found['firstName'] = asked.firstName === 'required' && !firstName.trim() ? t('form.firstNameMissing') : undefined;
+      values['firstName'] = firstName;
+    }
+    if (askLast && !invite) {
+      found['lastName'] = asked.lastName === 'required' && !lastName.trim() ? t('form.lastNameMissing') : undefined;
+      values['lastName'] = lastName;
+    }
+    if (!invite && asked.username !== 'off') {
+      const name = username.trim();
+      found['username'] = name === '' ? (asked.username === 'required' ? t('form.usernameMissing') : undefined) : /^[A-Za-z0-9_-]{2,40}$/.test(name) ? undefined : t('form.usernameInvalid');
+      values['username'] = username;
+    }
+    if (!invite) {
+      found['email'] = !email.trim() ? t('form.emailMissing') : looksLikeEmail(email) ? undefined : t('profile.email.invalid');
+      values['email'] = email;
+    }
+    if (passwordOffered) {
+      found['password'] = passwordBlock();
+      values['password'] = password;
+    }
+    if (!invite && asked.phoneNumber === 'required') {
+      found['phoneNumber'] = phoneNumber.trim() ? undefined : t('form.phoneMissing');
+      values['phoneNumber'] = phoneNumber;
+    }
+    if (!invite) {
+      for (const field of fields?.own ?? []) {
+        found[`own-${field.label}`] = ownProblem(field);
+        values[`own-${field.label}`] = ownValues[field.label] ?? '';
+      }
+    }
+    return checks.check(form, found, values);
+  }
+  const problemOf = (name: string, value: string | undefined): string | null => checks.of(name, value ?? '');
 
   async function send(acceptLeaked: boolean) {
     if (loading) return;
     failure = null;
-    if (passwordOffered && !checklistMet(checklistOf(options?.password, password, email.trim() || null))) {
-      failure = [...password.normalize('NFKC')].length < minLength ? t('password.tooShort', { count: minLength }) : t('rules.heading');
-      return;
-    }
     loading = true;
     const secret = passwordOffered ? { password } : {};
     const address = email.trim();
@@ -433,7 +513,7 @@
       if (config !== null && config !== undefined && stopRelay === null) stopRelay = onSignUpFinished(config.issuer, afterConfirmed);
     } catch (error) {
       leakedFor = isBridgeError(error, 'password-leaked') && error.leakedPasswords === 'warn' && !acceptLeaked ? password : null;
-      failure = errorMessage(error, t, 'signup.error.create');
+      if (!passwordAnswer(error)) failure = errorMessage(error, t, 'signup.error.create');
       onError?.(error);
     } finally {
       loading = false;
@@ -472,22 +552,23 @@
 {:else if codeStep && choosingPassword}
   <AuthFormWrapper heading={t('signup.choosePasswordHeading')} description={t('signup.choosePasswordIntro')} class={className} {style} data-bridge-sign-up-step="password" {...rest}>
     {#if failure}<Alert variant="error">{failure}</Alert>{/if}
-    <form onsubmit={choosePassword}>
+    <form novalidate onsubmit={choosePassword}>
       <div class="bridge-form-group">
         <label for="signup-password">{t('field.password')}</label>
         <PasswordInput
           id="signup-password"
           autocomplete="new-password"
+          name="password"
           placeholder={t('placeholder.newPassword')}
           required
-          minlength={minLength}
           bind:value={password}
           disabled={loading}
           aria-describedby="signup-password-rules"
+          aria-invalid={problemOf('password', password) ? 'true' : undefined}
           showLabel={t('action.showPassword')}
           hideLabel={t('action.hidePassword')}
         />
-        <PasswordChecklist id="signup-password-rules" rules={options?.password} {password} email={email.trim() || null} {t} />
+        <PasswordHint id="signup-password-rules" rules={options?.password} {password} email={email.trim() || null} problem={problemOf('password', password)} {t} />
         <PasswordStrength {password} rules={options?.password} userInputs={[email, firstName, lastName].filter((each) => each.trim() !== '')} {t} />
         {#if confirmLeak}
           <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void sendChosenPassword(true)} disabled={loading}>
@@ -495,7 +576,7 @@
           </button>
         {/if}
       </div>
-      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !password}>
+      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading}>
         {#if loading}<Spinner size={16} />{:else}{t('signup.finish')}{/if}
       </button>
     </form>
@@ -535,7 +616,7 @@
 {:else}
   <AuthFormWrapper heading={heading === undefined ? t('signup.heading') : heading} {headingSnippet} logo={showLogo ? (options?.app.logo ?? null) : null} class={className} {style} data-bridge-sign-up-step="form" {...rest}>
     {#if failure}<Alert variant="error">{failure}</Alert>{/if}
-    <form onsubmit={submit}>
+    <form novalidate onsubmit={submit}>
       {#if !invite}
         <!-- People never see this field; Bridge treats a sign-up that fills it in as a script's. -->
         <div class="bridge-hp-field" aria-hidden="true">
@@ -548,28 +629,32 @@
         <div class="bridge-form-row">
           {#if askFirst}
           <div class="bridge-form-group">
-            <label for="signup-first-name">{t('field.firstName')}</label>
-            <input id="signup-first-name" type="text" autocomplete="given-name" placeholder={t('placeholder.firstName')} required={!invite && asked.firstName === 'required'} bind:value={firstName} disabled={loading} />
+            <label for="signup-first-name">{t('field.firstName')}{#if !invite && asked.firstName !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
+            <input id="signup-first-name" name="firstName" type="text" autocomplete="given-name" placeholder={t('placeholder.firstName')} required={!invite && asked.firstName === 'required'} bind:value={firstName} disabled={loading} aria-invalid={problemOf('firstName', firstName) ? 'true' : undefined} aria-describedby={problemOf('firstName', firstName) ? 'signup-first-name-problem' : undefined} />
+            <FieldError id="signup-first-name-problem" field="firstName" message={problemOf('firstName', firstName)} />
           </div>
           {/if}
           {#if askLast}
           <div class="bridge-form-group">
-            <label for="signup-last-name">{t('field.lastName')}</label>
-            <input id="signup-last-name" type="text" autocomplete="family-name" placeholder={t('placeholder.lastName')} required={!invite && asked.lastName === 'required'} bind:value={lastName} disabled={loading} />
+            <label for="signup-last-name">{t('field.lastName')}{#if !invite && asked.lastName !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
+            <input id="signup-last-name" name="lastName" type="text" autocomplete="family-name" placeholder={t('placeholder.lastName')} required={!invite && asked.lastName === 'required'} bind:value={lastName} disabled={loading} aria-invalid={problemOf('lastName', lastName) ? 'true' : undefined} aria-describedby={problemOf('lastName', lastName) ? 'signup-last-name-problem' : undefined} />
+            <FieldError id="signup-last-name-problem" field="lastName" message={problemOf('lastName', lastName)} />
           </div>
           {/if}
         </div>
       {/if}
       {#if !invite && asked.username !== 'off'}
         <div class="bridge-form-group">
-          <label for="signup-username">{t('field.username')}</label>
-          <input id="signup-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" pattern={'[A-Za-z0-9_-]{2,40}'} required={asked.username === 'required'} bind:value={username} disabled={loading} data-bridge-sign-up-field="username" />
+          <label for="signup-username">{t('field.username')}{#if !invite && asked.username !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
+          <input id="signup-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required={asked.username === 'required'} bind:value={username} disabled={loading} aria-invalid={problemOf('username', username) ? 'true' : undefined} aria-describedby={problemOf('username', username) ? 'signup-username-problem' : undefined} data-bridge-sign-up-field="username" />
+          <FieldError id="signup-username-problem" field="username" message={problemOf('username', username)} />
         </div>
       {/if}
       {#if !invite}
         <div class="bridge-form-group">
           <label for="signup-email">{t('field.email')}</label>
-          <input id="signup-email" type="email" autocomplete="email" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} />
+          <input id="signup-email" name="email" type="email" autocomplete="email" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} aria-invalid={problemOf('email', email) ? 'true' : undefined} aria-describedby={problemOf('email', email) ? 'signup-email-problem' : undefined} />
+          <FieldError id="signup-email-problem" field="email" message={problemOf('email', email)} />
         </div>
       {/if}
       {#if passwordOffered}
@@ -578,16 +663,17 @@
         <PasswordInput
           id="signup-password"
           autocomplete="new-password"
+          name="password"
           placeholder={t('placeholder.newPassword')}
           required
-          minlength={minLength}
           bind:value={password}
           disabled={loading}
           aria-describedby="signup-password-rules"
+          aria-invalid={problemOf('password', password) ? 'true' : undefined}
           showLabel={t('action.showPassword')}
           hideLabel={t('action.hidePassword')}
         />
-        <PasswordChecklist id="signup-password-rules" rules={options?.password} {password} email={email.trim() || null} {t} />
+        <PasswordHint id="signup-password-rules" rules={options?.password} {password} email={email.trim() || null} problem={problemOf('password', password)} {t} />
         <PasswordStrength {password} rules={options?.password} userInputs={[email, firstName, lastName].filter((each) => each.trim() !== '')} {t} />
         {#if confirmLeak}
           <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void send(true)} disabled={loading}>
@@ -598,8 +684,9 @@
       {/if}
       {#if !invite && asked.phoneNumber !== 'off'}
         <div class="bridge-form-group">
-          <label for="signup-phone-number">{t('field.phoneNumber')}</label>
-          <input id="signup-phone-number" type="tel" autocomplete="tel" placeholder={t('placeholder.phoneNumber')} required={asked.phoneNumber === 'required'} bind:value={phoneNumber} disabled={loading} data-bridge-sign-up-field="phoneNumber" />
+          <label for="signup-phone-number">{t('field.phoneNumber')}{#if !invite && asked.phoneNumber !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
+          <input id="signup-phone-number" name="phoneNumber" type="tel" autocomplete="tel" placeholder={t('placeholder.phoneNumber')} required={asked.phoneNumber === 'required'} bind:value={phoneNumber} disabled={loading} aria-invalid={problemOf('phoneNumber', phoneNumber) ? 'true' : undefined} aria-describedby={problemOf('phoneNumber', phoneNumber) ? 'signup-phone-number-problem' : undefined} data-bridge-sign-up-field="phoneNumber" />
+          <FieldError id="signup-phone-number-problem" field="phoneNumber" message={problemOf('phoneNumber', phoneNumber)} />
         </div>
       {/if}
       {#if !invite}
@@ -607,26 +694,31 @@
           <div class="bridge-form-group">
             {#if field.type === 'boolean'}
               <label class="bridge-checkbox">
-                <input type="checkbox" checked={ownValues[field.label] === 'true'} onchange={(event) => (ownValues = { ...ownValues, [field.label]: event.currentTarget.checked ? 'true' : 'false' })} required={field.asked === 'required'} disabled={loading} data-bridge-sign-up-field={field.label} />
-                {field.userLabel}
+                <input type="checkbox" name={`own-${field.label}`} checked={ownValues[field.label] === 'true'} onchange={(event) => (ownValues = { ...ownValues, [field.label]: event.currentTarget.checked ? 'true' : 'false' })} required={field.asked === 'required'} disabled={loading} aria-invalid={problemOf(`own-${field.label}`, ownValues[field.label]) ? 'true' : undefined} aria-describedby={problemOf(`own-${field.label}`, ownValues[field.label]) ? `signup-own-${field.label}-problem` : undefined} data-bridge-sign-up-field={field.label} />
+                {labelOf(field)}{#if field.asked !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}
               </label>
             {:else}
-              <label for={`signup-own-${field.label}`}>{field.userLabel}</label>
-              <input id={`signup-own-${field.label}`} {...inputOf(field.type)} required={field.asked === 'required'} bind:value={ownValues[field.label]} disabled={loading} data-bridge-sign-up-field={field.label} />
+              <label for={`signup-own-${field.label}`}>{labelOf(field)}{#if field.asked !== 'required'} <span class="bridge-optional">{t('form.optional')}</span>{/if}</label>
+              {#if field.type === 'integer' || field.type === 'number'}
+                <input id={`signup-own-${field.label}`} name={`own-${field.label}`} {...inputOf(field.type)} use:numbersOnly={field.type} required={field.asked === 'required'} bind:value={ownValues[field.label]} disabled={loading} aria-invalid={problemOf(`own-${field.label}`, ownValues[field.label]) ? 'true' : undefined} aria-describedby={problemOf(`own-${field.label}`, ownValues[field.label]) ? `signup-own-${field.label}-problem` : undefined} data-bridge-sign-up-field={field.label} />
+              {:else}
+                <input id={`signup-own-${field.label}`} name={`own-${field.label}`} {...inputOf(field.type)} required={field.asked === 'required'} bind:value={ownValues[field.label]} disabled={loading} aria-invalid={problemOf(`own-${field.label}`, ownValues[field.label]) ? 'true' : undefined} aria-describedby={problemOf(`own-${field.label}`, ownValues[field.label]) ? `signup-own-${field.label}-problem` : undefined} data-bridge-sign-up-field={field.label} />
+              {/if}
             {/if}
+            <FieldError id={`signup-own-${field.label}-problem`} field={`own-${field.label}`} message={problemOf(`own-${field.label}`, ownValues[field.label])} />
           </div>
         {/each}
       {/if}
       {#if workspace === 'ask' && !invite}
         <div class="bridge-form-group">
-          <label for="signup-workspace">{t('field.workspaceName')}</label>
-          <input id="signup-workspace" type="text" autocomplete="organization" bind:value={workspaceName} disabled={loading} />
+          <label for="signup-workspace">{t('field.workspaceName')} <span class="bridge-optional">{t('form.optional')}</span></label>
+          <input id="signup-workspace" name="workspace" type="text" autocomplete="organization" bind:value={workspaceName} disabled={loading} />
         </div>
       {/if}
       {#if botCheck !== undefined}
         <BotCheck siteKey={botCheck.siteKey} answer={bot} round={botRound} />
       {/if}
-      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || (!invite && !email.trim()) || (passwordOffered && !password)}>
+      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading}>
         {#if loading}<Spinner size={16} />{:else}{t('signup.submit')}{/if}
       </button>
     </form>

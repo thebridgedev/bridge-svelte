@@ -310,6 +310,21 @@
   :where(.bridge-field-error) {
     display: block;
     margin-block-start: var(--bridge-field-error-spacing, 0.375rem);
+    color: var(--bridge-alert-error-fg);
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+  /* A field our own check refused (TBP-1085): its border says so too, with the message under it. */
+  :where([data-bridge-auth-form] [aria-invalid='true'], form[novalidate] [aria-invalid='true']) {
+    border-color: var(--bridge-alert-error-border);
+  }
+  /* "(optional)" after an optional field's label (TBP-1085, GOV.UK's convention): quieter than the label itself. */
+  :where(.bridge-optional) {
+    font-weight: normal;
+    color: var(--bridge-muted, #555);
+  }
+  /* Pressed: a click, or Enter in one of the form's fields (TBP-1085), look the same for a moment. */
+  :where(.bridge-btn:active:not(:disabled), .bridge-btn[data-bridge-pressed]:not(:disabled)) {
+    filter: brightness(0.92);
   }
   :where(.bridge-field-error:not(:last-child)) {
     margin-block-end: var(--bridge-alert-spacing, 1rem);

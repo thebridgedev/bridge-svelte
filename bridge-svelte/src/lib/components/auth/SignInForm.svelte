@@ -24,6 +24,11 @@
   in (on Warn, with "Not now"), or must be replaced before signing in (on
   Refuse), through the emailed link to set a new one.
 -->
+<script lang="ts" module>
+  /** The sign-in form that owns the page's one passkey autofill wait (TBP-1103). */
+  let autofillOwner: object | null = null;
+</script>
+
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
@@ -45,6 +50,9 @@
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
   import PasswordInput from '../shared/PasswordInput.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { fieldValue, looksLikeEmail, showPressed } from '../../core/form-check.js';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
   import WorkspaceChooser from './WorkspaceChooser.svelte';
   import ReturnContinue from './ReturnContinue.svelte';
   import SocialButtons from './SocialButtons.svelte';
@@ -170,12 +178,21 @@
   const passkeyHandOverTo = (error: unknown) => passkeyHandOver(error);
   const emailAutocomplete = $derived(passkeysOffered ? 'username webauthn' : 'username');
   let autofillStarted = false;
+  let destroyed = false;
+  /** This form, as the owner of the page's one autofill wait (TBP-1103). */
+  const autofillMark = {};
 
-  /** Waits for the person to pick a passkey from the email field's autofill list. A closed list is not an error. */
+  /**
+   * Waits for the person to pick a passkey from the email field's autofill list. A closed list is not an error.
+   * One wait per page (TBP-1103): a form gone before its options arrived starts none, the newest form owns the wait (the
+   * browser ends an older one itself), and a form that goes away ends only a wait it owns.
+   */
   async function startAutofill() {
     const bridge = getBridge();
-    if (autofillStarted || !(await bridge.passkeys.autofillSupported())) return;
+    if (autofillStarted || destroyed) return;
     autofillStarted = true;
+    if (!(await bridge.passkeys.autofillSupported()) || destroyed) return;
+    autofillOwner = autofillMark;
     try {
       await follow(await bridge.passkeys.signIn({ autofill: true, ...(workspace ? { workspace } : {}) }));
     } catch (error) {
@@ -262,8 +279,12 @@
     releaseHold?.();
     releaseHold = null;
     holdSignInPage(false);
-    // An autofill wait must not outlive the form.
-    if (autofillStarted) void getBridge().passkeys.cancel();
+    destroyed = true;
+    // An autofill wait must not outlive the form; a wait another form owns now is left alone (TBP-1103).
+    if (autofillOwner === autofillMark) {
+      autofillOwner = null;
+      void getBridge().passkeys.cancel();
+    }
   });
 
   /** Signs in with a passkey from the browser's dialog: a phone, a security key, or this device. */
@@ -408,9 +429,36 @@
     }
   }
 
+  /**
+   * What blocks the form, under each field (TBP-1085, TBP-1103): our own messages, never the browser's bubble. A message
+   * shows while the field still holds what was checked; typing in the field clears it.
+   */
+  const checks = new FieldChecks();
+  const emailProblem = $derived(checks.of('email', email));
+  const passwordProblem = $derived(checks.of('password', password));
+
+  /**
+   * Reads what the fields hold (a browser that filled saved details in may not have told the page yet) and checks them.
+   * Answers whether the form may be sent; if not, the messages show and the cursor is on the first field to fix.
+   */
+  function checkFields(form: HTMLFormElement, fields: { password?: boolean } = {}): boolean {
+    email = fieldValue(form, 'email') ?? email;
+    if (fields.password) password = fieldValue(form, 'password') ?? password;
+    const username = byUsername && fields.password === true;
+    return checks.check(
+      form,
+      {
+        email: !email.trim() ? t(username ? 'form.usernameMissing' : 'form.emailMissing') : !username && !looksLikeEmail(email) ? t('profile.email.invalid') : undefined,
+        password: fields.password && !password ? t('form.passwordMissing') : undefined,
+      },
+      { email, password },
+    );
+  }
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (loading) return;
+    if (!checkFields(event.currentTarget as HTMLFormElement, { password: true })) return;
     failure = null;
     failureKind = null;
     notice = null;
@@ -444,7 +492,9 @@
   /** Asks for a sign-in link to the address typed. The answer is the same whether or not it has an account. */
   async function sendLink(event?: Event) {
     event?.preventDefault();
-    if (loading || !email.trim()) return;
+    if (loading) return;
+    // The form's own Enter or button checks its field; the "Email me a link" row under the password form needs an address.
+    if (event?.currentTarget instanceof HTMLFormElement ? !checkFields(event.currentTarget) : !email.trim()) return;
     failure = null;
     notice = null;
     loading = true;
@@ -634,17 +684,18 @@
       </Alert>
     {/if}
     {#if ssoMode}
-      <form onsubmit={(event) => { event.preventDefault(); void startCompany({ email: email.trim() }); }} data-bridge-sso-form>
+      <form novalidate onsubmit={(event) => { event.preventDefault(); if (!loading && checkFields(event.currentTarget)) void startCompany({ email: email.trim() }); }} data-bridge-sso-form>
         <p class="bridge-step-desc">{t('company.emailPrompt')}</p>
         <div class="bridge-form-group">
           <label for="login-sso-email">{t('field.email')}</label>
-          <input id="login-sso-email" type="email" autocomplete="username" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} />
+          <input id="login-sso-email" name="email" type="email" autocomplete="username" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} aria-invalid={emailProblem ? 'true' : undefined} aria-describedby={emailProblem ? 'login-sso-email-problem' : undefined} />
+          <FieldError id="login-sso-email-problem" field="email" message={emailProblem} />
         </div>
-        <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-sso-continue disabled={loading || !email.trim()}>
+        <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-sso-continue disabled={loading}>
           {#if loading}<Spinner size={16} />{/if} {t('company.continue')}
         </button>
         <div class="bridge-forgot-row">
-          <button type="button" class="bridge-link" data-bridge-sso-back onclick={() => { ssoMode = false; failure = null; }}>{t('company.back')}</button>
+          <button type="button" class="bridge-link" data-bridge-sso-back onclick={() => { ssoMode = false; failure = null; checks.clear(); }}>{t('company.back')}</button>
         </div>
       </form>
     {:else if setupLinkSent}
@@ -652,28 +703,33 @@
     {:else if linkSent}
       <Alert variant="info">{t('magicLink.sent')}</Alert>
     {:else if passwordOffered}
-      <form onsubmit={submit}>
+      <form novalidate onsubmit={submit}>
         <div class="bridge-form-group">
           {#if byUsername}
             <label for="login-email">{t('field.username')}</label>
-            <input id="login-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required bind:value={email} disabled={loading} data-bridge-sign-in-username />
+            <input id="login-email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required bind:value={email} disabled={loading} aria-invalid={emailProblem ? 'true' : undefined} aria-describedby={emailProblem ? 'login-email-problem' : undefined} data-bridge-sign-in-username />
           {:else}
           <label for="login-email">{t('field.email')}</label>
           <input
             id="login-email"
+            name="email"
             type="email"
             autocomplete={emailAutocomplete}
             placeholder={t('placeholder.email')}
             required
             bind:value={email}
             disabled={loading}
+            aria-invalid={emailProblem ? 'true' : undefined}
+            aria-describedby={emailProblem ? 'login-email-problem' : undefined}
           />
           {/if}
+          <FieldError id="login-email-problem" field="email" message={emailProblem} />
         </div>
         <div class="bridge-form-group">
           <label for="login-password">{t('field.password')}</label>
           <PasswordInput
             id="login-password"
+            name="password"
             autocomplete="current-password"
             placeholder={t('placeholder.password')}
             required
@@ -681,9 +737,12 @@
             disabled={loading}
             showLabel={t('action.showPassword')}
             hideLabel={t('action.hidePassword')}
+            aria-invalid={passwordProblem ? 'true' : undefined}
+            aria-describedby={passwordProblem ? 'login-password-problem' : undefined}
           />
+          <FieldError id="login-password-problem" field="password" message={passwordProblem} />
         </div>
-        <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !email.trim() || !password}>
+        <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading}>
           {#if loading}<Spinner size={16} /> {t('login.submitting')}{:else}{t('login.submit')}{/if}
         </button>
         {#if showForgotPassword}
@@ -693,28 +752,32 @@
         {/if}
       </form>
     {:else if linkOffered}
-      <form onsubmit={sendLink} data-bridge-magic-link-form>
+      <form novalidate onsubmit={sendLink} data-bridge-magic-link-form>
         <div class="bridge-form-group">
           <label for="login-email">{t('field.email')}</label>
           <input
             id="login-email"
+            name="email"
             type="email"
             autocomplete={emailAutocomplete}
             placeholder={t('placeholder.email')}
             required
             bind:value={email}
             disabled={loading}
+            aria-invalid={emailProblem ? 'true' : undefined}
+            aria-describedby={emailProblem ? 'login-email-problem' : undefined}
           />
+          <FieldError id="login-email-problem" field="email" message={emailProblem} />
         </div>
-        <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-magic-link-send disabled={loading || !email.trim()}>
+        <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-magic-link-send disabled={loading}>
           {#if loading}<Spinner size={16} />{/if} {codeOffered ? t('magicLink.sendCode') : t('magicLink.send')}
         </button>
       </form>
     {:else if passkeysOffered}
-      <form onsubmit={(event) => { event.preventDefault(); void signInWithPasskey(); }} data-bridge-passkey-form>
+      <form novalidate onsubmit={(event) => { event.preventDefault(); showPressed(event.currentTarget); void signInWithPasskey(); }} data-bridge-passkey-form>
         <div class="bridge-form-group">
           <label for="login-email">{t('field.email')}</label>
-          <input id="login-email" type="email" autocomplete={emailAutocomplete} placeholder={t('placeholder.email')} bind:value={email} disabled={loading} />
+          <input id="login-email" name="email" type="email" autocomplete={emailAutocomplete} placeholder={t('placeholder.email')} bind:value={email} disabled={loading} />
         </div>
       </form>
     {/if}
@@ -750,7 +813,7 @@
         {/if}
         {#if companyButton}
           <div class="bridge-sso-row">
-            <button type="button" class="bridge-btn bridge-btn-secondary bridge-sso-btn" data-bridge-sso-sign-in onclick={() => { ssoMode = true; failure = null; notice = null; }} disabled={loading}>
+            <button type="button" class="bridge-btn bridge-btn-secondary bridge-sso-btn" data-bridge-sso-sign-in onclick={() => { ssoMode = true; failure = null; notice = null; checks.clear(); }} disabled={loading}>
               {t('company.signIn')}
             </button>
           </div>

@@ -17,9 +17,12 @@
   import Spinner from '../shared/Spinner.svelte';
   import PasswordInput from '../shared/PasswordInput.svelte';
   import PasswordStrength from '../shared/PasswordStrength.svelte';
-  import PasswordChecklist from '../shared/PasswordChecklist.svelte';
+  import PasswordHint from '../shared/PasswordHint.svelte';
+  import FieldError from '../shared/FieldError.svelte';
   import type { PasswordRules } from '@nebulr-group/bridge-auth-core';
-  import { checklistMet, checklistOf } from '../../core/password-rules.js';
+  import { passwordHintOf } from '../../core/password-hint.js';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
+  import { fieldValue } from '../../core/form-check.js';
   import { takeEmailLink } from './email-link.js';
   import { previewLink } from '../../core/link-preview.js';
   import LinkGone from './LinkGone.svelte';
@@ -48,7 +51,6 @@
   let password = $state('');
   let confirm = $state('');
   let rules = $state<PasswordRules | null>(null);
-  const minLength = $derived(rules?.minLength ?? 8);
   let loading = $state(false);
   let done = $state(false);
   /** What the reset handed back to add one passkey on this browser (TBP-536), and how that went. */
@@ -84,23 +86,29 @@
     afterReset = null;
   }
 
+  // TBP-1085: each field's own message under it, never the browser's bubble; the button is never greyed out waiting for one.
+  const checks = new FieldChecks();
+  const passwordProblem = $derived(checks.of('password', password));
+  const confirmProblem = $derived(checks.of('confirm', confirm));
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (loading) return;
+    if (loading || !checked) return;
+    const form = event.currentTarget as HTMLFormElement;
+    password = fieldValue(form, 'password') ?? password;
+    confirm = fieldValue(form, 'confirm') ?? confirm;
+    const hint = passwordHintOf(rules, password);
+    const found = {
+      password: !password ? t('form.newPasswordMissing') : hint !== null && hint.kind === 'fix' ? t(hint.key, hint.vars) : undefined,
+      confirm: !confirm ? t('form.confirmMissing') : password && confirm !== password ? t('forgot.error.mismatch') : undefined,
+    };
+    if (!checks.check(form, found, { password, confirm })) return;
     await send(false);
   }
 
   async function send(acceptLeaked: boolean) {
     if (loading || linkToken === null) return;
     failure = null;
-    if (password !== confirm) {
-      failure = t('forgot.error.mismatch');
-      return;
-    }
-    if (!checklistMet(checklistOf(rules, password))) {
-      failure = [...password.normalize('NFKC')].length < minLength ? t('password.tooShort', { count: minLength }) : t('rules.heading');
-      return;
-    }
     loading = true;
     try {
       const answered = await getBridge().password.set(linkToken, password, acceptLeaked ? { acceptLeaked: true } : {});
@@ -110,7 +118,9 @@
       onDone?.();
     } catch (error) {
       leakedFor = isBridgeError(error, 'password-leaked') && error.leakedPasswords === 'warn' && !acceptLeaked ? password : null;
-      failure = errorMessage(error, t, 'forgot.error.update');
+      // Bridge's answer about the password (its rules, a leaked password): under the password field (TBP-1085).
+      if (isBridgeError(error, 'password-leaked') || (isBridgeError(error) && error.code === 'password_rules')) checks.add('password', errorMessage(error, t, 'forgot.error.update'), password);
+      else failure = errorMessage(error, t, 'forgot.error.update');
     } finally {
       loading = false;
     }
@@ -143,21 +153,23 @@
 {:else}
   <AuthFormWrapper heading={heading === undefined ? t('forgot.headingSet') : heading} {headingSnippet} class={className} {style} data-bridge-set-password="form" {...rest}>
     {#if failure}<Alert variant="error">{failure}</Alert>{/if}
-    <form onsubmit={submit}>
+    <form novalidate onsubmit={submit}>
       <div class="bridge-form-group">
         <label for="set-password">{t('field.newPassword')}</label>
         <PasswordInput
           id="set-password"
+          name="password"
           autocomplete="new-password"
           placeholder={t('placeholder.newPassword')}
           required
           bind:value={password}
           disabled={loading || !checked}
           aria-describedby="set-password-rules"
+          aria-invalid={passwordProblem ? 'true' : undefined}
           showLabel={t('action.showPassword')}
           hideLabel={t('action.hidePassword')}
         />
-        <PasswordChecklist id="set-password-rules" {rules} {password} {t} />
+        <PasswordHint id="set-password-rules" {rules} {password} problem={passwordProblem} {t} />
         <PasswordStrength {password} rules={rules ?? undefined} {t} />
         {#if leakedFor !== null && leakedFor === password}
           <button type="button" class="bridge-btn bridge-btn-secondary bridge-leaked-confirm" data-bridge-leaked-use-anyway onclick={() => void send(true)} disabled={loading}>
@@ -169,16 +181,20 @@
         <label for="set-password-confirm">{t('field.confirmPassword')}</label>
         <PasswordInput
           id="set-password-confirm"
+          name="confirm"
           autocomplete="new-password"
           placeholder={t('placeholder.confirmPassword')}
           required
           bind:value={confirm}
           disabled={loading || !checked}
+          aria-invalid={confirmProblem ? 'true' : undefined}
+          aria-describedby={confirmProblem ? 'set-password-confirm-problem' : undefined}
           showLabel={t('action.showPassword')}
           hideLabel={t('action.hidePassword')}
         />
+        <FieldError id="set-password-confirm-problem" field="confirm" message={confirmProblem} />
       </div>
-      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !checked || !password || !confirm}>
+      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !checked}>
         {#if loading}<Spinner size={16} />{:else}{t('forgot.setSubmit')}{/if}
       </button>
     </form>

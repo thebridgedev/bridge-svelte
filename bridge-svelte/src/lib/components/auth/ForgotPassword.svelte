@@ -17,6 +17,9 @@
   import AuthFormWrapper from '../shared/AuthFormWrapper.svelte';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
+  import { fieldValue, looksLikeEmail } from '../../core/form-check.js';
   import EmailCodeScreen from './EmailCodeScreen.svelte';
   import SetPassword from './SetPassword.svelte';
 
@@ -58,9 +61,17 @@
       .catch(() => undefined);
   });
 
+  const checks = new FieldChecks();
+  const emailProblem = $derived(checks.of('email', email));
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (loading) return;
+    // Our own check, under the field (TBP-1085): what the field holds now, also when the browser filled it in (TBP-1103).
+    const form = event.currentTarget as HTMLFormElement;
+    email = fieldValue(form, 'email') ?? email;
+    const missing = !email.trim() ? t(byUsername ? 'form.usernameMissing' : 'form.emailMissing') : !byUsername && !looksLikeEmail(email) ? t('profile.email.invalid') : undefined;
+    if (!checks.check(form, { email: missing }, { email })) return;
     failure = null;
     loading = true;
     try {
@@ -111,17 +122,18 @@
   {#if sent}
     <Alert variant="success">{t('forgot.emailSent')}</Alert>
   {:else}
-    <form onsubmit={submit}>
+    <form novalidate onsubmit={submit}>
       <div class="bridge-form-group">
         {#if byUsername}
           <label for="forgot-email">{t('field.username')}</label>
-          <input id="forgot-email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required bind:value={email} disabled={loading} data-bridge-forgot-username />
+          <input id="forgot-email" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required bind:value={email} disabled={loading} aria-invalid={emailProblem ? 'true' : undefined} aria-describedby={emailProblem ? 'forgot-email-problem' : undefined} data-bridge-forgot-username />
         {:else}
           <label for="forgot-email">{t('field.email')}</label>
-          <input id="forgot-email" type="email" autocomplete="email" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} />
+          <input id="forgot-email" name="email" type="email" autocomplete="email" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} aria-invalid={emailProblem ? 'true' : undefined} aria-describedby={emailProblem ? 'forgot-email-problem' : undefined} />
         {/if}
+        <FieldError id="forgot-email-problem" field="email" message={emailProblem} />
       </div>
-      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !email.trim()}>
+      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading}>
         {#if loading}<Spinner size={16} />{:else}{codes ? t('forgot.sendCode') : t('forgot.submit')}{/if}
       </button>
     </form>

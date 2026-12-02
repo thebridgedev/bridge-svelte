@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activitySearch, activityWhen } from './activity.js';
+import { activityCsv, activitySearch, activityWhen, dayEnd, dayStart } from './activity.js';
 import { personWord, roleWord, whatOf, whoOf, type WordsEvent, type WordsLookup } from './activity-words.js';
 
 /** The team panel's Activity tab (TBP-73): the workspace's audit log in plain words. */
@@ -20,7 +20,10 @@ const by = (actor: string | null, type: string, data: Record<string, unknown> = 
 describe('the Activity tab', () => {
 	it('is off unless the app turns it on, and sits after Invites', () => {
 		expect(panel).toMatch(/showActivityTab = false,/);
-		expect(panel).toMatch(/showActivityTab && \(\{ id: 'activity', label: 'Activity' \} as Tab\)/);
+		// Only to those who may read the workspace's activity: the auditRead flag (TBP-1098), never a role.
+		expect(panel).toMatch(/showActivityTab && \$canRead && \(\{ id: 'activity', label: 'Activity' \} as Tab\)/);
+		expect(panel).toMatch(/const canRead = canReadActivity\(\);/);
+		expect(panel).not.toMatch(/\brole\s*===|privileges\./);
 		expect(panel.indexOf("id: 'invites'")).toBeLessThan(panel.indexOf("id: 'activity'"));
 		expect(panel).toMatch(/<ActivityList \{onError\} \/>/);
 	});
@@ -106,5 +109,36 @@ describe('the search box', () => {
 	it('shows when in a short form', () => {
 		expect(activityWhen('2026-11-26T14:17:00.000Z', 'en-GB')).toMatch(/^26 Nov 2026, \d{2}:17$/);
 		expect(activityWhen('not a time')).toBe('not a time');
+	});
+});
+
+describe('the Activity tab\'s filters and export (TBP-1098)', () => {
+	it('sends a person, whole days in the reader\'s time, and asks every page for the export', () => {
+		expect(list).toMatch(/data-bridge-activity-person/);
+		expect(list).toMatch(/data-bridge-activity-from/);
+		expect(list).toMatch(/data-bridge-activity-to/);
+		expect(list).toMatch(/data-bridge-activity-export/);
+		expect(list).toMatch(/onlyPerson\(/);
+		expect(dayStart('')).toBeUndefined();
+		expect(dayEnd('nope')).toBeUndefined();
+		const start = new Date(dayStart('2026-11-26')!);
+		const end = new Date(dayEnd('2026-11-26')!);
+		expect([start.getFullYear(), start.getMonth(), start.getDate(), start.getHours(), start.getMinutes()]).toEqual([2026, 10, 26, 0, 0]);
+		expect([end.getDate(), end.getHours(), end.getMinutes(), end.getSeconds()]).toEqual([26, 23, 59, 59]);
+	});
+
+	it('writes a CSV that quotes what needs it and never starts a formula', () => {
+		const csv = activityCsv(
+			[
+				{ id: 'e1', time: '2026-11-26T14:17:00.000Z', type: 'accounts.member_updated' },
+				{ id: 'e2', time: '2026-11-26T15:17:00.000Z', type: 'identity.signed_in' },
+			],
+			(row) => (row.id === 'e1' ? 'Berg, Anna' : '=cmd()'),
+			(row) => (row.id === 'e1' ? 'Changed "Bob" to Admin' : 'Signed in'),
+		);
+		const lines = csv.trimEnd().split('\r\n');
+		expect(lines[0]).toBe('Time,When,Who,What,Type,Event');
+		expect(lines[1]).toContain('"Berg, Anna","Changed ""Bob"" to Admin",accounts.member_updated,e1');
+		expect(lines[2]).toContain(",'=cmd(),Signed in,identity.signed_in,e2");
 	});
 });

@@ -281,13 +281,13 @@ describe('bridgeFetch and the upgrade dialog', () => {
 });
 
 describe('the packages the page runs (TBP-868)', () => {
-	it('tells Bridge bridge-svelte and auth-core once, when someone is signed in', async () => {
+	it('tells Bridge bridge-svelte once, when someone is signed in, and not the auth-core it came with (TBP-1047)', async () => {
 		const { fake, client } = setup();
 		await client.ready;
 		await client.signIn.start({ email: 'alice@acme.test', password: PASSWORD });
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		const said = fake.requests.filter((each) => each.method === 'POST' && each.path.endsWith('/packages-seen')).map((each) => (each.body as { package: string }).package);
-		expect(said.sort()).toEqual(['auth-core', 'bridge-svelte']);
+		expect(said).toEqual(['bridge-svelte']);
 	});
 });

@@ -98,7 +98,7 @@ export interface BridgeConfig {
 	/** Hints flag rules may read, such as a country or a page. Who the person is always comes from their token. */
 	readonly hints?: Readonly<Record<string, Hint>>;
 	/**
-	 * The flags the plugin's own screens gate on. Bridge keeps three standard
+	 * The flags the plugin's own screens gate on. Bridge keeps four standard
 	 * flags for every app; name your own here to use those instead.
 	 */
 	readonly flags?: {
@@ -108,6 +108,8 @@ export interface BridgeConfig {
 		readonly teamManage?: string;
 		/** The app is active for this workspace; off means the paywall. @default 'bridge-app-active' */
 		readonly appActive?: string;
+		/** May read the workspace's activity (the team panel's Activity tab). @default 'bridge-audit-read' */
+		readonly auditRead?: string;
 	};
 	readonly billing?: {
 		/** Where `<BridgeBillingRoutes>` is mounted. @default '/subscription' */
@@ -184,7 +186,7 @@ export interface ResolvedConfig {
 	readonly live: boolean;
 	readonly storage: 'local' | 'memory';
 	readonly hints: Readonly<Record<string, Hint>> | undefined;
-	readonly flagKeys: { readonly billingManage: string; readonly teamManage: string; readonly appActive: string };
+	readonly flagKeys: { readonly billingManage: string; readonly teamManage: string; readonly appActive: string; readonly auditRead: string };
 	readonly billingBase: string;
 	readonly paywall: string | null;
 	/** Where the billing pages' "Back" link goes; null for none. */
@@ -261,6 +263,7 @@ export function resolveConfig(config: BridgeConfig, envIssuer: string | undefine
 			billingManage: config.flags?.billingManage ?? STANDARD_FLAGS.billingManage,
 			teamManage: config.flags?.teamManage ?? STANDARD_FLAGS.teamManage,
 			appActive: config.flags?.appActive ?? STANDARD_FLAGS.appActive,
+			auditRead: config.flags?.auditRead ?? STANDARD_FLAGS.auditRead,
 		},
 		billingBase,
 		paywall: paywall === false ? null : (paywall ?? `${billingBase}/plan`),

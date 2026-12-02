@@ -36,7 +36,7 @@ describe('defaults', () => {
 		expect(config.authBase).toBe('/auth');
 		expect(config.afterSignOut).toBe('/auth/sign-in');
 		expect(config.paywall).toBe('/subscription/plan');
-		expect(config.flagKeys).toEqual({ billingManage: 'bridge-billing-manage', teamManage: 'bridge-team-manage', appActive: ACTIVE });
+		expect(config.flagKeys).toEqual({ billingManage: 'bridge-billing-manage', teamManage: 'bridge-team-manage', appActive: ACTIVE, auditRead: 'bridge-audit-read' });
 		expect(config.handoff).toBeNull();
 		expect(resolveConfig({ issuer: ISSUER, billing: { paywall: false } }, undefined).paywall).toBeNull();
 		expect(resolveConfig({ issuer: ISSUER }, undefined).billingBack).toBe('/');

@@ -3,12 +3,14 @@
   person's own profile, as tabs. The Invites tab shows only for someone who
   may manage the team (the `teamManage` flag). The Activity tab (the
   workspace's audit log) shows only when the app turns it on
-  (`showActivityTab`). `tabBar` replaces the tabs.
+  (`showActivityTab`), and then only to those who may read the workspace's
+  activity (the `auditRead` flag: by default Owner and Admin). `tabBar`
+  replaces the tabs.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
-  import { canManageTeam } from '../../core/flags.js';
+  import { canManageTeam, canReadActivity } from '../../core/flags.js';
   import ActivityList from './ActivityList.svelte';
   import InviteList from './InviteList.svelte';
   import MemberList from './MemberList.svelte';
@@ -23,7 +25,7 @@
     showInvitesTab?: boolean;
     showWorkspaceTab?: boolean;
     showProfileTab?: boolean;
-    /** The workspace's activity: who did what, and when. Off unless the app turns it on. */
+    /** The workspace's activity: who did what, and when. Off unless the app turns it on; shown on the `auditRead` flag. */
     showActivityTab?: boolean;
     onError?: (error: unknown) => void;
     tabBar?: Snippet<[{ tabs: Tab[]; activeTab: string; setTab: (id: string) => void }]>;
@@ -43,6 +45,7 @@
   }: Props = $props();
 
   const canManage = canManageTeam();
+  const canRead = canReadActivity();
 
   // svelte-ignore state_referenced_locally
   let chosen = $state<TabId>(defaultTab);
@@ -51,7 +54,7 @@
     [
       { id: 'members', label: 'Members' } as Tab,
       showInvitesTab && $canManage && ({ id: 'invites', label: 'Invites' } as Tab),
-      showActivityTab && ({ id: 'activity', label: 'Activity' } as Tab),
+      showActivityTab && $canRead && ({ id: 'activity', label: 'Activity' } as Tab),
       showWorkspaceTab && ({ id: 'workspace', label: 'Workspace' } as Tab),
       showProfileTab && ({ id: 'profile', label: 'Profile' } as Tab),
     ].filter((tab): tab is Tab => Boolean(tab)),

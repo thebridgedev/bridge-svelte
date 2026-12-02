@@ -23,3 +23,30 @@ export function activityWhen(iso: string, locale?: string): string {
 	if (Number.isNaN(date.getTime())) return iso;
 	return date.toLocaleString(locale ?? 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
+
+/** The start of a day picked in a date field (`2026-11-26`), in the reader's own time, as Bridge takes it (ISO 8601). */
+export function dayStart(day: string): string | undefined {
+	const date = new Date(`${day}T00:00:00`);
+	return day === '' || Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+/** The end of a day picked in a date field, in the reader's own time: the whole day is kept. */
+export function dayEnd(day: string): string | undefined {
+	const date = new Date(`${day}T23:59:59.999`);
+	return day === '' || Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+/** One value of a CSV file: quoted when it holds a comma, a quote or a line break; a leading =, +, - or @ cannot start a formula. */
+function cell(value: string): string {
+	const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+	return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** The rows shown, as a CSV file: when (ISO 8601, then as shown), who, what, and the event's type and id. */
+export function activityCsv<T extends { readonly id: string; readonly time: string; readonly type: string }>(rows: readonly T[], who: (row: T) => string, what: (row: T) => string): string {
+	const lines = [['Time', 'When', 'Who', 'What', 'Type', 'Event'].join(',')];
+	for (const row of rows) {
+		lines.push([row.time, activityWhen(row.time), who(row), what(row), row.type, row.id].map(cell).join(','));
+	}
+	return `${lines.join('\r\n')}\r\n`;
+}

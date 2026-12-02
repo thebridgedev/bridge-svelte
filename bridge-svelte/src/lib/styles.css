@@ -988,6 +988,29 @@
 
   .bridge-team-user-name { font-weight: var(--bridge-font-weight-label, 500); }
 
+  /* The Activity tab's filters: search, person and dates in one row that wraps on a narrow screen. */
+  .bridge-team-activity-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 0 0.75rem;
+  }
+
+  .bridge-team-activity-search { grid-column: 1 / -1; }
+
+  /* A name in the Activity tab is a button that keeps only that person's activity; it reads as the name. */
+  .bridge-team-activity-person {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--bridge-font-weight-label, 500);
+    text-align: left;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+  }
+
   .bridge-team-user-email { font-size: calc(0.75 * var(--bridge-text-base, 1rem)); }
 
   .bridge-team-badge {

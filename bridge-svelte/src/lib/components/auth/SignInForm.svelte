@@ -328,24 +328,35 @@
     }
   }
 
-  /** Signed in. Where the app offers passkeys, Bridge is asked first whether to offer one (TBP-536); then on. */
-  function finish() {
+  /**
+   * Signed in. Where the app offers passkeys, Bridge is asked first whether to offer one (TBP-536); then on. Asked here,
+   * while the step the person is on still shows, so nothing comes in between when there is nothing to offer (TBP-1060).
+   */
+  async function finish() {
     if (!offering && options?.passkeyOffer !== undefined && passkeySupported) {
-      offering = true;
-      return;
+      const offer = await getBridge().passkeys.offer().catch(() => null);
+      if (offer !== null && (offer.offer || offer.automatic)) {
+        offering = true;
+        return;
+      }
     }
-    goOn();
+    await goOn();
   }
 
-  function goOn() {
+  /** The way into the app once signed in: until it has opened, a workspace list keeps its chosen row busy (TBP-1060). */
+  let leaving: Promise<void> | null = null;
+
+  function goOn(): Promise<void> {
     offering = false;
     settled = true;
     if (onSignIn) {
       onSignIn();
-      return;
+      return Promise.resolve();
     }
     const back = readReturnTo(page.url.href, config?.returnToParam);
-    void goto(back ?? config?.afterSignIn ?? '/', { invalidateAll: true });
+    // Settled either way: a navigation the guard starts meanwhile (signed in on the sign-in page) may replace this one.
+    leaving = goto(back ?? config?.afterSignIn ?? '/', { invalidateAll: true }).catch(() => undefined);
+    return leaving;
   }
 
   function fail(error: unknown) {
@@ -418,7 +429,7 @@
     } else if (handOff(step)) {
       settled = true;
     } else if (step.done) {
-      finish();
+      await finish();
     } else if (step.next === 'verify_email') {
       second = null;
       choice = null;
@@ -524,6 +535,12 @@
     }
     try {
       await follow(await choice.choose(id));
+      // Going on into the app (or handed to it): the list stays with its row busy until the app's page replaces it, never
+      // a blank page with a spinner in between (TBP-1060). Whichever navigation gets there, this page is left.
+      if (settled) {
+        await leaving;
+        await new Promise<void>(() => {});
+      }
     } catch (error) {
       choice = null;
       fail(error);
@@ -564,7 +581,7 @@
       <a href={forgotPasswordHref ?? `${authBase}/forgot-password`} class="bridge-link">{t('login.forgotPassword')}</a>
     </div>
   </AuthFormWrapper>
-{:else if settled}
+{:else if settled && choice === null}
   <AuthFormWrapper heading={null} class={className} {style} {...rest}>
     <div class="bridge-auth-settling" data-bridge-auth-settling>
       <Spinner size={24} />

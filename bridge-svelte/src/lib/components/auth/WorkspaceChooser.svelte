@@ -55,10 +55,11 @@
   let failure = $state<string | null>(null);
 
   /**
-   * A row a person can choose: one needing nothing, its company's login, which SignInForm starts, or a code by email, which
-   * Bridge sends when it is chosen (TBP-998).
+   * A row a person can choose: one needing nothing, its company's login, which SignInForm starts, a code by email, which
+   * Bridge sends when it is chosen (TBP-998), or a second step, which Bridge asks for (or has set up) when it is chosen
+   * (TBP-1078: such rows were disabled, so a required second step left a list where nothing could be opened).
    */
-  const choosable = (row: Row) => row.needs === undefined || row.needs === 'required_connection' || row.needs === 'email_code';
+  const choosable = (row: Row) => row.needs === undefined || row.needs === 'required_connection' || row.needs === 'email_code' || row.needs === 'second_step';
 
   async function select(row: Row) {
     if (busyId !== null || !choosable(row)) return;
@@ -117,6 +118,7 @@
             <span data-bridge-workspace-info>
               <span data-bridge-workspace-name>{row.name ?? row.id}</span>
               {#if isActive}<span data-bridge-workspace-user>{t('workspace.current')}</span>{/if}
+              {#if !choosable(row)}<span data-bridge-workspace-why>{t('login.error.unsupportedStep')}</span>{/if}
               {#if row.companyLogin === true}<span data-bridge-workspace-lock aria-label={t('company.requires', { company: row.name ?? '' })}>🔒 {t('company.requires', { company: row.name ?? '' })}</span>{/if}
             </span>
             {#if isLoading}<Spinner size={18} />{/if}

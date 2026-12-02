@@ -15,6 +15,8 @@
   import { assistantsSwitch, emailCodeSwitch } from './workspace-assistants.js';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     onError?: (error: unknown) => void;
@@ -88,8 +90,25 @@
     }
   }
 
-  async function save() {
-    if (!dirty) return;
+  // TBP-1085: what blocks a field is said under it (never the browser's bubble); Enter shows the same pressed and busy state.
+  const checks = new FieldChecks();
+  const nameProblem = $derived(checks.of('name', name));
+  const logoProblem = $derived(checks.of('logo', logo));
+  const webAddress = (value: string): boolean => {
+    try {
+      return ['https:', 'http:'].includes(new URL(value).protocol);
+    } catch {
+      return false;
+    }
+  };
+
+  async function save(form: HTMLFormElement | null = null) {
+    if (!dirty || saving) return;
+    const found = {
+      name: name.trim() === '' ? 'Enter a workspace name.' : undefined,
+      logo: logo.trim() !== '' && !webAddress(logo.trim()) ? 'Logo URL must be a web address, like https://example.com/logo.png.' : undefined,
+    };
+    if (!checks.check(form, found, { name, logo })) return;
     saving = true;
     error = null;
     success = null;
@@ -134,26 +153,32 @@
 
     <form
       class="bridge-team-form"
+      novalidate
       onsubmit={(e) => {
         e.preventDefault();
-        void save();
+        void save(e.currentTarget);
       }}
     >
       <div class="bridge-team-form-group">
         <label for="bridge-workspace-name">Workspace Name</label>
-        <input id="bridge-workspace-name" type="text" bind:value={name} disabled={saving || !$canManage} />
+        <input id="bridge-workspace-name" name="name" type="text" bind:value={name} disabled={saving || !$canManage} aria-invalid={nameProblem ? 'true' : undefined} aria-describedby={nameProblem ? 'bridge-workspace-name-problem' : undefined} />
+        <FieldError id="bridge-workspace-name-problem" field="name" message={nameProblem} />
       </div>
 
       <div class="bridge-team-form-group">
         <label for="bridge-workspace-logo">Logo URL</label>
         <input
           id="bridge-workspace-logo"
+          name="logo"
           type="url"
           class="bridge-input"
           placeholder="https://"
           bind:value={logo}
           disabled={saving || !$canManage}
+          aria-invalid={logoProblem ? 'true' : undefined}
+          aria-describedby={logoProblem ? 'bridge-workspace-logo-problem' : undefined}
         />
+        <FieldError id="bridge-workspace-logo-problem" field="logo" message={logoProblem} />
       </div>
 
       {#if assistants !== null}
@@ -193,7 +218,7 @@
       {#if $canManage}
         <div class="bridge-team-form-actions">
           <button type="submit" class="bridge-btn bridge-btn-primary" disabled={saving || !dirty}>
-            {saving ? 'Saving...' : 'Save Changes'}
+            {#if saving}<Spinner size={16} /> Saving…{:else}Save Changes{/if}
           </button>
         </div>
       {/if}

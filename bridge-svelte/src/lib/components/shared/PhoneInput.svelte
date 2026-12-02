@@ -30,9 +30,13 @@
     /** The country to start on, instead of the browser's own settings. */
     defaultCountry?: Country | null;
     messages?: BridgeMessages;
+    /** The field's name in its form, so the form can move the cursor to it (TBP-1085). */
+    name?: string;
+    /** The form's own message for this field (e.g. "Enter your phone number."), said under it in place of the field's own. */
+    problem?: string | null;
   }
 
-  let { id = 'bridge-phone', value = $bindable(''), invalid = $bindable(false), disabled = false, autocomplete = 'tel-national', defaultCountry = undefined, messages }: Props = $props();
+  let { id = 'bridge-phone', value = $bindable(''), invalid = $bindable(false), disabled = false, autocomplete = 'tel-national', defaultCountry = undefined, messages, name = undefined, problem = null }: Props = $props();
 
   const t = $derived(translator(messages));
   const locale = typeof navigator === 'undefined' ? 'en' : (browserLanguages()[0] ?? 'en');
@@ -157,7 +161,7 @@
 
 <svelte:window onclick={outside} />
 
-<div class="bridge-phone" bind:this={root} data-bridge-phone data-invalid={invalid && touched ? 'true' : undefined}>
+<div class="bridge-phone" bind:this={root} data-bridge-phone data-invalid={problem || (invalid && touched) ? 'true' : undefined}>
   <div class="bridge-phone-field">
     <button
       type="button"
@@ -172,7 +176,7 @@
       {#if flagSrc(country)}<img class="bridge-phone-flag" src={flagSrc(country)} alt="" width="20" height="14" />{:else}<span class="bridge-phone-flag bridge-phone-flag-none" aria-hidden="true"></span>{/if}
       <span class="bridge-phone-dial">{dial === '' ? '' : `+${dial}`}</span>
     </button>
-    <input {id} type="tel" inputmode="tel" {autocomplete} value={text} {disabled} oninput={onInput} onblur={onBlur} aria-invalid={invalid && touched ? 'true' : undefined} />
+    <input {id} {name} type="tel" inputmode="tel" {autocomplete} value={text} {disabled} oninput={onInput} onblur={onBlur} aria-invalid={problem || (invalid && touched) ? 'true' : undefined} aria-describedby={problem ? `${id}-problem` : invalid && touched ? `${id}-invalid` : undefined} />
   </div>
   {#if open}
     <div class="bridge-phone-picker" data-bridge-phone-picker>
@@ -203,5 +207,6 @@
       </ul>
     </div>
   {/if}
-  {#if invalid && touched}<p class="bridge-phone-error" role="alert" data-bridge-phone-error>{t('phone.invalid')}</p>{/if}
+  {#if problem}<p class="bridge-field-error" id="{id}-problem" role="alert" data-bridge-field-error={name ?? 'phone'}>{problem}</p>
+  {:else if invalid && touched}<p class="bridge-phone-error" id="{id}-invalid" role="alert" data-bridge-phone-error>{t('phone.invalid')}</p>{/if}
 </div>

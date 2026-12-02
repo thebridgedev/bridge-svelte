@@ -18,6 +18,8 @@
   import Spinner from '../shared/Spinner.svelte';
   import CodeInput from '../shared/CodeInput.svelte';
   import PhoneInput from '../shared/PhoneInput.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
   import QrCode from '../shared/QrCode.svelte';
   import RecoveryCodes from '../shared/RecoveryCodes.svelte';
   import ChangePassword from './ChangePassword.svelte';
@@ -105,23 +107,33 @@
       adding = { kind: 'totp', secret: started.secret, uri: started.uri };
     });
 
+  // TBP-1085: each form says under its field what blocks it (never the browser's bubble, never a greyed-out button), and
+  // Enter shows the same pressed and busy state as a click.
+  const checks = new FieldChecks();
+  const codeProblem = $derived(checks.of('code', code));
+  const phoneProblem = $derived(checks.of('phone', phone));
+  /** The phone's Add button shows the busy state only while it is the one sending (TBP-1085). */
+  let phoneSending = $state(false);
+  const formOf = (event?: Event): HTMLFormElement | null => (event?.currentTarget instanceof HTMLFormElement ? event.currentTarget : null);
+
   const sendPhone = (event: SubmitEvent) => {
     event.preventDefault();
-    // A number that cannot exist for the chosen country is caught here, before any code is sent.
-    if (phoneInvalid) {
-      failure = t('phone.invalid');
-      return;
-    }
+    if (busy) return;
+    // An empty field, or a number that cannot exist for the chosen country, is caught here, before any code is sent.
+    const problem = !phone.trim() ? t('form.phoneMissing') : phoneInvalid ? t('phone.invalid') : undefined;
+    if (!checks.check(formOf(event), { phone: problem }, { phone })) return;
+    phoneSending = true;
     return act(async () => {
       const sent = await withRecheck(() => getBridge().security.sms.start(phone.trim()));
       code = '';
       adding = { kind: 'phone', sent: sent.sent, phone: sent.phone };
-    });
+    }).finally(() => (phoneSending = false));
   };
 
   const confirm = (event?: Event) => {
     event?.preventDefault();
-    if (adding === null || code.length !== 6) return;
+    if (adding === null || busy) return;
+    if (!checks.check(formOf(event), { code: code.length === 6 ? undefined : t('form.anyCodeMissing') }, { code })) return;
     const kind = adding.kind;
     return act(async () => {
       const security = getBridge().security;
@@ -204,18 +216,20 @@
         <QrCode value={adding.uri} label={t('secondStep.qrLabel')} />
         <span class="bridge-security-meta">{t('secondStep.keyLabel')}</span>
         <code class="bridge-totp-key" data-bridge-totp-key>{adding.secret}</code>
-        <form onsubmit={confirm}>
-          <CodeInput id="security-totp-code" label={t('field.authenticatorCode')} bind:value={code} disabled={busy} onComplete={() => confirm()} />
-          <button type="submit" class="bridge-btn bridge-btn-primary" disabled={busy || code.length !== 6}>{t('security.confirm')}</button>
+        <form novalidate onsubmit={confirm}>
+          <CodeInput id="security-totp-code" name="code" label={t('field.authenticatorCode')} bind:value={code} disabled={busy} invalid={codeProblem !== null} describedBy={codeProblem ? 'security-totp-code-problem' : undefined} onComplete={() => confirm()} />
+          <FieldError id="security-totp-code-problem" field="code" message={codeProblem} />
+          <button type="submit" class="bridge-btn bridge-btn-primary" disabled={busy}>{#if busy}<Spinner size={16} />{/if} {t('security.confirm')}</button>
           <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => (adding = null)} disabled={busy}>{t('security.cancel')}</button>
         </form>
       </div>
     {:else if adding?.kind === 'phone'}
       <div class="bridge-security-add" data-bridge-security-adding="phone">
         <p class="bridge-step-desc">{adding.sent ? t('secondStep.codeSent', { phone: adding.phone }) : t('secondStep.notSent')}</p>
-        <form onsubmit={confirm}>
-          <CodeInput id="security-sms-code" label={t('field.code')} bind:value={code} disabled={busy} onComplete={() => confirm()} />
-          <button type="submit" class="bridge-btn bridge-btn-primary" disabled={busy || code.length !== 6}>{t('security.confirm')}</button>
+        <form novalidate onsubmit={confirm}>
+          <CodeInput id="security-sms-code" name="code" label={t('field.code')} bind:value={code} disabled={busy} invalid={codeProblem !== null} describedBy={codeProblem ? 'security-sms-code-problem' : undefined} onComplete={() => confirm()} />
+          <FieldError id="security-sms-code-problem" field="code" message={codeProblem} />
+          <button type="submit" class="bridge-btn bridge-btn-primary" disabled={busy}>{#if busy}<Spinner size={16} />{/if} {t('security.confirm')}</button>
           <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => (adding = null)} disabled={busy}>{t('security.cancel')}</button>
         </form>
       </div>
@@ -225,12 +239,12 @@
           <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-security-add="totp" onclick={startTotp} disabled={busy}>{t('security.addTotp')}</button>
         {/if}
         {#if status.allowed.includes('sms') && !has('sms')}
-          <form onsubmit={sendPhone} class="bridge-security-phone" data-bridge-security-add="sms">
+          <form novalidate onsubmit={sendPhone} class="bridge-security-phone" data-bridge-security-add="sms">
             <div class="bridge-form-group">
               <label for="security-phone">{t('field.phone')}</label>
-              <PhoneInput id="security-phone" bind:value={phone} bind:invalid={phoneInvalid} disabled={busy} {messages} />
+              <PhoneInput id="security-phone" name="phone" bind:value={phone} bind:invalid={phoneInvalid} disabled={busy} problem={phoneProblem} {messages} />
             </div>
-            <button type="submit" class="bridge-btn bridge-btn-secondary" disabled={busy || !phone.trim()}>{t('security.addPhone')}</button>
+            <button type="submit" class="bridge-btn bridge-btn-secondary" disabled={busy}>{#if phoneSending}<Spinner size={16} />{/if} {t('security.addPhone')}</button>
           </form>
         {/if}
       </div>

@@ -10,6 +10,10 @@
   import { getBridge } from '../../core/client.js';
   import { errorMessage, translator } from '../../core/i18n.js';
   import Alert from '../shared/Alert.svelte';
+  import Spinner from '../shared/Spinner.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
+  import { fieldValue, looksLikeEmail } from '../../core/form-check.js';
 
   interface Props extends Omit<HTMLDialogAttributes, 'open' | 'onclose'> {
     open?: boolean;
@@ -47,6 +51,7 @@
     role = '';
     roles = [];
     error = null;
+    checks.clear();
     void loadRoles();
   }
 
@@ -59,12 +64,19 @@
     }
   }
 
+  // TBP-1085: a missing or malformed address is said under the field (never a greyed-out button); Enter shows the same
+  // pressed and busy state as a click.
+  const checks = new FieldChecks();
+  const emailProblem = $derived(checks.of('email', email));
+  let formEl: HTMLFormElement | undefined = $state();
+
   async function submit() {
+    if (loading) return;
+    email = fieldValue(formEl, 'email') ?? email;
     const address = email.trim();
-    if (address === '') {
-      error = 'Please enter an email address.';
-      return;
-    }
+    const problem = address === '' ? t('form.emailMissing') : !looksLikeEmail(address) ? t('profile.email.invalid') : undefined;
+    error = null;
+    if (!checks.check(formEl, { email: problem }, { email })) return;
     loading = true;
     error = null;
     try {
@@ -95,6 +107,8 @@
     {/if}
 
     <form
+      novalidate
+      bind:this={formEl}
       onsubmit={(e) => {
         e.preventDefault();
         void submit();
@@ -104,12 +118,16 @@
         <label for="bridge-add-emails">Email address</label>
         <input
           id="bridge-add-emails"
+          name="email"
           type="email"
           autocomplete="off"
           placeholder="name@example.com"
           bind:value={email}
           disabled={loading}
+          aria-invalid={emailProblem ? 'true' : undefined}
+          aria-describedby={emailProblem ? 'bridge-add-emails-problem' : undefined}
         />
+        <FieldError id="bridge-add-emails-problem" field="email" message={emailProblem} />
       </div>
 
       {#if roles.length > 0}
@@ -134,8 +152,8 @@
         <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => onclose?.()} disabled={loading}>
           Cancel
         </button>
-        <button type="button" class="bridge-btn bridge-btn-primary" onclick={submit} disabled={loading || !email.trim()}>
-          {loading ? 'Sending...' : 'Send Invite'}
+        <button type="button" class="bridge-btn bridge-btn-primary" onclick={submit} disabled={loading}>
+          {#if loading}<Spinner size={16} /> Sending…{:else}Send Invite{/if}
         </button>
       </div>
     {/if}

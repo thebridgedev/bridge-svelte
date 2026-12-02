@@ -10,6 +10,7 @@
   import Alert from '../shared/Alert.svelte';
   import PhoneInput from '../shared/PhoneInput.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
 
   type Profile = Pick<Me, 'email' | 'firstName' | 'lastName' | 'phoneNumber'>;
 
@@ -53,13 +54,14 @@
     if (value !== null) untrack(() => !dirty && adopt(value));
   });
 
-  async function save() {
+  // TBP-1085: a phone number that cannot exist is said under its field; Enter shows the same pressed and busy state as a click.
+  const checks = new FieldChecks();
+  const phoneProblem = $derived(checks.of('phone', phoneNumber));
+
+  async function save(form: HTMLFormElement | null = null) {
     if (!dirty || saving) return;
     // A number that cannot exist for the chosen country is caught here, before anything is saved.
-    if (phoneInvalid) {
-      error = t('phone.invalid');
-      return;
-    }
+    if (!checks.check(form, { phone: phoneInvalid ? t('phone.invalid') : undefined }, { phone: phoneNumber })) return;
     saving = true;
     error = null;
     success = null;
@@ -102,9 +104,10 @@
 
     <form
       class="bridge-team-form"
+      novalidate
       onsubmit={(e) => {
         e.preventDefault();
-        void save();
+        void save(e.currentTarget);
       }}
     >
       <div class="bridge-team-form-group">
@@ -126,12 +129,12 @@
 
       <div class="bridge-team-form-group">
         <label for="bridge-profile-phone">Phone Number</label>
-        <PhoneInput id="bridge-profile-phone" bind:value={phoneNumber} bind:invalid={phoneInvalid} disabled={saving} />
+        <PhoneInput id="bridge-profile-phone" name="phone" bind:value={phoneNumber} bind:invalid={phoneInvalid} disabled={saving} problem={phoneProblem} />
       </div>
 
       <div class="bridge-team-form-actions">
         <button type="submit" class="bridge-btn bridge-btn-primary" disabled={saving || !dirty}>
-          {saving ? 'Saving...' : 'Save Changes'}
+          {#if saving}<Spinner size={16} /> Saving…{:else}Save Changes{/if}
         </button>
       </div>
     </form>

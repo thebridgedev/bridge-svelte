@@ -19,6 +19,9 @@
   import Alert from '../shared/Alert.svelte';
   import PasswordInput from '../shared/PasswordInput.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
+  import { fieldValue } from '../../core/form-check.js';
 
   interface Props extends Omit<HTMLDialogAttributes, 'open' | 'onclose' | 'oncancel'> {
     /** Called once the person confirmed it is them. */
@@ -105,9 +108,17 @@
     }
   }
 
+  // TBP-1085: a missing password is said under the field (never the browser's bubble or a greyed-out button); Enter shows
+  // the same pressed and busy state as a click.
+  const checks = new FieldChecks();
+  const passwordProblem = $derived(checks.of('password', password));
+
   function withPassword(event: SubmitEvent) {
     event.preventDefault();
-    if (!password) return;
+    if (loading) return;
+    const form = event.currentTarget as HTMLFormElement;
+    password = fieldValue(form, 'password') ?? password;
+    if (!checks.check(form, { password: password ? undefined : t('form.passwordMissing') }, { password })) return;
     void attempt(async () => {
       await getBridge().recheck.password(password);
       password = '';
@@ -175,21 +186,25 @@
     {:else}
       {#if methods.length === 0 && failure === null}<Alert variant="error">{t('recheck.noMethods')}</Alert>{/if}
       {#if passwordOffered}
-        <form onsubmit={withPassword} data-bridge-recheck-password-form>
+        <form novalidate onsubmit={withPassword} data-bridge-recheck-password-form>
           <div class="bridge-form-group">
             <label for="recheck-password">{t('field.password')}</label>
             <PasswordInput
               id="recheck-password"
+              name="password"
               autocomplete="current-password"
               placeholder={t('placeholder.password')}
               required
               bind:value={password}
               disabled={loading}
+              aria-invalid={passwordProblem ? 'true' : undefined}
+              aria-describedby={passwordProblem ? 'recheck-password-problem' : undefined}
               showLabel={t('action.showPassword')}
               hideLabel={t('action.hidePassword')}
             />
+            <FieldError id="recheck-password-problem" field="password" message={passwordProblem} />
           </div>
-          <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-recheck-submit disabled={loading || !password}>
+          <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-recheck-submit disabled={loading}>
             {#if loading}<Spinner size={16} /> {t('recheck.submitting')}{:else}{t('recheck.submit')}{/if}
           </button>
         </form>

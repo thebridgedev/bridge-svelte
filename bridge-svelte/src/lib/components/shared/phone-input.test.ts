@@ -32,15 +32,16 @@ describe('the phone number field\'s picker', () => {
   });
 
   it('is the profile form\'s phone field, and the form stops before saving a number that cannot exist', () => {
-    expect(profile).toMatch(/<PhoneInput id="bridge-profile-phone" bind:value=\{phoneNumber\} bind:invalid=\{phoneInvalid\}/);
-    expect(profile).toMatch(/if \(phoneInvalid\) \{\s*error = t\('phone\.invalid'\);\s*return;/);
+    expect(profile).toMatch(/<PhoneInput id="bridge-profile-phone" name="phone" bind:value=\{phoneNumber\} bind:invalid=\{phoneInvalid\}/);
+    // Said under the field (TBP-1085), and the save stops there, before anything is sent.
+    expect(profile).toMatch(/phone: phoneInvalid \? t\('phone\.invalid'\) : undefined[\s\S]{0,80}\)\) return;[\s\S]*getBridge\(\)\.me\.update/);
     expect(profile).not.toMatch(/type="tel"/);
   });
 
   it('is the text-message second step\'s phone setup, and no code is sent for a number that cannot exist', () => {
-    expect(secondStep).toMatch(/<PhoneInput id="second-step-phone" bind:value(=\{phone\})? bind:invalid=\{phoneInvalid\}/);
-    // The check comes before setUp, which is what sends the code.
-    expect(secondStep).toMatch(/if \(phoneInvalid\) \{\s*failure = t\('phone\.invalid'\);\s*return;\s*\}\s*void run\(\(\) => (\(step as [^)]*\)|settingUp)\.setUp\(/);
+    expect(secondStep).toMatch(/<PhoneInput id="second-step-phone" name="phone" bind:value(=\{phone\})? bind:invalid=\{phoneInvalid\}/);
+    // The check comes before setUp, which is what sends the code; its message is said under the field (TBP-1085).
+    expect(secondStep).toMatch(/phoneInvalid \? t\('phone\.invalid'\) : undefined;\s*if \(!checks\.check\(formOf\(event\), \{ phone: problem \}, \{ phone \}\)\) return;\s*const current = settingUp;\s*void run\(\(\) => current\.setUp\(/);
     expect(secondStep).not.toMatch(/type="tel"/);
   });
 });

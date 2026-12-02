@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.23] - 2026-12-03
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.20 (fixes round 1: the activity flag and filters, TBP-1098; a server says its packages, TBP-1048; the password strength meter switch, TBP-1086; leaked passwords, TBP-1046).
+
 ### Added
 
 - **The team panel's Activity tab, for those who may read it.** `<TeamPanel showActivityTab />` now shows the tab only to those the `auditRead` flag lets read the workspace's activity (standard flag `bridge-audit-read`: by default Owner and Admin; name your own in `flags.auditRead`); other members never see it. In the tab: a person filter (a click on a name keeps only that person), a From and To date, and Export CSV of everything the filters keep. Needs the auth-core alpha that follows 1.0.0-alpha.19 (TBP-1098).

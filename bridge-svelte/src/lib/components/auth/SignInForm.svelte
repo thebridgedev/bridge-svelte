@@ -209,6 +209,8 @@
     const ended = takeEndedReason() ?? (now.status === 'signed-out' ? now.reason : null);
     if (ended === 'session-ended') notice = t('session.ended');
     if (ended === 'access-removed') notice = t('session.accessRemoved');
+    // The workspace asks for a second step now (TBP-1078): said so, and the sign-in asks for it, or to set one up.
+    if (ended === 'second-step-required') notice = t('session.secondStepRequired');
     const bridge = getBridge();
     // Back from the company's login, or sent by its portal to start one: finished, or started, here.
     const company = takeCompanyReturn();

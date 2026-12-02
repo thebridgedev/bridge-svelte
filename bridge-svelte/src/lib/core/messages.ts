@@ -44,6 +44,7 @@ export type PluginMessageKey =
 	| 'handoff.notOffered'
 	| 'session.ended'
 	| 'session.accessRemoved'
+	| 'session.secondStepRequired'
 	| 'error.generic'
 	| 'workspace.empty'
 	| 'workspace.current'
@@ -377,6 +378,7 @@ const en: PluginMessages = {
 	'handoff.notOffered': 'This page does not sign in other programs.',
 	'session.ended': 'Your session ended. Please sign in again.',
 	'session.accessRemoved': 'Your access to that workspace changed. Please sign in again.',
+	'session.secondStepRequired': 'This workspace now asks for a second step. Sign in again to continue.',
 	'error.generic': 'Something went wrong. Please try again.',
 	'workspace.empty': 'You are not a member of any workspace yet.',
 	'workspace.current': 'Current',
@@ -725,6 +727,7 @@ const sv: PluginMessages = {
 	'handoff.notOffered': 'Den här sidan loggar inte in andra program.',
 	'session.ended': 'Din session har avslutats. Logga in igen.',
 	'session.accessRemoved': 'Din åtkomst till arbetsytan har ändrats. Logga in igen.',
+	'session.secondStepRequired': 'Arbetsytan frågar nu efter ett andra steg. Logga in igen för att fortsätta.',
 	'error.generic': 'Något gick fel. Försök igen.',
 	'workspace.empty': 'Du är inte medlem i någon arbetsyta än.',
 	'workspace.current': 'Aktuell',
@@ -1073,6 +1076,7 @@ const da: PluginMessages = {
 	'handoff.notOffered': 'Denne side logger ikke andre programmer ind.',
 	'session.ended': 'Din session er afsluttet. Log ind igen.',
 	'session.accessRemoved': 'Din adgang til arbejdsområdet er ændret. Log ind igen.',
+	'session.secondStepRequired': 'Arbejdsområdet beder nu om et andet trin. Log ind igen for at fortsætte.',
 	'error.generic': 'Noget gik galt. Prøv igen.',
 	'workspace.empty': 'Du er ikke medlem af noget arbejdsområde endnu.',
 	'workspace.current': 'Aktuel',
@@ -1421,6 +1425,7 @@ const nb: PluginMessages = {
 	'handoff.notOffered': 'Denne siden logger ikke inn andre programmer.',
 	'session.ended': 'Økten din er avsluttet. Logg inn på nytt.',
 	'session.accessRemoved': 'Tilgangen din til arbeidsområdet er endret. Logg inn på nytt.',
+	'session.secondStepRequired': 'Arbeidsområdet ber nå om et andre trinn. Logg inn på nytt for å fortsette.',
 	'error.generic': 'Noe gikk galt. Prøv igjen.',
 	'workspace.empty': 'Du er ikke medlem av noe arbeidsområde ennå.',
 	'workspace.current': 'Gjeldende',
@@ -1769,6 +1774,7 @@ const nl: PluginMessages = {
 	'handoff.notOffered': 'Deze pagina logt geen andere programma\'s in.',
 	'session.ended': 'Je sessie is beëindigd. Log opnieuw in.',
 	'session.accessRemoved': 'Je toegang tot die werkruimte is gewijzigd. Log opnieuw in.',
+	'session.secondStepRequired': 'Deze werkruimte vraagt nu om een tweede stap. Log opnieuw in om verder te gaan.',
 	'error.generic': 'Er ging iets mis. Probeer het opnieuw.',
 	'workspace.empty': 'Je bent nog geen lid van een werkruimte.',
 	'workspace.current': 'Huidig',
@@ -2117,6 +2123,7 @@ const de: PluginMessages = {
 	'handoff.notOffered': 'Diese Seite meldet keine anderen Programme an.',
 	'session.ended': 'Deine Sitzung wurde beendet. Bitte melde dich erneut an.',
 	'session.accessRemoved': 'Dein Zugriff auf diesen Arbeitsbereich hat sich geändert. Bitte melde dich erneut an.',
+	'session.secondStepRequired': 'Dieser Arbeitsbereich fragt jetzt nach einem zweiten Schritt. Melde dich erneut an, um weiterzumachen.',
 	'error.generic': 'Etwas ist schiefgelaufen. Bitte versuche es erneut.',
 	'workspace.empty': 'Du bist noch in keinem Arbeitsbereich Mitglied.',
 	'workspace.current': 'Aktuell',
@@ -2465,6 +2472,7 @@ const fi: PluginMessages = {
 	'handoff.notOffered': 'Tämä sivu ei kirjaa sisään muita sovelluksia.',
 	'session.ended': 'Istuntosi päättyi. Kirjaudu sisään uudelleen.',
 	'session.accessRemoved': 'Pääsysi työtilaan on muuttunut. Kirjaudu sisään uudelleen.',
+	'session.secondStepRequired': 'Työtila pyytää nyt toista vaihetta. Kirjaudu sisään uudelleen jatkaaksesi.',
 	'error.generic': 'Jokin meni vikaan. Yritä uudelleen.',
 	'workspace.empty': 'Et ole vielä minkään työtilan jäsen.',
 	'workspace.current': 'Nykyinen',
@@ -2813,6 +2821,7 @@ const fr: PluginMessages = {
 	'handoff.notOffered': 'Cette page ne connecte pas d\'autres programmes.',
 	'session.ended': 'Ta session a pris fin. Connecte-toi à nouveau.',
 	'session.accessRemoved': 'Ton accès à cet espace de travail a changé. Connecte-toi à nouveau.',
+	'session.secondStepRequired': 'Cet espace de travail demande maintenant une deuxième étape. Connecte-toi à nouveau pour continuer.',
 	'error.generic': 'Une erreur s\'est produite. Réessaie.',
 	'workspace.empty': 'Tu n\'es encore membre d\'aucun espace de travail.',
 	'workspace.current': 'Actuel',
@@ -3161,6 +3170,7 @@ const es: PluginMessages = {
 	'handoff.notOffered': 'Esta página no inicia sesión en otros programas.',
 	'session.ended': 'Tu sesión ha terminado. Vuelve a iniciar sesión.',
 	'session.accessRemoved': 'Tu acceso a ese espacio de trabajo ha cambiado. Vuelve a iniciar sesión.',
+	'session.secondStepRequired': 'Este espacio de trabajo ahora pide un segundo paso. Vuelve a iniciar sesión para continuar.',
 	'error.generic': 'Algo salió mal. Inténtalo de nuevo.',
 	'workspace.empty': 'Todavía no eres miembro de ningún espacio de trabajo.',
 	'workspace.current': 'Actual',
@@ -3509,6 +3519,7 @@ const it: PluginMessages = {
 	'handoff.notOffered': 'Questa pagina non fa accedere altri programmi.',
 	'session.ended': 'La tua sessione è terminata. Accedi di nuovo.',
 	'session.accessRemoved': 'Il tuo accesso a quello spazio di lavoro è cambiato. Accedi di nuovo.',
+	'session.secondStepRequired': 'Questo spazio di lavoro ora chiede un secondo passaggio. Accedi di nuovo per continuare.',
 	'error.generic': 'Qualcosa è andato storto. Riprova.',
 	'workspace.empty': 'Non sei ancora membro di nessuno spazio di lavoro.',
 	'workspace.current': 'Attuale',
@@ -3857,6 +3868,7 @@ const pt: PluginMessages = {
 	'handoff.notOffered': 'Esta página não inicia sessão noutros programas.',
 	'session.ended': 'A tua sessão terminou. Inicia sessão novamente.',
 	'session.accessRemoved': 'O teu acesso a esse espaço de trabalho mudou. Inicia sessão novamente.',
+	'session.secondStepRequired': 'Este espaço de trabalho agora pede uma segunda etapa. Inicia sessão novamente para continuar.',
 	'error.generic': 'Algo correu mal. Tenta novamente.',
 	'workspace.empty': 'Ainda não és membro de nenhum espaço de trabalho.',
 	'workspace.current': 'Atual',
@@ -4205,6 +4217,7 @@ const pl: PluginMessages = {
 	'handoff.notOffered': 'Ta strona nie loguje innych programów.',
 	'session.ended': 'Twoja sesja wygasła. Zaloguj się ponownie.',
 	'session.accessRemoved': 'Twój dostęp do tej przestrzeni roboczej się zmienił. Zaloguj się ponownie.',
+	'session.secondStepRequired': 'Ta przestrzeń robocza prosi teraz o drugi krok. Zaloguj się ponownie, aby kontynuować.',
 	'error.generic': 'Coś poszło nie tak. Spróbuj ponownie.',
 	'workspace.empty': 'Nie należysz jeszcze do żadnej przestrzeni roboczej.',
 	'workspace.current': 'Bieżąca',

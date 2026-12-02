@@ -91,7 +91,7 @@ export function startClient(config: ResolvedConfig, extra?: Partial<BridgeOption
 		dropRequestFromAddress();
 	}
 	client.on('signed-out', ({ reason }) => {
-		if (reason === 'session-ended' || reason === 'access-removed') lastEnded = reason;
+		if (reason === 'session-ended' || reason === 'access-removed' || reason === 'second-step-required') lastEnded = reason;
 	});
 	const hints = config.hints;
 	if (hints !== undefined) {

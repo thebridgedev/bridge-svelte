@@ -12,7 +12,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { onDestroy } from 'svelte';
-  import { afterNavigate, invalidate } from '$app/navigation';
+  import { afterNavigate, goto, invalidate } from '$app/navigation';
+  import { withReturnTo } from '@nebulr-group/bridge-auth-core';
+  import { authPageAt } from '../core/routes.js';
   import { navigating } from '$app/state';
   import { bridgeClient, bridgeConfig } from '../core/client.js';
   import { closeUpgrade, upgradeRequest } from '../core/upgrade.js';
@@ -54,6 +56,19 @@
     stops.push(client.on('signed-in', again), client.on('signed-out', again), client.on('workspace-changed', again));
     // Nobody is left to confirm it is them: the waiting action fails as cancelled.
     stops.push(client.on('signed-out', cancelRecheck));
+    // The workspace now asks for a second step this session did not give (TBP-1078): never a quiet sign-out, on a public page
+    // too. The sign-in page says why and asks for the second step, or to set one up, then comes back here.
+    stops.push(client.on('signed-out', ({ reason }) => {
+      const config = $bridgeConfig;
+      if (reason !== 'second-step-required' || config === null || typeof location === 'undefined') return;
+      if (authPageAt(location.pathname, config.authBase) !== null) return;
+      const to = withReturnTo(`${config.authBase}/sign-in`, `${location.pathname}${location.search}`, config.returnToParam);
+      // After the guard's own rerun for this sign-out, which would otherwise replace this navigation; a protected page's guard
+      // has already gone to the sign-in page by then.
+      void invalidate(SESSION_DEPENDENCY).finally(() => {
+        if (authPageAt(location.pathname, config.authBase) === null) void goto(to);
+      });
+    }));
     // Flag results change in bursts (a reload after a notice); guard once they settle.
     let first = true;
     stops.push(

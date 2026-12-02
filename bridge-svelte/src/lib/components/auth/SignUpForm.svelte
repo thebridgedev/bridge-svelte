@@ -198,6 +198,9 @@
   let failure = $state<string | null>(null);
   let sentTo = $state<string | null>(null);
   let options = $state<SignInOptions | null>(null);
+  /** Until the app's options are read (or could not be): the form is not drawn with guessed fields, which would show a password
+      field to a code app or leave out the providers for a moment (TBP-1083). An invite and a preview are drawn at once. */
+  let optionsPending = $state(preview === undefined && !invite);
   /** The bot check's answer, when the app asks for one; a new one is made after each sign-up sent. */
   const bot = botAnswer();
   let botRound = $state(0);
@@ -428,7 +431,8 @@
         }
         options = found;
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => (optionsPending = false));
   });
 
   /** The app's sign-in options, once asked: they decide which fields the form asks (a code app asks no password at first). */
@@ -638,6 +642,10 @@
     {#if confirmed}
       <Alert variant="success" data-bridge-sign-up-confirmed>{t('signup.confirmedElsewhere')}</Alert>
     {/if}
+  </AuthFormWrapper>
+{:else if optionsPending}
+  <AuthFormWrapper heading={heading === undefined ? t('signup.heading') : heading} {headingSnippet} class={className} {style} data-bridge-sign-up-step="loading" {...rest}>
+    <div class="bridge-auth-settling" data-bridge-auth-settling role="status"><Spinner size={24} /></div>
   </AuthFormWrapper>
 {:else if closed}
   <AuthFormWrapper heading={heading === undefined ? t('signup.heading') : heading} {headingSnippet} class={className} {style} data-bridge-sign-up-step="closed" {...rest}>

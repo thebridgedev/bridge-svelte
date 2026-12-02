@@ -130,6 +130,9 @@
   let notice = $state<string | null>(null);
   let linkSent = $state(false);
   let options = $state<SignInOptions | null>(null);
+  /** Until the app's options are read (or could not be): the form is not drawn with guessed ways to sign in, which would show a
+      password field or leave out the providers for a moment (TBP-1083). A preview has its options from the start. */
+  let optionsPending = $state(preview === undefined);
   /** The app's people sign in with a username: the password form asks for it instead of the email. */
   const byUsername = $derived(options?.signInWith === 'username');
   let choice = $state<{ workspaces: readonly WorkspaceChoice[]; choose: (id: string) => Promise<SignInStep> } | null>(null);
@@ -288,7 +291,8 @@
         passkeySupported = await bridge.passkeys.supported();
         if (passkeySupported) void startAutofill();
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => (optionsPending = false));
   });
 
   onDestroy(() => {
@@ -678,6 +682,10 @@
 {:else if choice}
   <AuthFormWrapper heading={t('workspace.chooseHeading')} class={className} {style} data-bridge-sign-in-step="workspace" {...rest}>
     <WorkspaceChooser workspaces={choice.workspaces} onChoose={choose} {messages} />
+  </AuthFormWrapper>
+{:else if optionsPending && !returning}
+  <AuthFormWrapper heading={heading === undefined ? t('login.heading') : heading} {headingSnippet} class={className} {style} data-bridge-sign-in-step="loading" {...rest}>
+    <div class="bridge-auth-settling" data-bridge-auth-settling role="status"><Spinner size={24} /></div>
   </AuthFormWrapper>
 {:else if returning}
   <AuthFormWrapper heading={null} class={className} {style} data-bridge-sign-in-step="returning" {...rest}>

@@ -34,3 +34,21 @@ describe('a form given `preview` asks Bridge for nothing', () => {
 		expect(source('ForgotPassword')).toContain("$state(preview === undefined ? takeCarriedEmail() : '')");
 	});
 });
+
+describe('a form is not drawn with guessed options before the app\'s are read (TBP-1083)', () => {
+	for (const [name, step] of [['SignInForm', 'data-bridge-sign-in-step="loading"'], ['SignUpForm', 'data-bridge-sign-up-step="loading"'], ['ForgotPassword', 'data-bridge-forgot-password="loading"']] as const) {
+		it(`${name} shows its heading and a spinner until the options are read or could not be, then the form`, () => {
+			const text = source(name);
+			expect(text).toMatch(/let optionsPending = \$state\(preview === undefined/);
+			expect(text).toContain('.finally(() => (optionsPending = false));');
+			const loading = text.indexOf(step);
+			expect(loading).toBeGreaterThan(-1);
+			// The loading step comes before the form's own step in the markup, so the form is never drawn while it waits.
+			expect(loading).toBeLessThan(text.lastIndexOf('{:else}'));
+		});
+	}
+
+	it('an invite and a preview are drawn at once', () => {
+		expect(source('SignUpForm')).toContain('$state(preview === undefined && !invite)');
+	});
+});

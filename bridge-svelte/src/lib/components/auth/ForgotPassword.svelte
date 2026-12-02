@@ -54,6 +54,9 @@
   let codes = $state(false);
   /** An app whose people sign in with a username: asked for it here too; the code still goes to the email. */
   let byUsername = $state(false);
+  /** Until the app's options are read (or could not be): the form is not drawn with a guessed button ("Send reset link" on an app
+      set to codes) for a moment (TBP-1083). A preview has its options from the start. */
+  let optionsPending = $state(preview === undefined);
   let codeStep = $state<EmailCodeStep<PasswordResetToken> | null>(null);
   let resetToken = $state<string | null>(null);
 
@@ -70,7 +73,8 @@
         codes = emailConfirmationOf(found) === 'code';
         byUsername = found.signInWith === 'username';
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => (optionsPending = false));
   });
 
   const checks = new FieldChecks();
@@ -120,6 +124,10 @@
     {messages}
     data-bridge-forgot-password="code"
   />
+{:else if optionsPending}
+  <AuthFormWrapper heading={heading === undefined ? t('forgot.headingRequest') : heading} {headingSnippet} class={className} {style} data-bridge-forgot-password="loading" {...rest}>
+    <div class="bridge-auth-settling" data-bridge-auth-settling role="status"><Spinner size={24} /></div>
+  </AuthFormWrapper>
 {:else}
 <AuthFormWrapper
   heading={sent ? null : heading === undefined ? t('forgot.headingRequest') : heading}

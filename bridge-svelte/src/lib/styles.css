@@ -1107,6 +1107,10 @@
   :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > input {
     flex: 1 1 12rem;
   }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > button {
+    max-width: 100%;
+    white-space: normal;
+  }
   :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > [data-bridge-passkey-add-error] {
     flex: 1 0 100%;
     margin: 0;

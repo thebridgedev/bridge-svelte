@@ -63,7 +63,7 @@ describe('<MyProfile>', () => {
 		expect(body).toContain('Säkerhetsinställningar');
 	});
 
-	it('a field the app keeps read-only shows read-only; the others as inputs of their type', async () => {
+	it('a field the app keeps read-only shows read-only; the others as inputs of their type, numbers with the number keypad', async () => {
 		await signedIn({
 			customFields: [
 				{ label: 'employeeId', userLabel: 'Employee number', type: 'integer', value: '42', editable: true },
@@ -71,7 +71,10 @@ describe('<MyProfile>', () => {
 			],
 		});
 		const { body } = render(MyProfile);
-		expect(body).toMatch(/data-bridge-profile-field="employeeId" data-bridge-profile-field-editable="true"[\s\S]*?type="number"/);
+		// A whole-number field takes only digits, with the number keypad and no browser spinner (TBP-1085).
+		expect(body).toMatch(/data-bridge-profile-field="employeeId" data-bridge-profile-field-editable="true"[\s\S]*?inputmode="numeric"/);
+		expect(body).toMatch(/data-bridge-profile-field="employeeId"[\s\S]*?data-bridge-numbers-only="integer"/);
+		expect(body).not.toContain('type="number"');
 		expect(body).toMatch(/data-bridge-profile-field="costCentre" data-bridge-profile-field-editable="false"[\s\S]*?readonly/);
 		expect(body).not.toContain('data-bridge-profile-field-error');
 	});

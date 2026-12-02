@@ -15,6 +15,9 @@
   import { cancelEmailChange, loadLogin, newEmailProblem, providerName, startEmailChange } from '../../core/profile.js';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
+  import { fieldValue } from '../../core/form-check.js';
 
   interface Props extends HTMLAttributes<HTMLElement> {
     /** The address to show while Bridge cannot change it yet (an issuer that does not offer the change). */
@@ -63,11 +66,21 @@
     onError?.(error);
   }
 
-  async function send() {
+  // TBP-1085: what blocks the new address is said under its field (never a greyed-out button); Enter shows the same
+  // pressed and busy state as a click.
+  const checks = new FieldChecks();
+  const nextProblem = $derived(checks.of('email', next));
+
+  async function send(form: HTMLFormElement | null = null) {
     if (busy || login === null) return;
-    const problem = newEmailProblem(login.email, next);
-    if (problem !== null) {
-      failure = t(problem === 'same' ? 'profile.email.same' : 'profile.email.invalid');
+    next = fieldValue(form, 'email') ?? next;
+    const problem = !next.trim() ? 'missing' : newEmailProblem(login.email, next);
+    // A missing or malformed address is said under the field; the person's own address is refused above, as before.
+    const message = problem === 'missing' ? t('form.emailMissing') : problem === 'invalid' ? t('profile.email.invalid') : undefined;
+    failure = null;
+    if (!checks.check(form, { email: message }, { email: next })) return;
+    if (problem === 'same') {
+      failure = t('profile.email.same');
       return;
     }
     busy = true;
@@ -135,15 +148,26 @@
         novalidate
         onsubmit={(event) => {
           event.preventDefault();
-          void send();
+          void send(event.currentTarget);
         }}
       >
         <div class="bridge-team-form-group">
           <label for="bridge-profile-email-new">{t('profile.email.new')}</label>
-          <input id="bridge-profile-email-new" type="email" autocomplete="email" bind:value={next} disabled={busy} data-bridge-profile-email-new />
+          <input
+            id="bridge-profile-email-new"
+            name="email"
+            type="email"
+            autocomplete="email"
+            bind:value={next}
+            disabled={busy}
+            aria-invalid={nextProblem ? 'true' : undefined}
+            aria-describedby={nextProblem ? 'bridge-profile-email-new-problem' : undefined}
+            data-bridge-profile-email-new
+          />
+          <FieldError id="bridge-profile-email-new-problem" field="email" message={nextProblem} />
         </div>
         <div class="bridge-team-form-actions bridge-profile-actions">
-          <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-profile-email-send disabled={busy || next.trim() === ''}>
+          <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-profile-email-send disabled={busy}>
             {#if busy}<Spinner size={16} />{/if} {t('profile.email.send')}
           </button>
           <button
@@ -154,6 +178,7 @@
               editing = false;
               next = '';
               failure = null;
+              checks.clear();
             }}
             disabled={busy}>{t('profile.email.cancel')}</button
           >

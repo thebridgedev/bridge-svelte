@@ -21,6 +21,9 @@
   import QrCode from '../shared/QrCode.svelte';
   import RecoveryCodes from '../shared/RecoveryCodes.svelte';
   import PhoneInput from '../shared/PhoneInput.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
+  import { fieldValue } from '../../core/form-check.js';
 
   type Waiting = Extract<SignInStep, { next: 'second_step' } | { next: 'second_step_setup' }>;
   type Asking = Extract<Waiting, { next: 'second_step' }>;
@@ -100,11 +103,53 @@
 
   const options = () => (remember ? { remember: true } : {});
 
+  // TBP-1085: each form says under its field what blocks it (never the browser's bubble, never a greyed-out button), and
+  // Enter shows the same pressed and busy state as a click.
+  const checks = new FieldChecks();
+  const codeProblem = $derived(checks.of('code', code));
+  const phoneProblem = $derived(checks.of('phone', phone));
+  const recoveryProblem = $derived(checks.of('recovery', recoveryInput));
+  const backupProblem = $derived(checks.of('backup', backupInput));
+
+  function formOf(event?: Event): HTMLFormElement | null {
+    return event?.currentTarget instanceof HTMLFormElement ? event.currentTarget : null;
+  }
+
   function submitCode(event?: Event) {
     event?.preventDefault();
-    if (asking === null || code.length !== 6) return;
+    if (asking === null || loading || spent) return;
+    if (!checks.check(formOf(event), { code: code.length === 6 ? undefined : t('form.anyCodeMissing') }, { code })) return;
     const current = asking;
     void run(() => current.verify(code, options()));
+  }
+
+  function submitPhone(event: SubmitEvent) {
+    event.preventDefault();
+    if (settingUp === null || loading) return;
+    const problem = !phone.trim() ? t('form.phoneMissing') : phoneInvalid ? t('phone.invalid') : undefined;
+    if (!checks.check(formOf(event), { phone: problem }, { phone })) return;
+    const current = settingUp;
+    void run(() => current.setUp(phone.trim()));
+  }
+
+  function submitRecovery(event: SubmitEvent) {
+    event.preventDefault();
+    if (asking === null || loading) return;
+    const form = formOf(event);
+    recoveryInput = fieldValue(form, 'recovery') ?? recoveryInput;
+    if (!checks.check(form, { recovery: recoveryInput.trim() ? undefined : t('form.recoveryCodeMissing') }, { recovery: recoveryInput })) return;
+    const current = asking;
+    void run(() => current.useRecoveryCode(recoveryInput.trim(), options()));
+  }
+
+  function submitBackup(event: SubmitEvent) {
+    event.preventDefault();
+    if (asking === null || loading) return;
+    const form = formOf(event);
+    backupInput = fieldValue(form, 'backup') ?? backupInput;
+    if (!checks.check(form, { backup: backupInput.trim() ? undefined : t('form.backupCodeMissing') }, { backup: backupInput })) return;
+    const current = asking;
+    void run(() => current.reset(backupInput.trim()));
   }
 </script>
 
@@ -131,12 +176,12 @@
       {/if}
     {:else}
       <p class="bridge-step-desc">{t('secondStep.setupIntro')}</p>
-      <form onsubmit={(event) => { event.preventDefault(); if (phoneInvalid) { failure = t('phone.invalid'); return; } void run(() => settingUp.setUp(phone.trim())); }}>
+      <form novalidate onsubmit={submitPhone}>
         <div class="bridge-form-group">
           <label for="second-step-phone">{t('field.phone')}</label>
-          <PhoneInput id="second-step-phone" bind:value={phone} bind:invalid={phoneInvalid} disabled={loading} {messages} />
+          <PhoneInput id="second-step-phone" name="phone" bind:value={phone} bind:invalid={phoneInvalid} disabled={loading} problem={phoneProblem} {messages} />
         </div>
-        <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !phone.trim()}>
+        <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading}>
           {#if loading}<Spinner size={16} />{/if} {t('secondStep.sendCode')}
         </button>
       </form>
@@ -161,26 +206,28 @@
       <div class="bridge-forgot-row"><button type="button" class="bridge-link" onclick={() => (view = 'code')} disabled={loading}>{t('action.back')}</button></div>
     {:else if view === 'recovery'}
       <p class="bridge-step-desc">{t('secondStep.recoveryIntro')}</p>
-      <form onsubmit={(event) => { event.preventDefault(); void run(() => asking.useRecoveryCode(recoveryInput.trim(), options())); }}>
+      <form novalidate onsubmit={submitRecovery}>
         <div class="bridge-form-group">
           <label for="second-step-recovery">{t('field.recoveryCode')}</label>
-          <input id="second-step-recovery" type="text" autocomplete="off" spellcheck="false" required bind:value={recoveryInput} disabled={loading} />
+          <input id="second-step-recovery" name="recovery" type="text" autocomplete="off" spellcheck="false" required bind:value={recoveryInput} disabled={loading} aria-invalid={recoveryProblem ? 'true' : undefined} aria-describedby={recoveryProblem ? 'second-step-recovery-problem' : undefined} />
+          <FieldError id="second-step-recovery-problem" field="recovery" message={recoveryProblem} />
         </div>
         {#if asking.rememberDays > 0}
           <label class="bridge-check"><input type="checkbox" bind:checked={remember} data-bridge-remember-device /> {t('secondStep.remember', { days: asking.rememberDays })}</label>
         {/if}
-        <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !recoveryInput.trim()}>
+        <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading}>
           {#if loading}<Spinner size={16} />{/if} {t('secondStep.continue')}
         </button>
       </form>
       <div class="bridge-forgot-row"><button type="button" class="bridge-link" onclick={() => (view = 'ways')} disabled={loading}>{t('secondStep.anotherWay')}</button></div>
     {:else if view === 'backup'}
-      <form onsubmit={(event) => { event.preventDefault(); void run(() => asking.reset(backupInput.trim())); }}>
+      <form novalidate onsubmit={submitBackup}>
         <div class="bridge-form-group">
           <label for="second-step-backup">{t('field.backupCode')}</label>
-          <input id="second-step-backup" type="text" autocomplete="off" required bind:value={backupInput} disabled={loading} />
+          <input id="second-step-backup" name="backup" type="text" autocomplete="off" required bind:value={backupInput} disabled={loading} aria-invalid={backupProblem ? 'true' : undefined} aria-describedby={backupProblem ? 'second-step-backup-problem' : undefined} />
+          <FieldError id="second-step-backup-problem" field="backup" message={backupProblem} />
         </div>
-        <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !backupInput.trim()}>
+        <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading}>
           {#if loading}<Spinner size={16} />{/if} {t('secondStep.continue')}
         </button>
       </form>
@@ -202,12 +249,13 @@
       {:else}
         <Alert variant="error">{t('secondStep.notSent')}</Alert>
       {/if}
-      <form onsubmit={submitCode}>
-        <CodeInput id="second-step-code" label={asking.method === 'totp' ? t('field.authenticatorCode') : t('field.code')} bind:value={code} disabled={loading || spent} invalid={failure !== null} describedBy={failure ? 'second-step-error' : undefined} onComplete={() => submitCode()} />
+      <form novalidate onsubmit={submitCode}>
+        <CodeInput id="second-step-code" name="code" label={asking.method === 'totp' ? t('field.authenticatorCode') : t('field.code')} bind:value={code} disabled={loading || spent} invalid={failure !== null || codeProblem !== null} describedBy={failure ? 'second-step-error' : codeProblem ? 'second-step-code-problem' : undefined} onComplete={() => submitCode()} />
+        <FieldError id="second-step-code-problem" field="code" message={codeProblem} />
         {#if asking.rememberDays > 0}
           <label class="bridge-check"><input type="checkbox" bind:checked={remember} data-bridge-remember-device /> {t('secondStep.remember', { days: asking.rememberDays })}</label>
         {/if}
-        <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || spent || code.length !== 6}>
+        <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || spent}>
           {#if loading}<Spinner size={16} />{/if} {t('secondStep.verify')}
         </button>
       </form>

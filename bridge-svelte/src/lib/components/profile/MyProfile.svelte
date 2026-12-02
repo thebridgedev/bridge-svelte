@@ -30,6 +30,7 @@
   import { me } from '../../core/stores.js';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import { focusFirstProblem, looksLikeEmail, numbersOnly, showPressed } from '../../core/form-check.js';
   import EmailSettings from './EmailSettings.svelte';
   import SecuritySettings from './SecuritySettings.svelte';
 
@@ -110,8 +111,43 @@
     }
   }
 
+  /** An own field's label as the app's developer typed it, starting with a capital (TBP-1085): "size" shows as "Size". */
+  const labelOf = (field: { label: string; userLabel?: string }): string => {
+    const label = (field.userLabel || field.label).trim();
+    return label.charAt(0).toLocaleUpperCase() + label.slice(1);
+  };
+
+  /** Our own check of each editable field before it is sent (TBP-1085), keyed like Bridge's answers: by the field's label. Bridge checks again. */
+  function ownProblems(): Record<string, string> {
+    const found: Record<string, string> = {};
+    for (const field of fields) {
+      if (field.editable === false || field.type === 'boolean') continue;
+      const value = String(form.fields[field.label] ?? '').trim();
+      if (value === '') continue;
+      const label = labelOf(field);
+      if (field.type === 'integer' && !/^-?[0-9]+$/.test(value)) found[field.label] = t('form.wholeNumber', { label });
+      else if (field.type === 'number' && !/^-?[0-9]+(\.[0-9]+)?$/.test(value)) found[field.label] = t('form.number', { label });
+      else if (field.type === 'email' && !looksLikeEmail(value)) found[field.label] = t('form.emailField', { label });
+      else if (field.type === 'phone' && !/^\+?[0-9 ()-]{5,}$/.test(value)) found[field.label] = t('form.phoneField', { label });
+    }
+    if (phone && form.phoneNumber.trim() !== '' && !/^\+?[0-9 ()-]{5,}$/.test(form.phoneNumber.trim())) found[PHONE_KEY] = t('form.phoneField', { label: t('field.phoneNumber') });
+    return found;
+  }
+
+  /** The built-in phone number's key among the problems, apart from any own field's label. */
+  const PHONE_KEY = '\u0000phoneNumber';
+  let formElement = $state<HTMLFormElement | null>(null);
+
   async function save() {
     if (!dirty || saving) return;
+    showPressed(formElement);
+    const own = ownProblems();
+    if (Object.keys(own).length > 0) {
+      problems = own;
+      saved = false;
+      focusFirstProblem(formElement, Object.fromEntries(Object.entries(own).map(([key, message]) => [key === PHONE_KEY ? 'phoneNumber' : key, message])));
+      return;
+    }
     saving = true;
     failure = null;
     problems = {};
@@ -160,6 +196,8 @@
       {#if saved && !dirty}<Alert variant="success" data-bridge-profile-saved>{t('profile.saved')}</Alert>{/if}
       <form
         class="bridge-team-form"
+        novalidate
+        bind:this={formElement}
         onsubmit={(event) => {
           event.preventDefault();
           void save();
@@ -180,14 +218,27 @@
         {#if phone}
           <div class="bridge-team-form-group">
             <label for="bridge-profile-phone">{t('field.phoneNumber')}</label>
-            <input id="bridge-profile-phone" type="tel" autocomplete="tel" bind:value={form.phoneNumber} disabled={saving} />
+            <input
+              id="bridge-profile-phone"
+              name="phoneNumber"
+              type="tel"
+              autocomplete="tel"
+              bind:value={form.phoneNumber}
+              disabled={saving}
+              aria-invalid={problems[PHONE_KEY] === undefined ? undefined : 'true'}
+              aria-describedby={problems[PHONE_KEY] === undefined ? undefined : 'bridge-profile-phone-problem'}
+              oninput={() => forget(PHONE_KEY)}
+            />
+            {#if problems[PHONE_KEY] !== undefined}
+              <p class="bridge-field-error" id="bridge-profile-phone-problem" role="alert" data-bridge-field-error="phoneNumber">{problems[PHONE_KEY]}</p>
+            {/if}
           </div>
         {/if}
         {#each fields as field (field.label)}
           {@const id = `bridge-profile-field-${field.label.replace(/[^a-zA-Z0-9_-]/g, '-')}`}
           {@const problem = problems[field.label]}
           <div class="bridge-team-form-group" data-bridge-profile-field={field.label} data-bridge-profile-field-editable={field.editable !== false}>
-            <label for={id}>{field.userLabel ?? field.label}</label>
+            <label for={id}>{labelOf(field)}</label>
             {#if field.editable === false}
               <input {id} type="text" value={field.value ?? ''} readonly aria-readonly="true" />
             {:else if field.type === 'boolean'}
@@ -204,10 +255,26 @@
                 <option value="true">✓</option>
                 <option value="false">✗</option>
               </select>
+            {:else if field.type === 'number' || field.type === 'integer'}
+              <!-- Number fields take only numbers as typed, with the phone's number keypad, never type="number" (its spinner) (TBP-1085). -->
+              <input
+                {id}
+                name={field.label}
+                type="text"
+                inputmode={field.type === 'integer' ? 'numeric' : 'decimal'}
+                use:numbersOnly={field.type === 'number' ? 'number' : 'integer'}
+                data-bridge-numbers-only={field.type}
+                bind:value={form.fields[field.label]}
+                disabled={saving}
+                aria-invalid={problem === undefined ? undefined : 'true'}
+                aria-describedby={problem === undefined ? undefined : `${id}-problem`}
+                oninput={() => forget(field.label)}
+              />
             {:else}
               <input
                 {id}
-                type={field.type === 'email' ? 'email' : field.type === 'phone' ? 'tel' : field.type === 'number' || field.type === 'integer' ? 'number' : 'text'}
+                name={field.label}
+                type={field.type === 'email' ? 'email' : field.type === 'phone' ? 'tel' : 'text'}
                 pattern={field.type === 'regex' ? field.regex : undefined}
                 bind:value={form.fields[field.label]}
                 disabled={saving}
@@ -232,7 +299,7 @@
         </div>
         <div class="bridge-team-form-actions">
           <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-profile-save disabled={saving || !dirty}>
-            {saving ? t('profile.saving') : t('profile.save')}
+            {#if saving}<Spinner size={16} /> {t('profile.saving')}{:else}{t('profile.save')}{/if}
           </button>
         </div>
       </form>

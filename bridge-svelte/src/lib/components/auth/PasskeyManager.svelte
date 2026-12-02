@@ -18,6 +18,8 @@
   import { withRecheck } from '../../core/recheck.js';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** Heading above the list. @default "Passkeys"; `null` for none */
@@ -102,8 +104,13 @@
     }
   }
 
-  async function rename(id: string) {
-    if (busy || newName.trim() === '') return;
+  // TBP-1085: an empty name is said under the field (never a greyed-out button).
+  const renameChecks = new FieldChecks();
+  const renameProblem = $derived(renameChecks.of('name', newName));
+
+  async function rename(id: string, form: HTMLFormElement | null = null) {
+    if (busy) return;
+    if (!renameChecks.check(form, { name: newName.trim() === '' ? t('form.passkeyNameMissing') : undefined }, { name: newName })) return;
     busy = true;
     failure = null;
     try {
@@ -151,10 +158,11 @@
           {#if passkey.authenticator?.icon}<img class="bridge-passkey-icon" src={passkey.authenticator.icon} alt="" width="24" height="24" data-bridge-passkey-icon />{/if}
           <div>
             {#if renaming === passkey.id}
-              <form onsubmit={(event) => { event.preventDefault(); void rename(passkey.id); }} data-bridge-passkey-rename-form>
-                <input type="text" maxlength="64" aria-label={t('passkey.rename')} bind:value={newName} disabled={busy} />
-                <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-passkey-rename-save disabled={busy || newName.trim() === ''}>{t('passkey.save')}</button>
+              <form novalidate onsubmit={(event) => { event.preventDefault(); void rename(passkey.id, event.currentTarget); }} data-bridge-passkey-rename-form>
+                <input type="text" name="name" maxlength="64" aria-label={t('passkey.rename')} bind:value={newName} disabled={busy} aria-invalid={renameProblem ? 'true' : undefined} aria-describedby={renameProblem ? 'bridge-passkey-rename-problem' : undefined} />
+                <button type="submit" class="bridge-btn bridge-btn-primary" data-bridge-passkey-rename-save disabled={busy}>{#if busy}<Spinner size={16} />{/if} {t('passkey.save')}</button>
               </form>
+              <FieldError id="bridge-passkey-rename-problem" field="name" message={renameProblem} />
             {:else}
               <strong>{passkey.name}</strong>
             {/if}

@@ -6,7 +6,9 @@
 
   Serves sign-in (also at `login`, the app's own sign-in path), sign-up, verify-email, forgot-password, set-password,
   invite, workspaces, handoff, magic-link (a sign-in link's landing), passkey-setup (a passkey setup link's landing),
-  email-change and email-revert (the email change's links, and "This wasn't me"), and callback (hosted mode's return from Bridge's page). An unknown page gets the app's own 404.
+  email-change and email-revert (the email change's links, and "This wasn't me"), callback (hosted mode's return from Bridge's page),
+  and profile (`<MyProfile>`: the signed-in person's details and Security settings, passkeys and password; signed out, sign-in
+  first and then back, TBP-1074). An app with its own profile page keeps it. An unknown page gets the app's own 404.
 
   Customising, in rungs:
     1. `--bridge-*` CSS tokens restyle the forms.
@@ -21,14 +23,15 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
-  import { readReturnTo, signInPlaceOf, signsInOnHostedPage } from '@nebulr-group/bridge-auth-core';
+  import { readReturnTo, signInPlaceOf, signsInOnHostedPage, withReturnTo } from '@nebulr-group/bridge-auth-core';
   import { getBridge } from '../../core/client.js';
   import Spinner from '../shared/Spinner.svelte';
   import { peekConfig } from '../../core/client.js';
   import type { BridgeMessages } from '../../core/config.js';
   import { translator } from '../../core/i18n.js';
   import { parseAuthPage, ROUTE_PARAM, type AuthPage } from '../../core/routes.js';
-  import { signedIn } from '../../core/stores.js';
+  import { session, signedIn } from '../../core/stores.js';
+  import MyProfile from '../profile/MyProfile.svelte';
   import AuthFormWrapper from '../shared/AuthFormWrapper.svelte';
   import SignInForm from './SignInForm.svelte';
   import SignUpForm from './SignUpForm.svelte';
@@ -79,6 +82,13 @@
       .catch(() => (onHosted = false));
   });
 
+  // The profile page signed out (TBP-1074): to sign-in, coming back here after. Once the session is known, never while it loads.
+  $effect(() => {
+    if (current !== 'profile' || $session.status === 'loading' || $signedIn) return;
+    const authBase = config?.authBase ?? '/auth';
+    void goto(withReturnTo(`${authBase}/sign-in`, `${page.url.pathname}${page.url.search}`, config?.returnToParam), { replaceState: true });
+  });
+
   function afterSwitch() {
     void goto(readReturnTo(page.url.href, config?.returnToParam) ?? config?.afterSignIn ?? '/', { invalidateAll: true });
   }
@@ -117,6 +127,12 @@
     <EmailChangeLanding kind={p} headingSnippet={pageHeading} {messages} />
   {:else if p === 'handoff'}
     <HandoffSignIn headingSnippet={pageHeading} {messages} />
+  {:else if p === 'profile'}
+    {#if $signedIn}
+      <div class="bridge-auth-profile" data-bridge-auth-profile><MyProfile {messages} /></div>
+    {:else}
+      <div class="bridge-auth-settling" data-bridge-auth-settling><Spinner size={24} /></div>
+    {/if}
   {:else if p === 'workspaces'}
     {#if $signedIn}
       <AuthFormWrapper heading={t('workspace.chooseHeading')} headingSnippet={pageHeading}>
@@ -151,6 +167,10 @@
       display: flex;
       justify-content: center;
       padding: var(--bridge-auth-page-padding, 3rem 1rem);
+    }
+    .bridge-auth-profile {
+      width: 100%;
+      max-width: var(--bridge-auth-profile-width, 40rem);
     }
   }
 </style>

@@ -5,9 +5,11 @@
 ### Added
 
 - **Leaked passwords said as they are typed.** Where a new password is chosen, on an app set to Warn (the default) or Block, a password that meets the rules is checked against public leaks a moment after the last key: on Warn one line says "This password has appeared in a data leak." and the person goes on; on Block it says to choose another, and Bridge refuses it under the field. Off checks nothing. Existing apps on Refuse are on Block; all others on Warn. Needs `@nebulr-group/bridge-auth-core` with `password.leaked`; an older one checks nothing here.
+- **A ready-made profile page.** `<BridgeAuthRoutes>` serves `/auth/profile`: `<MyProfile>` with its Security settings (two-step verification, passkeys, change or set the password). Signed out, the person signs in first and comes back to it. An app with its own profile page is not changed (TBP-1074).
 
 ### Fixed
 
+- **Passkeys and password explain themselves.** The passkey name field is labelled ("Name this passkey (e.g. Work laptop)"); when this device already has a passkey, the button reads "Add a passkey on another device or security key" and says what to do, under the button. Someone with no password sees "Set a password" by an emailed link instead of "Change password" with a current-password field (TBP-1075).
 - **Enter always signs in (TBP-1103).** The sign-in, sign-up, forgot-password, code, set-password, change-password and hand-off forms never grey out their submit button while a field looks empty: a browser that fills saved details in by itself (Chrome, as the page loads) does not tell the page until a key is pressed, so Enter did nothing. Each form now reads its fields when it is sent. A passkey autofill wait starts once per page, and a sign-in form that goes away no longer ends the wait of the one that replaced it.
 - **The terms line where a provider makes the account (TBP-1081).** When a sign-in with Google (or another provider) finds no account, `SignInForm` offers "Create an account with Google"; that button makes an account, so it now shows the app's terms line under it, as `SignUpForm` does, and Bridge records the acceptance as for any sign-up. No new names.
 

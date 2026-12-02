@@ -19,6 +19,10 @@ The stylesheet provides two layers:
 
 All of it sits in a CSS cascade layer named `bridge`, so your own CSS wins over it (see [Your CSS wins](#your-css-wins)).
 
+On the sign-in pages the visual defaults are a look that is decent in any app: one heading size, labels and links a step heavier than the text, fields at your body's text size, and every way to sign in (password, passkey, email code or link, providers) as a full-width button of one height (44 px) with a border and an icon. The hosted page draws the same. It follows your app wherever you set something: your font and text size, the `--bridge-*` tokens below, and any CSS of your own.
+
+**Switching it off.** Leave out the import and every component renders as plain HTML with its class names and data attributes ([Headless usage](#headless-usage)). To keep the stylesheet but drop the card look of the person's own settings, put `data-bridge-plain` on them or on a wrapper.
+
 ## Matching your app's look
 
 Take these steps in order, and stop as soon as Bridge looks like the rest of your app:

@@ -812,6 +812,7 @@
         {#if passkeyButton}
           <div class="bridge-sso-row">
             <button type="button" class="bridge-btn {emailFormShown ? 'bridge-btn-secondary' : 'bridge-btn-primary'} bridge-sso-btn" data-bridge-passkey-sign-in onclick={signInWithPasskey} disabled={loading}>
+              <svg class="bridge-way-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2.5 2.5"/></svg>
               {t('passkey.signIn')}
             </button>
           </div>
@@ -819,6 +820,7 @@
         {#if linkButton}
           <div class="bridge-sso-row">
             <button type="button" class="bridge-btn bridge-btn-secondary bridge-sso-btn" data-bridge-magic-link-send onclick={sendLink} disabled={loading || !email.trim()}>
+              <svg class="bridge-way-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
               {codeOffered ? t('magicLink.sendCode') : t('magicLink.send')}
             </button>
           </div>

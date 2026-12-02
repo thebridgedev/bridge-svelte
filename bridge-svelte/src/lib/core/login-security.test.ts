@@ -82,7 +82,7 @@ describe('the invisible bot check (TBP-83)', () => {
 
 	it('runs on the sign-up form of one\'s own only: never on an invite, social or company sign-in', () => {
 		const signUp = sourceOf('auth/SignUpForm.svelte');
-		expect(signUp).toMatch(/const botCheck = \$derived\(invite \? undefined : options\?\.botCheck\)/);
+		expect(signUp).toMatch(/const botCheck = \$derived\(invite \|\| preview !== undefined \? undefined : options\?\.botCheck\)/);
 		expect(signUp).toMatch(/\{#if botCheck !== undefined\}\s*<BotCheck/);
 		expect(signUp).toMatch(/turnstileToken/);
 		for (const name of ['auth/SocialButtons.svelte', 'auth/SignInForm.svelte', 'auth/HostedSignIn.svelte', 'auth/InviteLanding.svelte']) {

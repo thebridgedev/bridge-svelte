@@ -86,6 +86,12 @@
     /** Replaces the sign-up line under the form. */
     footer?: Snippet;
     messages?: BridgeMessages;
+    /**
+     * Draws the form for these sign-in options (as `signIn.options()` answers them) and asks Bridge for nothing: no
+     * options, no passkey wait, no provider return. A picture of the form, such as a dashboard's preview of the sign-in
+     * page; put it where nobody can use it (`inert`). @default none: the form asks Bridge for the app's options
+     */
+    preview?: SignInOptions;
   }
 
   let {
@@ -101,6 +107,7 @@
     onError,
     footer,
     messages,
+    preview = undefined,
     class: className,
     style,
     ...rest
@@ -205,6 +212,12 @@
   }
 
   onMount(() => {
+    // A preview (TBP-1083): the given options, the passkey button where they offer passkeys, and nothing asked or started.
+    if (preview !== undefined) {
+      options = preview;
+      passkeySupported = preview.methods.includes('passkeys');
+      return;
+    }
     // Why the last session ended: told by the client as it happened, or read from the session on a fresh page.
     const now = get(session);
     const ended = takeEndedReason() ?? (now.status === 'signed-out' ? now.reason : null);

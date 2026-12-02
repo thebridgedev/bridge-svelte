@@ -5,6 +5,7 @@
 ### Fixed
 
 - **Enter always signs in (TBP-1103).** The sign-in, sign-up, forgot-password, code, set-password, change-password and hand-off forms never grey out their submit button while a field looks empty: a browser that fills saved details in by itself (Chrome, as the page loads) does not tell the page until a key is pressed, so Enter did nothing. Each form now reads its fields when it is sent. A passkey autofill wait starts once per page, and a sign-in form that goes away no longer ends the wait of the one that replaced it.
+- **The terms line where a provider makes the account (TBP-1081).** When a sign-in with Google (or another provider) finds no account, `SignInForm` offers "Create an account with Google"; that button makes an account, so it now shows the app's terms line under it, as `SignUpForm` does, and Bridge records the acceptance as for any sign-up. No new names.
 
 ### Changed
 

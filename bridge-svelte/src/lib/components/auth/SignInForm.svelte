@@ -63,6 +63,7 @@
   import { holdSignInPage as holdForLeak } from '../../core/sign-in-hold.js';
   import EmailCodeScreen from './EmailCodeScreen.svelte';
   import PasskeyOffer from './PasskeyOffer.svelte';
+  import TermsNotice from '../shared/TermsNotice.svelte';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** Heading on the credentials step. @default the shared "Log in to your account" copy; `null` for none */
@@ -809,6 +810,8 @@
         {#if noAccountWith !== null && options?.signUp !== false && !linkSent && !setupLinkSent}
           <div data-bridge-social-create>
             <SocialButtons providers={[noAccountWith]} intent="sign-up" disabled={loading} label={(name) => t('social.createAccount', { provider: name })} onError={(message, error) => { failure = message; onError?.(error); }} {messages} />
+            <!-- This button makes an account, so it is a sign-up (owner, 2 Dec, TBP-1081): the app's terms line, as on the sign-up form. -->
+            <TermsNotice notice={options?.signUpNotice} appName={options?.app.name} {messages} />
           </div>
         {/if}
         {#if companyButton}

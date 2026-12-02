@@ -14,19 +14,22 @@
     heading: string | null;
     headingSnippet?: Snippet;
     label: string;
+    /** The line above the button: what pressing it does. "Press the button below to go on." unless given (TBP-1087). */
+    description?: string;
     busy?: boolean;
     onconfirm: () => void;
     messages?: BridgeMessages;
     [rest: string]: unknown;
   }
 
-  let { heading, headingSnippet, label, busy = false, onconfirm, messages, ...rest }: Props = $props();
+  let { heading, headingSnippet, label, description = undefined, busy = false, onconfirm, messages, ...rest }: Props = $props();
   const t = $derived(translator(messages));
 </script>
 
 <NoReferrer />
 <AuthFormWrapper {heading} {headingSnippet} data-bridge-link="confirm" {...rest}>
-  <p>{t('link.press')}</p>
+  <!-- A line apart from the button below it (TBP-1087): the step description's own space. -->
+  <p class="bridge-step-desc" data-bridge-link-description>{description ?? t('link.press')}</p>
   <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-link-confirm disabled={busy} onclick={onconfirm}>
     {#if busy}<Spinner size={16} />{/if}
     {label}

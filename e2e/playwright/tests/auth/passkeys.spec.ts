@@ -62,12 +62,15 @@ async function passkeyApp(issuer: TestIssuer): Promise<Person> {
 	return anna;
 }
 
-/** Asks for a passkey setup link from the sign-in page, as a person who has none would, and answers its token. */
+/**
+ * Asks for a passkey setup link on this device and answers its token. The sign-in form no longer offers the link (owner,
+ * 2 Dec 2026, TBP-1054), so it is asked headless, as an app may still do with `passkeys.setupLink.request`.
+ */
 async function requestSetupLink(page: Page, issuer: TestIssuer, email: string): Promise<string> {
-	await page.goto('/auth/sign-in');
-	await page.locator('#login-email').fill(email);
-	await page.locator('[data-bridge-passkey-setup-link]').click();
-	await expect(page.getByText('a link to set up a passkey is on its way')).toBeVisible();
+	await page.goto('/headless');
+	await page.getByTestId('headless-form').locator('input[name="email"]').fill(email);
+	await page.getByTestId('headless-passkey-setup-link').click();
+	await expect(page.getByTestId('headless-setup-sent')).toContainText('a link to set up a passkey is on its way');
 	return issuer.lastLink(email, 'passkey-setup');
 }
 
@@ -97,7 +100,7 @@ test.describe('passkeys in every browser (TBP-59)', () => {
 		await other.close();
 	});
 
-	test('the passkey button is offered next to the password, and closing the dialog returns to the form with a short note and the setup link', async ({ page, issuer }) => {
+	test('the passkey button is offered next to the password, with no setup link (TBP-1054), and closing the dialog returns to the form with a short note', async ({ page, issuer }) => {
 		await passkeyApp(issuer);
 		await closedDialogs(page);
 		await page.goto('/auth/sign-in');
@@ -106,10 +109,11 @@ test.describe('passkeys in every browser (TBP-59)', () => {
 		await expect(page.locator('#login-email')).toHaveAttribute('autocomplete', 'username webauthn');
 		await button.click();
 		await expect(page.getByText('No passkey was used. Try again, or sign in another way.')).toBeVisible();
-		// No dead end: the password, the button and the setup link are all still there.
+		// No dead end: the password and the button are still there. The form offers no setup link (owner, 2 Dec 2026, TBP-1054).
 		await expect(page.locator('#login-password')).toBeVisible();
 		await expect(button).toBeEnabled();
-		await expect(page.locator('[data-bridge-passkey-setup-link]')).toBeVisible();
+		await expect(page.locator('[data-bridge-passkey-setup-link]')).toHaveCount(0);
+		await expect(page.getByText('Email me a link to set up a passkey')).toHaveCount(0);
 		expect(await dialogs(page)).toBe(1);
 	});
 

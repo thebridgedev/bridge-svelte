@@ -175,7 +175,6 @@
   let passkeySupported = $state(false);
   /** Signed in: a passkey is offered before going on, when Bridge says so (TBP-536). */
   let offering = $state(false);
-  let setupLinkSent = $state(false);
   const passkeysOffered = $derived(passkeySupported && options !== null && options.methods.includes('passkeys'));
   const passkeyHandOverTo = (error: unknown) => passkeyHandOver(error);
   const emailAutocomplete = $derived(passkeysOffered ? 'username webauthn' : 'username');
@@ -309,21 +308,6 @@
         notice = t('passkey.handover');
         location.assign(options.signIn.url);
       } else fail(error);
-    } finally {
-      loading = false;
-    }
-  }
-
-  /** Emails a link to set up a passkey on this device. The answer is the same whether or not the address has an account. */
-  async function sendSetupLink() {
-    if (loading || !email.trim()) return;
-    failure = null;
-    loading = true;
-    try {
-      await getBridge().passkeys.setupLink.request(email.trim());
-      setupLinkSent = true;
-    } catch (error) {
-      fail(error);
     } finally {
       loading = false;
     }
@@ -557,13 +541,13 @@
   const workspaceCode = $derived(second !== null && (second as { readonly reason?: unknown }).reason === 'workspace_code');
 
   // TBP-996: what the credentials step shows after its email form, and whether the one "or" sits between them.
-  const stepOpen = $derived(!linkSent && !setupLinkSent && !ssoMode);
+  const stepOpen = $derived(!linkSent && !ssoMode);
   const emailFormShown = $derived(stepOpen && (passwordOffered || linkOffered));
   const passkeyButton = $derived(stepOpen && passkeysOffered);
   const linkButton = $derived(stepOpen && passwordOffered && linkOffered);
   const companyButton = $derived(stepOpen && companyOffered);
   const socialButtons = $derived(stepOpen && social.length > 0);
-  const buttonsShown = $derived(passkeyButton || linkButton || companyButton || socialButtons || (noAccountWith !== null && options?.signUp !== false && !linkSent && !setupLinkSent));
+  const buttonsShown = $derived(passkeyButton || linkButton || companyButton || socialButtons || (noAccountWith !== null && options?.signUp !== false && !linkSent));
 </script>
 
 {#if offering}
@@ -723,8 +707,6 @@
           <button type="button" class="bridge-link" data-bridge-sso-back onclick={() => { ssoMode = false; failure = null; checks.clear(); }}>{t('company.back')}</button>
         </div>
       </form>
-    {:else if setupLinkSent}
-      <Alert variant="info">{t('passkey.setupLinkSent')}</Alert>
     {:else if linkSent}
       <Alert variant="info">{t('magicLink.sent')}</Alert>
     {:else if passwordOffered}
@@ -819,9 +801,6 @@
             <button type="button" class="bridge-btn {emailFormShown ? 'bridge-btn-secondary' : 'bridge-btn-primary'} bridge-sso-btn" data-bridge-passkey-sign-in onclick={signInWithPasskey} disabled={loading}>
               {t('passkey.signIn')}
             </button>
-            <div class="bridge-forgot-row">
-              <button type="button" class="bridge-link" data-bridge-passkey-setup-link onclick={sendSetupLink} disabled={loading || !email.trim()}>{t('passkey.setupLinkSend')}</button>
-            </div>
           </div>
         {/if}
         {#if linkButton}
@@ -831,7 +810,7 @@
             </button>
           </div>
         {/if}
-        {#if noAccountWith !== null && options?.signUp !== false && !linkSent && !setupLinkSent}
+        {#if noAccountWith !== null && options?.signUp !== false && !linkSent}
           <div data-bridge-social-create>
             <SocialButtons providers={[noAccountWith]} intent="sign-up" disabled={loading} label={(name) => t('social.createAccount', { provider: name })} onError={(message, error) => { failure = message; onError?.(error); }} {messages} />
             <!-- This button makes an account, so it is a sign-up (owner, 2 Dec, TBP-1081): the app's terms line, as on the sign-up form. -->

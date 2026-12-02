@@ -1,21 +1,19 @@
 import { expect, test } from '../support/fixtures';
-import { addVirtualAuthenticator, openHostedSignIn, stageApp } from '../support/hosted';
+import { addVirtualAuthenticator, fillCredentials, openHostedSignIn } from '../support/hosted';
 
-// H05 on stage: a passkey is made through the emailed set-up link, then used to sign in, with a Chromium virtual authenticator.
+// H05 on stage: a passkey is made where the hosted page offers one after a password sign-in (TBP-536; the form has no emailed
+// set-up link since TBP-1054), then used to sign in, with a Chromium virtual authenticator.
 test.describe('hosted passkey', () => {
-	test('set up from the emailed link, then sign in with it from a clean browser', async ({ page, context, browser, issuer, person }) => {
+	test('made when offered after a password sign-in, then sign in with it from a clean browser', async ({ page, context, browser, person }) => {
 		const device = await addVirtualAuthenticator(context, page);
 		await openHostedSignIn(page);
-		await page.locator('#login-email').fill(person.email);
-		const setup = page.locator('[data-bridge-passkey-setup-link]');
-		await expect(setup, 'the app offers passkeys').toBeVisible();
-		await setup.click();
-		const token = await issuer.lastLink(person.email, 'passkey-setup');
+		await expect(page.locator('[data-bridge-passkey-sign-in]'), 'the app offers passkeys').toBeVisible();
+		await expect(page.locator('[data-bridge-passkey-setup-link]'), 'no setup link on the sign-in form (TBP-1054)').toHaveCount(0);
+		await fillCredentials(page, person.email, person.password);
 
 		// The same tab, so the virtual authenticator holds the passkey made here.
-		await page.goto(`${stageApp().app.hostedSignIn}#bridge=passkey-setup&token=${token}`);
-		await page.locator('[data-bridge-passkey-create]').click();
-		// The set-up signs the person in, on Bridge's page or back in the demo.
+		await page.locator('[data-bridge-passkey-offer-create]').click();
+		// Making it goes on, signed in, on Bridge's page or back in the demo.
 		await expect(page.locator('[data-sign-in-state="signed-in"], [data-testid="home-signed-in"]').first()).toContainText(person.email);
 		const credentials = await device.credentials();
 		expect(credentials).toHaveLength(1);

@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.24] - 2026-12-03
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.21 (a remembered device at passkey, social and company sign-ins, TBP-1144).
+
+### Fixed
+
+- **Two-step follows its ways.** In the security settings, adding the first second-step way turns two-step on, and with none set up the section says to add one (TBP-1143).
+- **One Password section.** Set a password when there is none; Change, the emailed link and Remove when there is one (TBP-1141).
+- **Code boxes.** The first box has the cursor, a refused code is said under the boxes, and the next code can be typed at once, in every code entry (TBP-1142).
+- **The passkey offer's links.** "Not now" and "Don't ask again" stand apart, a dot between them, each a 44 px tap target (TBP-1129).
+
 ## [1.0.0-alpha.23] - 2026-12-03
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.20 (fixes round 1: the activity flag and filters, TBP-1098; a server says its packages, TBP-1048; the password strength meter switch, TBP-1086; leaked passwords, TBP-1046).

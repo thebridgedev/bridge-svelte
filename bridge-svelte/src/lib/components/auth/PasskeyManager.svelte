@@ -20,6 +20,7 @@
   import Spinner from '../shared/Spinner.svelte';
   import FieldError from '../shared/FieldError.svelte';
   import { FieldChecks } from '../../core/field-checks.svelte.js';
+  import PasswordRemoval from './PasswordRemoval.svelte';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** Heading above the list. @default "Passkeys"; `null` for none */
@@ -30,9 +31,14 @@
     messages?: BridgeMessages;
     /** The language to show in. @default the app's */
     locale?: string | null;
+    /**
+     * The person's password row below the passkeys: whether they have one, and removing it where they may. @default true;
+     * false where the page has its own Password section (My profile, TBP-1141).
+     */
+    showPassword?: boolean;
   }
 
-  let { heading = undefined, onChange, onError, messages, locale = undefined, class: className, ...rest }: Props = $props();
+  let { heading = undefined, onChange, onError, messages, locale = undefined, showPassword = true, class: className, ...rest }: Props = $props();
 
   const t = $derived(translator(messages, locale));
   let passkeys = $state<PasskeyInfo[] | null>(null);
@@ -48,7 +54,6 @@
   let renaming = $state<string | null>(null);
   /** The person's password (TBP-862): whether they have one and may remove it, and the removal asked to be confirmed. */
   let password = $state<{ set: boolean; removable: boolean; why?: string } | null>(null);
-  let confirmingRemoval = $state(false);
   let passwordNotice = $state<string | null>(null);
   let newName = $state('');
 
@@ -69,21 +74,9 @@
     password = await getBridge().passkeys.passwordState().catch(() => null);
   }
 
-  async function removePassword() {
-    if (busy) return;
-    busy = true;
-    failure = null;
-    try {
-      await getBridge().passkeys.removePassword();
-      confirmingRemoval = false;
-      passwordNotice = t('password.removed');
-      await load();
-    } catch (error) {
-      if (isBridgeError(error, 'conflict') && error.code === 'no_passkey') failure = t('password.removeNeedsPasskey');
-      else fail(error);
-    } finally {
-      busy = false;
-    }
+  async function passwordRemoved() {
+    passwordNotice = t('password.removed');
+    await load().catch(fail);
   }
 
   onMount(async () => {
@@ -208,25 +201,14 @@
   {:else}
     <p>{t('passkey.unsupported')}</p>
   {/if}
-  {#if password !== null}
+  {#if showPassword && password !== null}
     <div class="bridge-password-row" data-bridge-password-row={password.set ? 'set' : 'none'}>
       <h4>{t('password.rowHeading')}</h4>
       {#if passwordNotice}<Alert variant="success">{passwordNotice}</Alert>{/if}
       {#if !password.set}
         {#if !passwordNotice}<p>{t('password.none')}</p>{/if}
-      {:else if confirmingRemoval}
-        <p data-bridge-password-remove-confirm>{t('password.removeConfirm')}</p>
-        <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-password-remove-yes onclick={removePassword} disabled={busy}>{#if busy}<Spinner size={16} />{/if} {t('password.remove')}</button>
-        <button type="button" class="bridge-link" onclick={() => (confirmingRemoval = false)} disabled={busy}>{t('passkey.offerLater')}</button>
       {:else}
-        <p>{t('password.rowText')}</p>
-        {#if password.removable}
-          <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-password-remove onclick={() => (confirmingRemoval = true)} disabled={busy}>{t('password.remove')}</button>
-        {:else if password.why === 'no_passkey'}
-          <p class="bridge-passkey-meta" data-bridge-password-needs-passkey>{t('password.removeNeedsPasskey')}</p>
-        {:else if password.why === 'address_not_proven'}
-          <p class="bridge-passkey-meta" data-bridge-password-needs-email>{t('password.removeNeedsEmail')}</p>
-        {/if}
+        <PasswordRemoval {password} {messages} {locale} {onError} onRemoved={passwordRemoved} />
       {/if}
     </div>
   {/if}

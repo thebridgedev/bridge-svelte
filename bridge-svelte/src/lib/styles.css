@@ -1413,6 +1413,15 @@
     font-weight: var(--bridge-font-weight-heading, 600);
   }
 
+  /* TBP-1141: removing the password sits under the emailed link, in the same Password section. */
+  .bridge-profile-setting .bridge-password-removal {
+    margin-top: 0.75rem;
+  }
+
+  .bridge-profile-setting .bridge-change-password {
+    margin-bottom: 1.25rem;
+  }
+
   .bridge-profile-setting [data-bridge-passkeys] h3 {
     margin: 0 0 0.5rem;
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));

@@ -58,6 +58,8 @@
   function fail(error: unknown) {
     if (isBridgeError(error, 'cancelled')) return;
     if (isBridgeError(error) && error.code === 'set_up_first') failure = t('security.setUpFirst');
+    // TBP-1143: the last way, where two-step verification is required, stays; the reason, plainly.
+    else if (isBridgeError(error) && error.code === 'second_step_required') failure = t('security.requiredHere');
     else if (isBridgeError(error) && (error.code === 'wrong_code' || error.code === 'code_expired')) failure = codeErrorMessage(error, t);
     else failure = errorMessage(error, t);
     onError?.(error);
@@ -176,13 +178,18 @@
     <h4>{t('recovery.heading')}</h4>
     <RecoveryCodes {codes} {t} onDone={() => (codes = null)} doneLabel={t('action.done')} />
   {:else}
-    <!-- TBP-999: the status and its switch on one row, as the dashboard's settings put a setting and its control. -->
+    <!-- TBP-999: the status and its switch on one row, as the dashboard's settings put a setting and its control.
+         TBP-1143: adding the first way turns it on and removing the last turns it off, so there is no separate switch while
+         a way is set up. The switch stays only to stop email codes (nothing to remove), and to turn it on for a way set up
+         before adding turned it on. -->
+    {@const noWay = !status.on && !status.setUp}
+    {@const switchable = status.requiredIn !== 'all' && (status.self ? !status.setUp : status.setUp)}
     <div class="bridge-security-row bridge-security-status-row">
       <p data-bridge-security-status={status.on ? 'on' : 'off'}>
-        {status.on ? t('security.statusOn') : t('security.statusOff')}
+        {status.on ? t('security.statusOn') : noWay ? t('security.statusOffAddWay') : t('security.statusOff')}
         {#if status.requiredIn === 'all'}<span class="bridge-security-meta"> {t('security.required')}</span>{/if}
       </p>
-      {#if status.requiredIn !== 'all'}
+      {#if switchable}
         <button type="button" class="bridge-btn {status.self ? 'bridge-btn-secondary' : 'bridge-btn-primary'}" data-bridge-security-turn={status.self ? 'off' : 'on'} onclick={() => turn(!status?.self)} disabled={busy}>
           {status.self ? t('security.turnOff') : t('security.turnOn')}
         </button>
@@ -190,8 +197,8 @@
     </div>
     <p class="bridge-security-meta" data-bridge-security-strongest>{t('security.strongest')}</p>
 
-    <ul class="bridge-security-ways">
-      {#each status.methods as way (way.method)}
+    <ul class="bridge-security-ways" hidden={noWay}>
+      {#each noWay ? [] : status.methods as way (way.method)}
         <li data-bridge-security-way={way.method}>
           <div>
             <strong>{t(WAY_KEYS[way.method])}</strong>
@@ -246,6 +253,9 @@
             </div>
             <button type="submit" class="bridge-btn bridge-btn-secondary" disabled={busy}>{#if phoneSending}<Spinner size={16} />{/if} {t('security.addPhone')}</button>
           </form>
+        {/if}
+        {#if noWay && status.allowed.includes('email')}
+          <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-security-add="email" onclick={() => turn(true)} disabled={busy}>{t('security.useEmail')}</button>
         {/if}
       </div>
     {/if}

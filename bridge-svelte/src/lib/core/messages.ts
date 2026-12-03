@@ -3644,7 +3644,7 @@ const es: PluginMessages = {
 	'security.devicesForgotten': "Tus dispositivos recordados volverán a pedir el segundo paso.",
 	'security.setUpFirst': "Configura primero una app de autenticación o un teléfono.",
 	'security.statusOffAddWay': "La verificación en dos pasos está desactivada. Añade una forma de recibir los códigos.",
-	'security.useEmail': "Recibir los códigos por correo",
+	'security.useEmail': "Recibir los códigos por correo electrónico",
 	'security.requiredHere': "La verificación en dos pasos es obligatoria para ti, así que no puedes quitar tu última forma de recibir los códigos. Añade otra forma primero.",
 	'security.confirm': "Confirmar",
 	'security.cancel': "Cancelar",

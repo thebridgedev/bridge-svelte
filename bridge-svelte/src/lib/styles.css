@@ -1377,6 +1377,11 @@
     box-shadow: none;
   }
 
+  /* Connected tools' card shows only while the list does: a server that does not say which sessions are tools shows none (TBP-1148). */
+  .bridge-profile-tools:not(:has([data-bridge-connected-tools])) {
+    display: none;
+  }
+
   .bridge-profile-section-title {
     margin: 0 0 1rem;
     font-size: var(--bridge-text-base, 1rem);

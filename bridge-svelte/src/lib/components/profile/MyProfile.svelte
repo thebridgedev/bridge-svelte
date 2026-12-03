@@ -18,6 +18,13 @@
   Security settings: two-step verification and changing the password (the
   ready-made `<SecuritySettings>`), the emailed password link and passkeys;
   `securityExtra` adds more below them.
+
+  Connected tools: the AI assistants and command-line tools signed in to
+  their account, each with Disconnect (the ready-made `<ConnectedTools>`).
+
+  Remove my user (TBP-1148): the person removes their own user from the
+  workspace they are signed in to, and only that one; their other workspaces
+  stay. The workspace's only Owner is refused.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -27,11 +34,13 @@
   import type { BridgeMessages } from '../../core/config.js';
   import { errorMessage, setUserLocale, translator } from '../../core/i18n.js';
   import { detailsChange, formOf, isProfileLanguage, PROFILE_LANGUAGES, saveDetails, shownFields, type DetailsForm } from '../../core/profile.js';
-  import { me } from '../../core/stores.js';
+  import { me, workspace } from '../../core/stores.js';
+  import ConnectedTools from '../auth/ConnectedTools.svelte';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
   import { focusFirstProblem, looksLikeEmail, numbersOnly, showPressed } from '../../core/form-check.js';
   import EmailSettings from './EmailSettings.svelte';
+  import LeaveWorkspace from './LeaveWorkspace.svelte';
   import SecuritySettings from './SecuritySettings.svelte';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
@@ -80,6 +89,8 @@
   let problems = $state<Record<string, string>>({});
 
   const fields = $derived(base === null ? [] : shownFields(base));
+  /** The workspace the person is signed in to, named from their profile while the workspace list loads. */
+  const here = $derived($workspace === null ? null : { id: $workspace.id, name: $workspace.name ?? base?.workspaces.find((each) => each.id === $workspace?.id)?.name ?? null });
   const change = $derived(base === null ? {} : detailsChange(base, form, { names, phone }));
   const dirty = $derived(Object.keys(change).length > 0);
 
@@ -309,6 +320,15 @@
 
     {#if showSecurity}
       <SecuritySettings email={base.email} locale={language} extra={securityExtra} {messages} {onError} />
+    {/if}
+
+    <section class="bridge-profile-section bridge-profile-tools" data-bridge-profile-tools>
+      <h4 class="bridge-profile-section-title">{t('tools.heading')}</h4>
+      <ConnectedTools heading={null} {messages} {onError} />
+    </section>
+
+    {#if here !== null}
+      <LeaveWorkspace workspace={here} {t} {onError} />
     {/if}
   {/if}
 </div>

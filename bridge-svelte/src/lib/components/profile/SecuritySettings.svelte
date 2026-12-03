@@ -1,8 +1,9 @@
 <!--
-  Security settings, the second part of My profile: two-step verification and
-  changing the password while signed in (the ready-made `<SecuritySettings>`,
-  TBP-848/869), a link to set a new password for someone who does not know
-  the current one, and passkeys, when the app offers them (`<PasskeyManager>`).
+  Security settings, the second part of My profile: two-step verification (the
+  ready-made `<SecuritySettings>`, TBP-848/869), one Password section (TBP-1141):
+  with no password, "Set a password" by an emailed link; with one, changing it,
+  a link for someone who does not know the current one, and removing it where
+  they may; and passkeys, when the app offers them (`<PasskeyManager>`).
   Every change wants a recent sign-in: when Bridge says the sign-in is too
   old, the "confirm it is you" dialog asks for it, then the change goes on.
   Changing the password also asks for the current one.
@@ -19,6 +20,8 @@
   import { errorMessage, translator } from '../../core/i18n.js';
   import PasskeyManager from '../auth/PasskeyManager.svelte';
   import TwoStepAndPassword from '../auth/SecuritySettings.svelte';
+  import ChangePassword from '../auth/ChangePassword.svelte';
+  import PasswordRemoval from '../auth/PasswordRemoval.svelte';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
 
@@ -39,6 +42,10 @@
   let methods = $state<readonly string[] | null>(null);
   /** Whether the person has a password (TBP-1075): without one, "Set a password" by an emailed link, not "Change password". Null: not known (an older server), as before. */
   let passwordSet = $state<boolean | null>(null);
+  /** Whether it may be removed now, and why not (TBP-862), for the one Password section (TBP-1141). */
+  let passwordState = $state<{ set: boolean; removable: boolean; why?: string } | null>(null);
+  /** Said once the password was removed here. */
+  let removed = $state(false);
   let sending = $state(false);
   let sent = $state(false);
   let failure = $state<string | null>(null);
@@ -53,10 +60,20 @@
     getBridge()
       .passkeys.passwordState()
       .then(
-        (state) => (passwordSet = state.set),
+        (state) => {
+          passwordSet = state.set;
+          passwordState = state;
+        },
         () => (passwordSet = null),
       );
   });
+
+  function passwordRemoved() {
+    removed = true;
+    sent = false;
+    passwordSet = false;
+    passwordState = passwordState === null ? null : { ...passwordState, set: false, removable: false };
+  }
 
   async function sendPasswordLink() {
     if (sending) return;
@@ -81,11 +98,12 @@
   {:else}
     <div class="bridge-profile-setting" data-bridge-profile-two-step>
       <h5>{t('security.heading')}</h5>
-      <TwoStepAndPassword heading={null} showPassword={methods.includes('password') && passwordSet !== false} {messages} {onError} />
+      <TwoStepAndPassword heading={null} showPassword={false} {messages} {onError} />
     </div>
     {#if methods.includes('password') && passwordSet === false}
       <div class="bridge-profile-setting" data-bridge-profile-password="none">
         <h5>{t('password.rowHeading')}</h5>
+        {#if removed && !sent}<Alert variant="success" data-bridge-password-removed>{t('password.removed')}</Alert>{/if}
         {#if sent}
           <Alert variant="success" data-bridge-profile-password-sent>{t('profile.password.setSent', { email })}</Alert>
         {:else}
@@ -98,6 +116,8 @@
       </div>
     {:else if methods.includes('password')}
       <div class="bridge-profile-setting" data-bridge-profile-password>
+        <h5>{t('password.rowHeading')}</h5>
+        <ChangePassword heading={null} {messages} {onError} />
         {#if failure}<Alert variant="error">{failure}</Alert>{/if}
         {#if sent}
           <Alert variant="success" data-bridge-profile-password-sent>{t('profile.password.sent', { email })}</Alert>
@@ -107,11 +127,14 @@
             {#if sending}<Spinner size={16} />{/if} {t('profile.password.send')}
           </button>
         {/if}
+        {#if passwordState?.set}
+          <PasswordRemoval password={passwordState} brief textClass="bridge-profile-hint" {messages} {locale} {onError} onRemoved={passwordRemoved} />
+        {/if}
       </div>
     {/if}
     {#if methods.includes('passkeys')}
       <div class="bridge-profile-setting" data-bridge-passkeys-setting>
-        <PasskeyManager {locale} {messages} {onError} />
+        <PasskeyManager showPassword={false} {locale} {messages} {onError} />
       </div>
     {/if}
   {/if}

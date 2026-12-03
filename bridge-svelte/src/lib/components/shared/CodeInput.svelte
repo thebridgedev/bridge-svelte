@@ -2,10 +2,13 @@
   A six-digit code field: one input, drawn as six boxes. It takes digits only (`inputmode="numeric"`), offers the
   code from a text message or email in the keyboard's suggestions (`autocomplete="one-time-code"`), and keeps the digits
   of a pasted code ("123 456", "Your code: 123456"). Screen readers hear one field with its label. `onComplete` runs
-  once all six digits are in.
+  once all six digits are in. The first box has the cursor as soon as the field shows (TBP-1142); a new `error` (a wrong
+  or expired code, which the form says right under the boxes) empties them and puts the cursor back in the first, so
+  the next code is typed or pasted straight away.
 -->
 <script lang="ts">
   import type { HTMLInputAttributes } from 'svelte/elements';
+  import { tick } from 'svelte';
   import { codeDigits } from '../../core/code-input.js';
 
   interface Props extends Omit<HTMLInputAttributes, 'value' | 'type'> {
@@ -19,10 +22,42 @@
     invalid?: boolean;
     /** The id of the message that explains the field, such as the error. */
     describedBy?: string;
+    /** The refusal of the code typed, which the form says under the boxes: each new one empties them and focuses the first. */
+    error?: string | null;
+    /** Put the cursor in the first box when the field shows. @default true */
+    focusOnShow?: boolean;
     onComplete?: (code: string) => void;
   }
 
-  let { value = $bindable(''), label, id = 'bridge-code', length = 6, disabled = false, invalid = false, describedBy = undefined, onComplete, class: className, ...rest }: Props = $props();
+  let { value = $bindable(''), label, id = 'bridge-code', length = 6, disabled = false, invalid = false, describedBy = undefined, error = null, focusOnShow = true, onComplete, class: className, ...rest }: Props = $props();
+
+  let input = $state<HTMLInputElement | null>(null);
+  /** The refusal the boxes were last emptied for: the same one, still shown, empties nothing again. */
+  let answered: string | null = null;
+
+  /** Whether the field has had the cursor since it showed: given once, the first time it may take it. */
+  let shown = false;
+
+  // The form is often busy while the boxes appear (its answer is still coming), and a disabled field cannot take the cursor:
+  // it is given the first time the field is enabled.
+  $effect(() => {
+    if (!focusOnShow || shown || disabled || input === null) return;
+    shown = true;
+    void tick().then(() => input?.focus());
+  });
+
+  $effect(() => {
+    const refused = error ?? null;
+    if (refused === null) {
+      answered = null;
+      return;
+    }
+    // While the form is busy the field is disabled and cannot take the cursor: this runs again when it is not.
+    if (disabled || refused === answered) return;
+    answered = refused;
+    value = '';
+    void tick().then(() => input?.focus());
+  });
 
   function take(next: string) {
     const digits = codeDigits(next, length);
@@ -36,6 +71,7 @@
   <label for={id}>{label}</label>
   <div class="bridge-code-boxes" style="--bridge-code-length: {length}">
     <input
+      bind:this={input}
       {id}
       type="text"
       inputmode="numeric"

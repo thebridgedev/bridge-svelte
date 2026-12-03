@@ -42,6 +42,8 @@
   let passwords = $state(false);
   let busy = $state(false);
   let failure = $state<string | null>(null);
+  /** A wrong or expired code while adding a way: said under the code boxes, not at the top (TBP-1142). */
+  let codeFailure = $state<string | null>(null);
   let notice = $state<string | null>(null);
   /** What is being added now: the authenticator app (its QR code and key), or a phone (its number, then its code). */
   let adding = $state<{ kind: 'totp'; secret: string; uri: string } | { kind: 'phone'; sent: boolean; phone: string } | null>(null);
@@ -58,7 +60,12 @@
   function fail(error: unknown) {
     if (isBridgeError(error, 'cancelled')) return;
     if (isBridgeError(error) && error.code === 'set_up_first') failure = t('security.setUpFirst');
-    else if (isBridgeError(error) && (error.code === 'wrong_code' || error.code === 'code_expired')) failure = codeErrorMessage(error, t);
+    // TBP-1143: the last way, where two-step verification is required, stays; the reason, plainly.
+    else if (isBridgeError(error) && error.code === 'second_step_required') failure = t('security.requiredHere');
+    else if (isBridgeError(error) && (error.code === 'wrong_code' || error.code === 'code_expired')) {
+      if (adding !== null) codeFailure = codeErrorMessage(error, t);
+      else failure = codeErrorMessage(error, t);
+    }
     else failure = errorMessage(error, t);
     onError?.(error);
   }
@@ -72,6 +79,7 @@
     if (busy) return;
     busy = true;
     failure = null;
+    codeFailure = null;
     notice = null;
     try {
       await action();
@@ -176,13 +184,18 @@
     <h4>{t('recovery.heading')}</h4>
     <RecoveryCodes {codes} {t} onDone={() => (codes = null)} doneLabel={t('action.done')} />
   {:else}
-    <!-- TBP-999: the status and its switch on one row, as the dashboard's settings put a setting and its control. -->
+    <!-- TBP-999: the status and its switch on one row, as the dashboard's settings put a setting and its control.
+         TBP-1143: adding the first way turns it on and removing the last turns it off, so there is no separate switch while
+         a way is set up. The switch stays only to stop email codes (nothing to remove), and to turn it on for a way set up
+         before adding turned it on. -->
+    {@const noWay = !status.on && !status.setUp}
+    {@const switchable = status.requiredIn !== 'all' && (status.self ? !status.setUp : status.setUp)}
     <div class="bridge-security-row bridge-security-status-row">
       <p data-bridge-security-status={status.on ? 'on' : 'off'}>
-        {status.on ? t('security.statusOn') : t('security.statusOff')}
+        {status.on ? t('security.statusOn') : noWay ? t('security.statusOffAddWay') : t('security.statusOff')}
         {#if status.requiredIn === 'all'}<span class="bridge-security-meta"> {t('security.required')}</span>{/if}
       </p>
-      {#if status.requiredIn !== 'all'}
+      {#if switchable}
         <button type="button" class="bridge-btn {status.self ? 'bridge-btn-secondary' : 'bridge-btn-primary'}" data-bridge-security-turn={status.self ? 'off' : 'on'} onclick={() => turn(!status?.self)} disabled={busy}>
           {status.self ? t('security.turnOff') : t('security.turnOn')}
         </button>
@@ -190,8 +203,8 @@
     </div>
     <p class="bridge-security-meta" data-bridge-security-strongest>{t('security.strongest')}</p>
 
-    <ul class="bridge-security-ways">
-      {#each status.methods as way (way.method)}
+    <ul class="bridge-security-ways" hidden={noWay}>
+      {#each noWay ? [] : status.methods as way (way.method)}
         <li data-bridge-security-way={way.method}>
           <div>
             <strong>{t(WAY_KEYS[way.method])}</strong>
@@ -217,20 +230,20 @@
         <span class="bridge-security-meta">{t('secondStep.keyLabel')}</span>
         <code class="bridge-totp-key" data-bridge-totp-key>{adding.secret}</code>
         <form novalidate onsubmit={confirm}>
-          <CodeInput id="security-totp-code" name="code" label={t('field.authenticatorCode')} bind:value={code} disabled={busy} invalid={codeProblem !== null} describedBy={codeProblem ? 'security-totp-code-problem' : undefined} onComplete={() => confirm()} />
-          <FieldError id="security-totp-code-problem" field="code" message={codeProblem} />
+          <CodeInput id="security-totp-code" name="code" label={t('field.authenticatorCode')} bind:value={code} disabled={busy} invalid={codeProblem !== null || codeFailure !== null} describedBy={codeProblem || codeFailure ? 'security-totp-code-problem' : undefined} error={codeFailure} onComplete={() => confirm()} />
+          <FieldError id="security-totp-code-problem" field="code" message={codeProblem ?? codeFailure} data-bridge-security-code-error={codeFailure ? '' : undefined} />
           <button type="submit" class="bridge-btn bridge-btn-primary" disabled={busy}>{#if busy}<Spinner size={16} />{/if} {t('security.confirm')}</button>
-          <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => (adding = null)} disabled={busy}>{t('security.cancel')}</button>
+          <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => { adding = null; codeFailure = null; }} disabled={busy}>{t('security.cancel')}</button>
         </form>
       </div>
     {:else if adding?.kind === 'phone'}
       <div class="bridge-security-add" data-bridge-security-adding="phone">
         <p class="bridge-step-desc">{adding.sent ? t('secondStep.codeSent', { phone: adding.phone }) : t('secondStep.notSent')}</p>
         <form novalidate onsubmit={confirm}>
-          <CodeInput id="security-sms-code" name="code" label={t('field.code')} bind:value={code} disabled={busy} invalid={codeProblem !== null} describedBy={codeProblem ? 'security-sms-code-problem' : undefined} onComplete={() => confirm()} />
-          <FieldError id="security-sms-code-problem" field="code" message={codeProblem} />
+          <CodeInput id="security-sms-code" name="code" label={t('field.code')} bind:value={code} disabled={busy} invalid={codeProblem !== null || codeFailure !== null} describedBy={codeProblem || codeFailure ? 'security-sms-code-problem' : undefined} error={codeFailure} onComplete={() => confirm()} />
+          <FieldError id="security-sms-code-problem" field="code" message={codeProblem ?? codeFailure} data-bridge-security-code-error={codeFailure ? '' : undefined} />
           <button type="submit" class="bridge-btn bridge-btn-primary" disabled={busy}>{#if busy}<Spinner size={16} />{/if} {t('security.confirm')}</button>
-          <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => (adding = null)} disabled={busy}>{t('security.cancel')}</button>
+          <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => { adding = null; codeFailure = null; }} disabled={busy}>{t('security.cancel')}</button>
         </form>
       </div>
     {:else}
@@ -246,6 +259,9 @@
             </div>
             <button type="submit" class="bridge-btn bridge-btn-secondary" disabled={busy}>{#if phoneSending}<Spinner size={16} />{/if} {t('security.addPhone')}</button>
           </form>
+        {/if}
+        {#if noWay && status.allowed.includes('email')}
+          <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-security-add="email" onclick={() => turn(true)} disabled={busy}>{t('security.useEmail')}</button>
         {/if}
       </div>
     {/if}

@@ -11,7 +11,8 @@ describe("My profile's Security settings", () => {
 	it("renders the ready-made <SecuritySettings> (two-step and change password), passkeys and the password link", () => {
 		const section = source("./SecuritySettings.svelte");
 		expect(section).toContain("import TwoStepAndPassword from \x27../auth/SecuritySettings.svelte\x27");
-		expect(section).toMatch(/<TwoStepAndPassword[^>]*showPassword=\{methods\.includes\(\x27password\x27\) && passwordSet !== false\}/);
+		// The password is its own section (TBP-1141): the two-step component shows none of it.
+		expect(section).toMatch(/<TwoStepAndPassword[^>]*showPassword=\{false\}/);
 		expect(section).toContain("<PasskeyManager");
 		expect(section).toContain("profile.password.forgot");
 		// One implementation: no second copy of the two-step screens in the profile folder.
@@ -41,6 +42,19 @@ describe("My profile's Security settings", () => {
 		const section = source("./SecuritySettings.svelte");
 		expect(section).toContain("passkeys.passwordState()");
 		expect(section).toMatch(/\{#if methods\.includes\(\x27password\x27\) && passwordSet === false\}[\s\S]*profile\.password\.noneText[\s\S]*data-bridge-profile-password-set[\s\S]*profile\.password\.set\x27\)/);
+	});
+
+	it("one Password section (TBP-1141): Set a password with none; with one, Change password, the emailed link and Remove where allowed; passkeys show no second one", () => {
+		const section = source("./SecuritySettings.svelte");
+		// Two blocks, either-or, each headed Password; nothing else in the section is headed Password.
+		expect(section.match(/password\.rowHeading/g)).toHaveLength(2);
+		expect(section).toMatch(/\{#if methods\.includes\(\x27password\x27\) && passwordSet === false\}[\s\S]*\{:else if methods\.includes\(\x27password\x27\)\}[\s\S]*<ChangePassword heading=\{null\}[\s\S]*profile\.password\.forgot[\s\S]*<PasswordRemoval[^>]*brief/);
+		expect(section).toMatch(/\{#if passwordState\?\.set\}\s*<PasswordRemoval/);
+		expect(section).toMatch(/<PasskeyManager showPassword=\{false\}/);
+		// Passkeys alone still show the password row, through the same removal.
+		const manager = source("../auth/PasskeyManager.svelte");
+		expect(manager).toMatch(/\{#if showPassword && password !== null\}[\s\S]*<PasswordRemoval \{password\}/);
+		expect(manager).toContain("showPassword = true");
 	});
 
 	it("adding a passkey: the name field is labelled, a device that has one already is told to add one on another device, next to the button (TBP-1075)", () => {

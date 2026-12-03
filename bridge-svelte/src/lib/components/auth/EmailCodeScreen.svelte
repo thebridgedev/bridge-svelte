@@ -102,10 +102,11 @@
   {#if reason}<p class="bridge-step-desc" data-bridge-code-reason>{reason}</p>{/if}
   <p class="bridge-step-desc" data-bridge-code-sent-to>{t('code.sentTo', { email })}</p>
   {#if notice}<Alert variant="info">{notice}</Alert>{/if}
-  {#if failure}<Alert variant="error" id="bridge-code-error" data-bridge-code-error>{failure}</Alert>{/if}
   <form novalidate onsubmit={submit}>
-    <CodeInput id="bridge-email-code" label={t('field.emailCode')} name="code" bind:value={code} disabled={loading || spent} invalid={failure !== null || codeProblem !== null} describedBy={failure ? 'bridge-code-error' : codeProblem ? 'bridge-email-code-problem' : undefined} onComplete={() => void submit()} />
-    <FieldError id="bridge-email-code-problem" field="code" message={codeProblem} />
+    <CodeInput id="bridge-email-code" label={t('field.emailCode')} name="code" bind:value={code} disabled={loading || spent} invalid={failure !== null || codeProblem !== null} describedBy={failure ? 'bridge-code-error' : codeProblem ? 'bridge-email-code-problem' : undefined} error={failure} onComplete={() => void submit()} />
+    <!-- TBP-1142: a refused code is said right under the boxes. -->
+    <FieldError id="bridge-code-error" field="code" message={failure} data-bridge-code-error />
+    {#if !failure}<FieldError id="bridge-email-code-problem" field="code" message={codeProblem} />{/if}
     <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || spent}>
       {#if loading}<Spinner size={16} />{/if} {t('code.verify')}
     </button>

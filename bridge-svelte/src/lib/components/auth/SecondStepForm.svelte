@@ -192,7 +192,8 @@
   </AuthFormWrapper>
 {:else if asking}
   <AuthFormWrapper heading={asking.setup ? t('secondStep.scanHeading') : t('secondStep.heading')} class={className} {style} data-bridge-sign-in-step="second-step" data-bridge-second-step="second_step" data-bridge-second-step-method={asking.method} {...rest}>
-    {#if failure}<Alert variant="error" id="second-step-error" data-bridge-second-step-error>{failure}</Alert>{/if}
+    <!-- TBP-1142: where a code or recovery code is typed, its refusal is said right under the field instead. -->
+    {#if failure && view === 'ways'}<Alert variant="error" id="second-step-error" data-bridge-second-step-error>{failure}</Alert>{/if}
     {#if view === 'ways'}
       <p class="bridge-step-desc">{t('secondStep.anotherWay')}</p>
       <div class="bridge-ways" data-bridge-second-step-ways>
@@ -211,6 +212,7 @@
           <label for="second-step-recovery">{t('field.recoveryCode')}</label>
           <input id="second-step-recovery" name="recovery" type="text" autocomplete="off" spellcheck="false" required bind:value={recoveryInput} disabled={loading} aria-invalid={recoveryProblem ? 'true' : undefined} aria-describedby={recoveryProblem ? 'second-step-recovery-problem' : undefined} />
           <FieldError id="second-step-recovery-problem" field="recovery" message={recoveryProblem} />
+          {#if !recoveryProblem}<FieldError id="second-step-error" field="recovery" message={failure} data-bridge-second-step-error />{/if}
         </div>
         {#if asking.rememberDays > 0}
           <label class="bridge-check"><input type="checkbox" bind:checked={remember} data-bridge-remember-device /> {t('secondStep.remember', { days: asking.rememberDays })}</label>
@@ -226,6 +228,7 @@
           <label for="second-step-backup">{t('field.backupCode')}</label>
           <input id="second-step-backup" name="backup" type="text" autocomplete="off" required bind:value={backupInput} disabled={loading} aria-invalid={backupProblem ? 'true' : undefined} aria-describedby={backupProblem ? 'second-step-backup-problem' : undefined} />
           <FieldError id="second-step-backup-problem" field="backup" message={backupProblem} />
+          {#if !backupProblem}<FieldError id="second-step-error" field="backup" message={failure} data-bridge-second-step-error />{/if}
         </div>
         <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading}>
           {#if loading}<Spinner size={16} />{/if} {t('secondStep.continue')}
@@ -250,8 +253,9 @@
         <Alert variant="error">{t('secondStep.notSent')}</Alert>
       {/if}
       <form novalidate onsubmit={submitCode}>
-        <CodeInput id="second-step-code" name="code" label={asking.method === 'totp' ? t('field.authenticatorCode') : t('field.code')} bind:value={code} disabled={loading || spent} invalid={failure !== null || codeProblem !== null} describedBy={failure ? 'second-step-error' : codeProblem ? 'second-step-code-problem' : undefined} onComplete={() => submitCode()} />
-        <FieldError id="second-step-code-problem" field="code" message={codeProblem} />
+        <CodeInput id="second-step-code" name="code" label={asking.method === 'totp' ? t('field.authenticatorCode') : t('field.code')} bind:value={code} disabled={loading || spent} invalid={failure !== null || codeProblem !== null} describedBy={failure ? 'second-step-error' : codeProblem ? 'second-step-code-problem' : undefined} error={failure} onComplete={() => submitCode()} />
+        <FieldError id="second-step-error" field="code" message={failure} data-bridge-second-step-error />
+        {#if !failure}<FieldError id="second-step-code-problem" field="code" message={codeProblem} />{/if}
         {#if asking.rememberDays > 0}
           <label class="bridge-check"><input type="checkbox" bind:checked={remember} data-bridge-remember-device /> {t('secondStep.remember', { days: asking.rememberDays })}</label>
         {/if}

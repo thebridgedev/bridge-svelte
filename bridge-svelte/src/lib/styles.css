@@ -473,6 +473,25 @@
     text-underline-offset: 0.2em;
   }
 
+  /* The passkey offer's two answers, "Not now" and "Don't ask again" (TBP-1129): apart, a dot between them, and each a
+     tap target at least 44 px high; on a narrow screen they wrap onto their own lines. */
+  [data-bridge-auth-form] .bridge-offer-answers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 0.5rem;
+  }
+
+  [data-bridge-auth-form] .bridge-offer-answers .bridge-link {
+    min-height: 44px;
+    padding: 0 0.5rem;
+  }
+
+  [data-bridge-auth-form] .bridge-offer-sep {
+    color: var(--bridge-muted);
+  }
+
   [data-bridge-auth-form] .bridge-divider {
     display: flex;
     align-items: center;

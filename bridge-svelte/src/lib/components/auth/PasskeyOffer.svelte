@@ -79,8 +79,10 @@
 {:else if view === 'offer'}
   <AuthFormWrapper heading={t('passkey.offerHeading')} description={t('passkey.offerText')} class={className} {style} data-bridge-passkey-offer="offer" {...rest}>
     <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-passkey-offer-create onclick={create}>{t('passkey.create')}</button>
-    <div class="bridge-form-footer">
+    <!-- TBP-1129: two answers that read as two, a dot between them, each an easy tap. -->
+    <div class="bridge-form-footer bridge-offer-answers">
       <button type="button" class="bridge-link" data-bridge-passkey-offer-later onclick={() => answer('later')}>{t('passkey.offerLater')}</button>
+      <span class="bridge-offer-sep" aria-hidden="true">·</span>
       <button type="button" class="bridge-link" data-bridge-passkey-offer-never onclick={() => answer('never')}>{t('passkey.offerNever')}</button>
     </div>
   </AuthFormWrapper>

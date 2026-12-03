@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **My profile shows Connected tools and "Remove my user" (TBP-1148).** `<MyProfile>` (also the dashboard's "Your account") shows the person's connected tools (the ready-made `<ConnectedTools>`, unchanged) and, last, "Remove my user from <workspace>": it removes their user from the workspace they are signed in to only, says so, asks again and for a recent sign-in, refuses the only Owner naming the workspace, then signs them out with a short notice. In all 12 languages. Needs the auth-core alpha with `workspaces.leave`. No new public names.
+
 ## [1.0.0-alpha.23] - 2026-12-03
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.20 (fixes round 1: the activity flag and filters, TBP-1098; a server says its packages, TBP-1048; the password strength meter switch, TBP-1086; leaked passwords, TBP-1046).

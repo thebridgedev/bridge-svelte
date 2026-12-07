@@ -62,6 +62,14 @@ describe('the audit log in plain words', () => {
 		expect(whatOf(by(ANNA, 'identity.password_link_made', { user: BOB, delivery: 'copied' }), lookup)).toBe('Made a password reset link for Bob Lind');
 	});
 
+	it('TBP-1184: when Bridge or a key did it for a person, What names them; when they did it themselves, it does not', () => {
+		expect(whatOf(by(null, 'accounts.member_joined', { user: BOB, role: 'ADMIN', via: 'company_login' }), lookup)).toBe('Bob Lind joined as Admin');
+		expect(whatOf(by(null, 'accounts.member_joined', { user: ANNA, role: 'OWNER', via: 'created' }), lookup)).toBe('Anna Berg joined as Owner');
+		expect(whatOf(by(BOB, 'accounts.member_joined', { user: BOB, role: 'ADMIN', via: 'company_login' }), lookup)).toBe('Joined as Admin');
+		expect(whatOf(by(null, 'accounts.member_joined', { user: 'gone', role: 'ADMIN', via: 'company_login' }), lookup)).toBe('A former member joined as Admin');
+		expect(whatOf(by(null, 'accounts.workspace_created', { name: 'Globex', owner: ANNA }), lookup)).toBe('Created the workspace Globex');
+	});
+
 	it("reads an app's own event, or any type it has no words for, as its name", () => {
 		expect(whatOf(by(ANNA, 'app.report_exported', { report: 'q3' }), lookup)).toBe('app.report_exported');
 		expect(whatOf(by(ANNA, 'registry.something_new'), lookup)).toBe('registry.something_new');

@@ -85,8 +85,24 @@ function fields(changed: string[]): string {
 	return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 }
 
+/**
+ * Sentences whose subject is the person the event is about (`data.user`): "Joined as Admin". When Bridge or a key did it for them
+ * (a first company-login sign-in, directory sync), Who is not that person, so What names them (TBP-1184): "Anna Admin joined as Admin".
+ */
+const OWN_ACT = /^(Joined as |Accepted the Owner role|Left the workspace|Signed in|Signed out|Changed their |Removed their |Deleted their account|Created an account|Added a passkey|Removed a passkey)/;
+
 /** What happened, in plain words. */
 export function whatOf(event: WordsEvent, lookup: WordsLookup = {}): string {
+	const sentence = sentenceOf(event, lookup);
+	const d = event.data ?? {};
+	const forSomeone = event.actor === null || event.actor.kind !== 'person';
+	if (!forSomeone || text(d['user']) === null || !OWN_ACT.test(sentence)) return sentence;
+	const who = personWord(d['user'], d, lookup);
+	return `${who === 'a former member' ? capital(who) : who} ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`;
+}
+
+/** What happened, in plain words, with the one who did it as its subject. */
+function sentenceOf(event: WordsEvent, lookup: WordsLookup): string {
 	const d = event.data ?? {};
 	const someone = () => personWord(d['user'], d, lookup);
 	const self = event.actor?.kind === 'person' && text(d['user']) !== null && event.actor.id === text(d['user']);

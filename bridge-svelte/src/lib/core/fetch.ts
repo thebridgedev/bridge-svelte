@@ -12,12 +12,17 @@
  *   `onBridgeQuotaExceeded` listeners of a limit. The response is
  *   returned as it came, either way. A 402 for a workspace locked for
  *   payment shows the lock (`BillingNotice`) and opens no dialog.
+ * - A 403 for a write in a workspace waiting to be deleted shows a short notice
+ *   pointing to Restore (TBP-1165), from the same trusted origins.
  *
  * There is no global fetch patch: only calls made through this carry a token.
  */
 import type { Bridge } from '@nebulr-group/bridge-auth-core';
 import { getBridge, peekConfig } from './client.js';
 import { openUpgrade, parseQuotaRefusal, readPaymentRequired, reportQuotaRefusal } from './upgrade.js';
+import { isDeletionRefusal } from './deletion.js';
+import { translator } from './i18n.js';
+import { showNotice } from './notice.js';
 
 function originOf(url: string): string | null {
 	try {
@@ -60,6 +65,13 @@ export async function bridgeFetch(input: RequestInfo | URL, init?: RequestInit):
 			if (refusal !== null) reportQuotaRefusal(refusal);
 		} catch {
 			// Not JSON: not a refusal the dialog can explain.
+		}
+	}
+	if (response.status === 403 && mayExplain(bridge, requested, response)) {
+		try {
+			if (isDeletionRefusal(await response.clone().json())) showNotice(translator()('deletion.writeRefused'));
+		} catch {
+			// Not JSON: not a refusal to explain.
 		}
 	}
 	return response;

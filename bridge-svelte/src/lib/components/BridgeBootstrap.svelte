@@ -7,7 +7,9 @@
   sign-out in another tab, a workspace switch, a flag turned off), and
   renders the dialogs the page opens: the upgrade dialog a plan limit opens,
   and the "confirm it is you" dialog `withRecheck()` and `confirmItIsYou()`
-  open.
+  open. While the workspace waits to be deleted, its Owner sees a notice above
+  the page with the date and Restore (TBP-1165); `deletionNotice={false}`
+  leaves it out for an app that shows its own.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -24,8 +26,16 @@
   import { FLAGS_DEPENDENCY, SESSION_DEPENDENCY } from '../bootstrap.js';
   import UpgradeDialog from './billing/UpgradeDialog.svelte';
   import RecheckDialog from './auth/RecheckDialog.svelte';
+  import WorkspaceDeletionNotice from './WorkspaceDeletionNotice.svelte';
 
-  let { children }: { children?: Snippet } = $props();
+  let {
+    children,
+    deletionNotice = true,
+  }: {
+    children?: Snippet;
+    /** The notice an Owner sees while the workspace waits to be deleted: its date, and Restore. @default true */
+    deletionNotice?: boolean;
+  } = $props();
 
   const mayUpgrade = canManageBilling();
   const Dialog = $derived(typeof $bridgeConfig?.upgradeDialog === 'function' ? $bridgeConfig.upgradeDialog : UpgradeDialog);
@@ -89,6 +99,10 @@
     if (flagTimer !== null) clearTimeout(flagTimer);
   });
 </script>
+
+{#if deletionNotice}
+  <WorkspaceDeletionNotice />
+{/if}
 
 {@render children?.()}
 

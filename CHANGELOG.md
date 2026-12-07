@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+Needs `@nebulr-group/bridge-auth-core` with `team.workspace.restore` (TBP-1165).
+
+### Added
+
+- **An Owner is told their workspace is scheduled for deletion, with the date and Restore (TBP-1165, owner 7 Dec 2026).** `<BridgeBootstrap>` shows, above every page, "This workspace is scheduled for deletion on <date>. Restore it to keep it." with a Restore button, while the session's workspace waits to be deleted (only its Owners can be in it then). Restore brings it back at once: the session is renewed, writes work again and the notice goes, with a short "The workspace was restored." A write refused while it waits says "Restore it to make changes" instead of a generic error. In all 12 languages. New prop `deletionNotice` (default true) on `<BridgeBootstrap>`: to add to the naming table (TBP-840).
+
 ### Changed
 
 - **Supported versions, stated and proven (TBP-825, TBP-823).** The READMEs say "SvelteKit 2 and 3, with Svelte 5" with the peer ranges, and a test keeps them equal. The quickstart shows what differs in your app on SvelteKit 3 (settings in the `sveltekit()` Vite plugin, `$app/tsconfig`, `#lib`, `src/env.ts`). Every pull request and every publish runs the type check, the unit tests and the demo build on SvelteKit 2 and 3.

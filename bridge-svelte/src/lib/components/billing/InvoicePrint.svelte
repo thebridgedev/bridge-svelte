@@ -50,7 +50,7 @@
 
   const money = (amount: number | null | undefined, basis: InvoiceBasis): string => formatAmount(amount ?? 0, basis.currency);
   const percent = (basisPoints: number): string => `${(basisPoints / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
-  const lineKind: Record<InvoiceLine['kind'], string> = { plan: 'Plan', addon: 'Add-on', usage: 'Usage' };
+  const lineKind: Record<InvoiceLine['kind'], string> = { plan: 'Plan', addon: 'Add-on', usage: 'Usage', proration: 'Prorated' };
 
   function period(basis: InvoiceBasis): string {
     const start = formatDate(basis.period.start);
@@ -111,7 +111,7 @@
               <td><span class="bridge-invoice-line-name">{line.name}</span> <span class="bridge-invoice-line-kind">{lineKind[line.kind] ?? line.kind}</span></td>
               <td class="bridge-billing-amount">{line.quantity}</td>
               <td class="bridge-billing-amount">{money(line.listAmount, invoice)}</td>
-              <td class="bridge-billing-amount">{line.discount ? `−${money(line.discount, invoice)}` : '—'}</td>
+              <td class="bridge-billing-amount">{line.listAmount * line.quantity > line.amount ? `−${money(line.listAmount * line.quantity - line.amount, invoice)}` : '—'}</td>
               <td class="bridge-billing-amount">{money(line.amount, invoice)}</td>
             </tr>
           {/each}
@@ -124,7 +124,7 @@
         <div data-bridge-invoice-deal-discount><dt>Deal discount</dt><dd>−{money(invoice.dealDiscount, invoice)}</dd></div>
       {/if}
       <div><dt>Subtotal</dt><dd>{money(invoice.subtotal, invoice)}</dd></div>
-      {#if invoice.tax}
+      {#if invoice.tax && invoice.tax.basisPoints !== null}
         <div data-bridge-invoice-tax><dt>Tax ({percent(invoice.tax.basisPoints)})</dt><dd>{money(invoice.tax.amount, invoice)}</dd></div>
       {/if}
       <div class="bridge-invoice-total" data-bridge-invoice-total><dt>Total</dt><dd>{money(invoice.total, invoice)}</dd></div>

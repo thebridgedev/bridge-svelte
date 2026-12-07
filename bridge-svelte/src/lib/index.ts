@@ -136,4 +136,5 @@ export { default as AddCardButton } from './components/billing/AddCardButton.sve
 export { default as BillingDetails } from './components/billing/BillingDetails.svelte';
 export { default as Invoices } from './components/billing/Invoices.svelte';
 export { default as InvoicePrint } from './components/billing/InvoicePrint.svelte';
-export type { InvoiceBasis, InvoiceLine, InvoiceStatus, PayerDetails, PaysBy } from './core/invoices.js';
+// The shapes of the billing sections are auth-core's, under auth-core's names (BillingDetails, the data, is imported from auth-core: here it names the component).
+export type { Invoice, InvoiceLine, InvoiceStatus, PaysBy } from './core/invoices.js';

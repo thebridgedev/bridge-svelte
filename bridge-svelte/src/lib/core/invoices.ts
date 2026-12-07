@@ -5,87 +5,34 @@
  *
  * They go through auth-core's billing client (`bridge.billing.invoices`, `invoice`, `details`, `updateDetails`, `cardSetup`).
  */
-import type { Bridge } from '@nebulr-group/bridge-auth-core';
+import type { BillingDetails, BillingDetailsChange, Bridge, Invoice, InvoiceStatus } from '@nebulr-group/bridge-auth-core';
 import { getBridge } from './client.js';
 import { resource, type ResourceStore } from './stores.js';
 
-/** Amounts are in the currency's minor units. */
-export interface InvoiceLine {
-	readonly kind: 'plan' | 'addon' | 'usage';
-	readonly key: string;
-	readonly name: string;
-	readonly quantity: number;
-	readonly listAmount: number;
-	readonly amount: number;
-	readonly discount?: number | null;
-}
-
-export type InvoiceStatus = 'open' | 'issued' | 'paid' | 'overdue' | 'given_up' | 'void';
-
-export interface InvoiceBuyer {
-	readonly name: string | null;
-	readonly address: string | null;
-	readonly taxId: string | null;
-	readonly invoiceEmail: string | null;
-	readonly country: string | null;
-}
-
-/** One period's invoice basis: what Bridge worked out, and what the issuing system reported about it. */
-export interface InvoiceBasis {
-	readonly id: string;
-	readonly period: { readonly start: string | null; readonly end: string | null };
-	readonly plan: string | null;
-	readonly currency: string;
-	readonly lines: readonly InvoiceLine[];
-	readonly dealDiscount: number | null;
-	readonly tax: { readonly basisPoints: number; readonly amount: number } | null;
-	readonly subtotal: number;
-	readonly total: number;
-	readonly buyer: InvoiceBuyer | null;
-	readonly collection: 'card' | 'invoice';
-	readonly daysUntilDue: number | null;
-	readonly status: InvoiceStatus;
-	readonly final: boolean;
-	/** The system that issues the invoice: a payment provider's name, or null when the app issues it itself. */
-	readonly issuer: string | null;
-	readonly issued: { readonly by?: string | null; readonly number: string; readonly issuedAt: string | null; readonly dueAt: string | null; readonly url: string | null } | null;
-	readonly paidAt: string | null;
-}
-
-export type PaysBy = { readonly method: 'card'; readonly cardAddedAt?: string | null } | { readonly method: 'invoice' | 'card_pending'; readonly daysUntilDue?: number | null };
-
-export interface PayerDetails {
-	readonly email: string | null;
-	readonly name: string | null;
-	readonly country: string | null;
-	readonly trials: readonly string[];
-	readonly address: string | null;
-	readonly taxId: string | null;
-	readonly invoiceEmail: string | null;
-	readonly deal: unknown;
-	readonly paysBy: PaysBy | null;
-}
-
-export type PayerChange = Partial<Pick<PayerDetails, 'name' | 'address' | 'taxId' | 'invoiceEmail' | 'country'>>;
+// The shapes are auth-core's (one name for one thing in every package); the local names stay as aliases inside the package.
+export type { Invoice, InvoiceBuyer, InvoiceLine, InvoiceStatus, PaysBy } from '@nebulr-group/bridge-auth-core';
+export type InvoiceBasis = Invoice;
+export type PayerDetails = BillingDetails;
+export type PayerChange = BillingDetailsChange;
 
 /** The workspace's invoice bases, newest first (needs `billing:read`). */
 export function listInvoices(bridge: Bridge = getBridge()): Promise<InvoiceBasis[]> {
-	return bridge.billing.invoices() as Promise<InvoiceBasis[]>;
+	return bridge.billing.invoices();
 }
 
 /** One invoice basis. */
 export function getInvoice(id: string, bridge: Bridge = getBridge()): Promise<InvoiceBasis> {
-	return bridge.billing.invoice(id) as Promise<InvoiceBasis>;
+	return bridge.billing.invoice(id);
 }
 
 /** The payer's details: the buyer on invoices, and how the workspace pays. */
 export function getPayerDetails(bridge: Bridge = getBridge()): Promise<PayerDetails> {
-	return bridge.billing.details() as unknown as Promise<PayerDetails>;
+	return bridge.billing.details();
 }
 
 /** Changes the buyer's details (needs `billing:manage`); they apply from the next invoice. */
 export function updatePayer(change: PayerChange, bridge: Bridge = getBridge()): Promise<PayerDetails> {
-	return bridge.billing.updateDetails(change) as unknown as Promise<PayerDetails>;
+	return bridge.billing.updateDetails(change);
 }
 
 /**

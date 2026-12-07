@@ -24,7 +24,7 @@ const basis = (over: Partial<InvoiceBasis> = {}): InvoiceBasis => ({
 	plan: 'pro',
 	currency: 'eur',
 	lines: [
-		{ kind: 'plan', key: 'pro', name: 'Pro', quantity: 1, listAmount: 2900, amount: 2400, discount: 500 },
+		{ kind: 'plan', key: 'pro', name: 'Pro', quantity: 1, listAmount: 2900, amount: 2400, discount: { percentOff: null, amountOff: 500 } },
 		{ kind: 'usage', key: 'exports', name: 'Exports', quantity: 3, listAmount: 300, amount: 300 },
 	],
 	dealDiscount: 200,

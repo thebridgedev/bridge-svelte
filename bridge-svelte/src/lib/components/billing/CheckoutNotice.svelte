@@ -26,6 +26,7 @@
   import { readCheckoutReturn } from '@nebulr-group/bridge-auth-core';
   import { getBridge } from '../../core/client.js';
   import { errorMessage, translator } from '../../core/i18n.js';
+  import { readCardSaved } from '../../core/invoices.js';
   import { billing } from '../../core/stores.js';
 
   type Outcome =
@@ -59,7 +60,8 @@
 
   onMount(() => {
     const checkout = readCheckoutReturn(location.href);
-    if (checkout === null) return;
+    // A return from the provider's card page is confirmed by AddCardButton, which says "Card saved".
+    if (checkout === null || readCardSaved(location.href) !== null) return;
     let alive = true;
     outcome = { state: 'confirming' };
     let confirmation = lastConfirmation;

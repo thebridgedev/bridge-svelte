@@ -161,7 +161,8 @@
          [data-bridge-plan-selector], [data-bridge-checkout-notice], [data-bridge-quota-banner], [data-bridge-subscription-status],
          [data-bridge-upgrade-dialog], [data-bridge-team-panel], [data-bridge-team-dialog], [data-bridge-team-users],
          [data-bridge-team-invites], [data-bridge-team-profile], [data-bridge-team-workspace], [data-bridge-my-profile],
-         [data-bridge-profile-email], [data-bridge-profile-security], .bridge-billing-page) {
+         [data-bridge-profile-email], [data-bridge-profile-security], [data-bridge-invoices], [data-bridge-billing-details],
+         [data-bridge-invoice], [data-bridge-add-card], .bridge-billing-page) {
     font-family: var(--bridge-font-family, inherit);
   }
 
@@ -2718,6 +2719,277 @@
     [data-bridge-quota-banner],
     .bqb-meter-fill {
       transition: none;
+    }
+  }
+
+  /* ─── Billing details, invoices and one invoice's printable details (TBP-1016) ───
+     Sections are surfaces like the current-plan panel; the tables follow the team table. */
+
+  .bridge-billing-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.1rem 1.25rem;
+    background: var(--bridge-card-bg, var(--bridge-bg));
+    color: var(--bridge-foreground);
+    border: 1px solid var(--bridge-border);
+    border-radius: calc(var(--bridge-border-radius) * 1.5);
+    box-shadow: var(--bridge-card-shadow, 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.04));
+  }
+
+  .bridge-billing-section-heading {
+    margin: 0;
+    font-size: calc(1.1 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-heading, 700);
+  }
+
+  .bridge-billing-section-empty,
+  .bridge-billing-section-note {
+    margin: 0;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+  }
+
+  .bridge-billing-table-wrapper {
+    overflow-x: auto;
+  }
+
+  .bridge-billing-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-billing-table th {
+    text-align: left;
+    padding: 0.75rem 1rem;
+    font-weight: var(--bridge-font-weight-label, 500);
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--bridge-muted);
+    border-bottom: 1px solid var(--bridge-border);
+  }
+
+  .bridge-billing-table td {
+    padding: 0.75rem 1rem;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--bridge-border);
+  }
+
+  .bridge-billing-table th.bridge-billing-amount,
+  .bridge-billing-table td.bridge-billing-amount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-billing-row-action {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .bridge-billing-row-action a {
+    color: var(--bridge-primary);
+  }
+
+  .bridge-billing-invoice-status {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    background: color-mix(in srgb, var(--bridge-muted) 12%, transparent);
+  }
+
+  .bridge-billing-invoice-status[data-status="paid"] {
+    background: var(--bridge-alert-success-bg);
+    color: var(--bridge-alert-success-fg);
+  }
+
+  .bridge-billing-invoice-status[data-status="overdue"],
+  .bridge-billing-invoice-status[data-status="given_up"] {
+    background: var(--bridge-alert-error-bg);
+    color: var(--bridge-alert-error-fg);
+  }
+
+  /* Add-ons next to the plan (TBP-819): a row per add-on, its state and its button at the end. */
+  .bridge-billing-addons {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-billing-addon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--bridge-border);
+  }
+
+  .bridge-billing-addon-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .bridge-billing-addon-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem 0.75rem;
+    margin-left: auto;
+  }
+
+  .bridge-billing-addon-price {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-billing-addon-name {
+    font-weight: var(--bridge-font-weight-label, 500);
+  }
+
+  .bridge-billing-addon-description {
+    margin-top: 0.15rem;
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+    white-space: normal;
+  }
+
+  .bridge-billing-addon-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+  }
+
+  .bridge-billing-addon-state[data-state="added"] {
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-weight: var(--bridge-font-weight-label, 500);
+    background: var(--bridge-alert-success-bg);
+    color: var(--bridge-alert-success-fg);
+  }
+
+  .bridge-billing-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .bridge-billing-details-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    max-width: 32rem;
+  }
+
+  .bridge-billing-details-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .bridge-billing-details-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.9rem 1.5rem;
+    margin: 0;
+  }
+
+  .bridge-billing-details-list > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .bridge-billing-details-list dd {
+    margin: 0;
+  }
+
+  .bridge-billing-address {
+    white-space: pre-line;
+  }
+
+  .bridge-invoice-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .bridge-invoice-not {
+    margin: 0.25rem 0 0;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    color: var(--bridge-muted);
+  }
+
+  .bridge-invoice-buyer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-invoice-line-kind {
+    color: var(--bridge-muted);
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-invoice-totals {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-invoice-totals > div {
+    display: flex;
+    gap: 2rem;
+  }
+
+  .bridge-invoice-totals dd {
+    margin: 0;
+    min-width: 7rem;
+    text-align: right;
+  }
+
+  .bridge-invoice-total {
+    font-weight: var(--bridge-font-weight-heading, 700);
+    font-size: calc(1.05 * var(--bridge-text-base, 1rem));
+  }
+
+  /* Print: only the invoice's billing details, without the Print button. */
+  @media print {
+    body:has([data-bridge-invoice]) * {
+      visibility: hidden;
+    }
+    [data-bridge-invoice],
+    [data-bridge-invoice] * {
+      visibility: visible;
+    }
+    [data-bridge-invoice] {
+      position: absolute;
+      inset: 0 0 auto 0;
+      border: none;
+      box-shadow: none;
+    }
+    [data-bridge-invoice-print] {
+      display: none;
     }
   }
 }

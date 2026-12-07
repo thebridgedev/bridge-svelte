@@ -6,8 +6,8 @@
 
   Serves, under `billing.base`:
     (the base)  the current plan, "Manage billing", "Add a card" while the
-                workspace waits for one, the plans to change to, the billing
-                details and the invoices
+                workspace waits for one, the add-ons the app sells, the plans
+                to change to, the billing details and the invoices
     invoices/<id>  one invoice's billing details, printable (not an invoice)
     plan        the paywall: where the route guard sends a workspace whose app
                 is not active. Once a plan is active it goes on to the page the
@@ -27,10 +27,10 @@
     3. To own one page, create it (`src/routes/subscription/plan/+page.svelte`):
        SvelteKit prefers the specific route, and the other pages keep working.
     4. Headless: PlanPicker, CurrentPlan, SubscriptionStatus,
-       BillingPortalButton, AddCardButton, BillingDetails, Invoices,
+       BillingPortalButton, AddCardButton, Addons, BillingDetails, Invoices,
        InvoicePrint, CheckoutNotice and the `billing` and `plans` stores.
-  `invoices`, `billingDetails` and `addCard` set to false leave those sections
-  off the subscription page.
+  `invoices`, `billingDetails`, `addCard` and `addons` set to false leave those
+  sections off the subscription page.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -42,6 +42,7 @@
   import { billingInvoiceId, parseBillingPage, ROUTE_PARAM, type BillingPage } from '../../core/routes.js';
   import Spinner from '../shared/Spinner.svelte';
   import AddCardButton from './AddCardButton.svelte';
+  import Addons from './Addons.svelte';
   import BillingDetails from './BillingDetails.svelte';
   import CheckoutNotice from './CheckoutNotice.svelte';
   import CurrentPlan from './CurrentPlan.svelte';
@@ -66,9 +67,11 @@
     addCard?: boolean;
     /** The app's name, where the billing details say who sends invoices. @default 'the app' */
     appName?: string;
+    /** Show the add-ons the app sells, with Add and Remove, on the subscription page (none sold: nothing shows). @default true */
+    addons?: boolean;
   }
 
-  let { frame, heading, back, checkoutNotice = true, invoices = true, billingDetails = true, addCard = true, appName }: Props = $props();
+  let { frame, heading, back, checkoutNotice = true, invoices = true, billingDetails = true, addCard = true, appName, addons = true }: Props = $props();
 
   const config = peekConfig();
   const base = config?.billingBase ?? '/subscription';
@@ -134,6 +137,9 @@
     <CurrentPlan />
     {#if addCard}
       <AddCardButton class="bridge-billing-action" />
+    {/if}
+    {#if addons}
+      <Addons />
     {/if}
     <PlanPicker heading="Change plan" />
     {#if billingDetails}

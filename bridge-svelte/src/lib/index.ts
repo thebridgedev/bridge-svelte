@@ -135,6 +135,9 @@ export { default as CheckoutNotice } from './components/billing/CheckoutNotice.s
 export { default as AddCardButton } from './components/billing/AddCardButton.svelte';
 export { default as BillingDetails } from './components/billing/BillingDetails.svelte';
 export { default as Invoices } from './components/billing/Invoices.svelte';
+export { default as Addons } from './components/billing/Addons.svelte';
+export { addons } from './core/addons.js';
+export type { Addon, WorkspaceAddon } from './core/addons.js';
 export { default as InvoicePrint } from './components/billing/InvoicePrint.svelte';
 // The shapes of the billing sections are auth-core's, under auth-core's names (BillingDetails, the data, is imported from auth-core: here it names the component).
 export type { Invoice, InvoiceLine, InvoiceStatus, PaysBy } from './core/invoices.js';

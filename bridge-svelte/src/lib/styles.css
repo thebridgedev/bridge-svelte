@@ -2783,6 +2783,35 @@
     color: var(--bridge-alert-error-fg);
   }
 
+  /* Add-ons next to the plan (TBP-819): a row per add-on, its state and its button at the end. */
+  .bridge-billing-addon-name {
+    font-weight: var(--bridge-font-weight-label, 500);
+  }
+
+  .bridge-billing-addon-description {
+    margin-top: 0.15rem;
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+    white-space: normal;
+  }
+
+  .bridge-billing-addon-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-right: 0.5rem;
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+  }
+
+  .bridge-billing-addon-state[data-state="added"] {
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-weight: var(--bridge-font-weight-label, 500);
+    background: var(--bridge-alert-success-bg);
+    color: var(--bridge-alert-success-fg);
+  }
+
   .bridge-billing-sr-only {
     position: absolute;
     width: 1px;

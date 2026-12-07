@@ -132,3 +132,8 @@ export { default as BridgeQuotaBanner } from './components/billing/QuotaBanner.s
 export { default as QuotaGate } from './components/billing/QuotaGate.svelte';
 export { default as Entitled } from './components/billing/Entitled.svelte';
 export { default as CheckoutNotice } from './components/billing/CheckoutNotice.svelte';
+export { default as AddCardButton } from './components/billing/AddCardButton.svelte';
+export { default as BillingDetails } from './components/billing/BillingDetails.svelte';
+export { default as Invoices } from './components/billing/Invoices.svelte';
+export { default as InvoicePrint } from './components/billing/InvoicePrint.svelte';
+export type { InvoiceBasis, InvoiceLine, InvoiceStatus, PayerDetails, PaysBy } from './core/invoices.js';

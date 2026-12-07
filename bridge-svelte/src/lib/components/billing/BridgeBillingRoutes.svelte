@@ -5,7 +5,10 @@
     <BridgeBillingRoutes />
 
   Serves, under `billing.base`:
-    (the base)  the current plan, "Manage billing" and the plans to change to
+    (the base)  the current plan, "Manage billing", "Add a card" while the
+                workspace waits for one, the plans to change to, the billing
+                details and the invoices
+    invoices/<id>  one invoice's billing details, printable (not an invoice)
     plan        the paywall: where the route guard sends a workspace whose app
                 is not active. Once a plan is active it goes on to the page the
                 person was headed for.
@@ -24,8 +27,10 @@
     3. To own one page, create it (`src/routes/subscription/plan/+page.svelte`):
        SvelteKit prefers the specific route, and the other pages keep working.
     4. Headless: PlanPicker, CurrentPlan, SubscriptionStatus,
-       BillingPortalButton, CheckoutNotice and the `billing` and `plans`
-       stores.
+       BillingPortalButton, AddCardButton, BillingDetails, Invoices,
+       InvoicePrint, CheckoutNotice and the `billing` and `plans` stores.
+  `invoices`, `billingDetails` and `addCard` set to false leave those sections
+  off the subscription page.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -34,10 +39,14 @@
   import { readReturnTo, STANDARD_FLAGS } from '@nebulr-group/bridge-auth-core';
   import { peekConfig } from '../../core/client.js';
   import { flag } from '../../core/flags.js';
-  import { parseBillingPage, ROUTE_PARAM, type BillingPage } from '../../core/routes.js';
+  import { billingInvoiceId, parseBillingPage, ROUTE_PARAM, type BillingPage } from '../../core/routes.js';
   import Spinner from '../shared/Spinner.svelte';
+  import AddCardButton from './AddCardButton.svelte';
+  import BillingDetails from './BillingDetails.svelte';
   import CheckoutNotice from './CheckoutNotice.svelte';
   import CurrentPlan from './CurrentPlan.svelte';
+  import InvoicePrint from './InvoicePrint.svelte';
+  import Invoices from './Invoices.svelte';
   import PlanPicker from './PlanPicker.svelte';
 
   interface Props {
@@ -49,9 +58,17 @@
     back?: string | false;
     /** Confirm and announce a return from checkout. `false` leaves it to your own CheckoutNotice. @default true */
     checkoutNotice?: boolean;
+    /** Show the invoices on the subscription page. @default true */
+    invoices?: boolean;
+    /** Show the billing details (the buyer on invoices) on the subscription page. @default true */
+    billingDetails?: boolean;
+    /** Show "Add a card" while the workspace waits for a card. @default true */
+    addCard?: boolean;
+    /** The app's name, where the billing details say who sends invoices. @default 'the app' */
+    appName?: string;
   }
 
-  let { frame, heading, back, checkoutNotice = true }: Props = $props();
+  let { frame, heading, back, checkoutNotice = true, invoices = true, billingDetails = true, addCard = true, appName }: Props = $props();
 
   const config = peekConfig();
   const base = config?.billingBase ?? '/subscription';
@@ -59,9 +76,11 @@
   const appActive = flag(config?.flagKeys.appActive ?? STANDARD_FLAGS.appActive);
 
   const current = $derived(parseBillingPage(page.params[ROUTE_PARAM]));
+  const invoiceId = $derived(billingInvoiceId(page.params[ROUTE_PARAM]));
   const returnTo = $derived(readReturnTo(page.url.href, config?.returnToParam) ?? config?.afterSignIn ?? '/');
   // The "Back" link: the page the person was headed for when it is in the address, else the app's home.
   const backHref = $derived.by(() => {
+    if (current === 'invoice') return manageHref;
     if (back === false || (back === undefined && config?.billingBack === null)) return null;
     return back ?? readReturnTo(page.url.href, config?.returnToParam) ?? config?.billingBack ?? '/';
   });
@@ -71,6 +90,7 @@
     plan: 'Choose a plan',
     success: 'Subscription',
     error: "We couldn't confirm your payment",
+    invoice: 'Invoice',
   };
 
   // An old checkout's return address, `/subscription/success`: on to the subscription page, with the checkout's details
@@ -92,7 +112,7 @@
 </script>
 
 {#snippet body(p: BillingPage)}
-  {#if checkoutNotice && p !== 'error'}
+  {#if checkoutNotice && p !== 'error' && p !== 'invoice'}
     <CheckoutNotice onConfirmed={p === 'plan' ? () => (chosen = true) : undefined} />
   {/if}
   {#if backHref !== null}
@@ -112,7 +132,18 @@
   {#if p === 'manage'}
     <p class="bridge-billing-text">Your plan, what it includes, and billing.</p>
     <CurrentPlan />
+    {#if addCard}
+      <AddCardButton class="bridge-billing-action" />
+    {/if}
     <PlanPicker heading="Change plan" />
+    {#if billingDetails}
+      <BillingDetails {appName} />
+    {/if}
+    {#if invoices}
+      <Invoices />
+    {/if}
+  {:else if p === 'invoice' && invoiceId}
+    <InvoicePrint id={invoiceId} />
   {:else if p === 'plan'}
     <p class="bridge-billing-text">Pick a plan to start using the app.</p>
     <PlanPicker onChanged={() => (chosen = true)} />

@@ -4,7 +4,7 @@
 
 ## [1.0.0-alpha.26] - 2026-12-07
 
-Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.23 (`team.workspace.restore` and `Workspace.deleteAt`, TBP-1165; `flags.forWorkspace`, TBP-339; the 10-second call limit, TBP-1041; the payment lock read once, TBP-1040).
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.24 (`team.workspace.restore` and `Workspace.deleteAt`, TBP-1165; `flags.forWorkspace`, TBP-339; the 10-second call limit, TBP-1041; the payment lock read once, TBP-1040).
 
 ### Added
 

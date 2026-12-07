@@ -106,54 +106,43 @@
       {#if failure}
         <Alert variant="error">{failure}</Alert>
       {/if}
-      <div class="bridge-billing-table-wrapper">
-        <table class="bridge-billing-table">
-          <thead>
-            <tr>
-              <th scope="col">Add-on</th>
-              <th scope="col" class="bridge-billing-amount">Price</th>
-              <th scope="col"><span class="bridge-billing-sr-only">Status</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each list as addon (addon.key)}
-              {@const held = heldAddon(facts, addon.key)}
-              {@const price = addonPrice(addon, currentPlan)}
-              <tr data-bridge-addon-row={addon.key} data-state={confirming === addon.key ? 'confirming' : held?.endsAtPeriodEnd ? 'ending' : held ? 'added' : 'offered'}>
-                <td>
-                  <div class="bridge-billing-addon-name">{addon.name}</div>
-                  {#if addon.description}
-                    <div class="bridge-billing-addon-description">{addon.description}</div>
-                  {/if}
-                </td>
-                <td class="bridge-billing-amount" data-bridge-addon-price>{price ? `+ ${formatPrice(price)}` : '—'}</td>
-                <td class="bridge-billing-row-action">
-                  {#if confirming === addon.key}
-                    <span class="bridge-billing-addon-state" role="status" data-bridge-addon-confirming>
-                      <Spinner size={14} /> Confirming your payment…
-                    </span>
-                  {:else if held?.endsAtPeriodEnd}
-                    <span class="bridge-billing-addon-state" data-bridge-addon-ends>
-                      {formatDate(facts?.periodEnd) ? `Ends ${formatDate(facts?.periodEnd)}` : 'Ends at the end of the period'}
-                    </span>
-                  {:else if held}
-                    <span class="bridge-billing-addon-state" data-state="added" data-bridge-addon-added>Added</span>
-                    {#if $canManage}
-                      <button type="button" class="bridge-btn-secondary" data-bridge-addon-remove disabled={busy !== null} onclick={() => remove(addon)}>
-                        {busy === addon.key ? 'Removing…' : 'Remove'}
-                      </button>
-                    {/if}
-                  {:else if $canManage}
-                    <button type="button" class="bridge-btn-primary" data-bridge-addon-add disabled={busy !== null || !facts?.plan} onclick={() => add(addon)}>
-                      {busy === addon.key ? 'Adding…' : 'Add'}
-                    </button>
-                  {/if}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
+      <ul class="bridge-billing-addons">
+        {#each list as addon (addon.key)}
+          {@const held = heldAddon(facts, addon.key)}
+          {@const price = addonPrice(addon, currentPlan)}
+          <li class="bridge-billing-addon" data-bridge-addon-row={addon.key} data-state={confirming === addon.key ? 'confirming' : held?.endsAtPeriodEnd ? 'ending' : held ? 'added' : 'offered'}>
+            <div class="bridge-billing-addon-text">
+              <div class="bridge-billing-addon-name">{addon.name}</div>
+              {#if addon.description}
+                <div class="bridge-billing-addon-description">{addon.description}</div>
+              {/if}
+            </div>
+            <div class="bridge-billing-addon-end">
+              <span class="bridge-billing-addon-price" data-bridge-addon-price>{price ? `+ ${formatPrice(price)}` : '—'}</span>
+              {#if confirming === addon.key}
+                <span class="bridge-billing-addon-state" role="status" data-bridge-addon-confirming>
+                  <Spinner size={14} /> Confirming your payment…
+                </span>
+              {:else if held?.endsAtPeriodEnd}
+                <span class="bridge-billing-addon-state" data-bridge-addon-ends>
+                  {formatDate(facts?.periodEnd) ? `Ends ${formatDate(facts?.periodEnd)}` : 'Ends at the end of the period'}
+                </span>
+              {:else if held}
+                <span class="bridge-billing-addon-state" data-state="added" data-bridge-addon-added>Added</span>
+                {#if $canManage}
+                  <button type="button" class="bridge-btn-secondary" data-bridge-addon-remove disabled={busy !== null} onclick={() => remove(addon)}>
+                    {busy === addon.key ? 'Removing…' : 'Remove'}
+                  </button>
+                {/if}
+              {:else if $canManage}
+                <button type="button" class="bridge-btn-primary" data-bridge-addon-add disabled={busy !== null || !facts?.plan} onclick={() => add(addon)}>
+                  {busy === addon.key ? 'Adding…' : 'Add'}
+                </button>
+              {/if}
+            </div>
+          </li>
+        {/each}
+      </ul>
     {/if}
   </section>
 {/if}

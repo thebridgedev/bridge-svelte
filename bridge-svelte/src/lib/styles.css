@@ -2784,6 +2784,44 @@
   }
 
   /* Add-ons next to the plan (TBP-819): a row per add-on, its state and its button at the end. */
+  .bridge-billing-addons {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-billing-addon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--bridge-border);
+  }
+
+  .bridge-billing-addon-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .bridge-billing-addon-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem 0.75rem;
+    margin-left: auto;
+  }
+
+  .bridge-billing-addon-price {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
   .bridge-billing-addon-name {
     font-weight: var(--bridge-font-weight-label, 500);
   }
@@ -2799,7 +2837,6 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    margin-right: 0.5rem;
     font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
     color: var(--bridge-muted);
   }

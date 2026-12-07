@@ -57,6 +57,8 @@
   let password = $state('');
   let confirm = $state('');
   let rules = $state<PasswordRules | null>(null);
+  /** The app's minimum password length, for the new-password hint (TBP-1042). */
+  const minLength = $derived(rules?.minLength ?? 8);
   let loading = $state(false);
   let done = $state(false);
   /** What the reset handed back to add one passkey on this browser (TBP-536), and how that went. */

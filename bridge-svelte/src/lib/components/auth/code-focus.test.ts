@@ -21,8 +21,9 @@ describe('the code field takes the focus (TBP-1043)', () => {
   });
 
   it('names the error for screen readers: an alert, and the field points to it', () => {
-    expect(source).toMatch(/<Alert variant="error" id="bridge-code-error"/);
-    expect(source).toMatch(/describedBy=\{failure \? 'bridge-code-error' : undefined\}/);
+    // Since TBP-1142 the refused code is said right under the boxes, in FieldError (role="alert"), not in an Alert at the top.
+    expect(source).toMatch(/<FieldError id="bridge-code-error" field="code" message=\{failure\}/);
+    expect(source).toMatch(/describedBy=\{failure \? 'bridge-code-error' :/);
   });
 
   it('renders the same screen as before', () => {

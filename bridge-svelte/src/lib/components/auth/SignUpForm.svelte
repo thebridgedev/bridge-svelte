@@ -251,6 +251,9 @@
     const hint = passwordHintOf(options?.password, password, email.trim() || null);
     return hint !== null && hint.kind === 'fix' ? t(hint.key, hint.vars) : undefined;
   }
+  /** The app's minimum password length, for the new-password hint (TBP-1042). */
+  const minLength = $derived(options?.password?.minLength ?? 8);
+
   /** Bridge's answer about the password (its rules, a leaked password): under the password field, not at the top. */
   function passwordAnswer(error: unknown): boolean {
     if (!(isBridgeError(error, 'password-leaked') || (isBridgeError(error) && error.code === 'password_rules'))) return false;

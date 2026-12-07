@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+Needs `@nebulr-group/bridge-auth-core` with `deviceSignIn` (TBP-875).
+
+### Added
+
+- **Sign-in on a TV, a kiosk or a console: the device page (TBP-875).** `<BridgeAuthRoutes>` serves `/auth/device` (`<DeviceApproval>`, also exported): the signed-in person types the code a device shows, or finds it filled in from the device's QR code (`?code=`), sees "“Living room TV” wants to sign in as you" with the code and the warning to approve only a code they started, and allows or denies it in their own session. Signed out, they sign in first and come back. The device uses auth-core's `deviceSignIn.start({ name, page: 'https://your.app/auth/device' })`. In 12 languages. New public names: to add to the naming table (TBP-840): `DeviceApproval`, the auth page `device`.
+- **Connected tools list devices.** A device that signed in with a short code and named itself shows by its name, as "Device", and can be disconnected there like a tool.
+
 ## [1.0.0-alpha.26] - 2026-12-07
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.24 (`team.workspace.restore` and `Workspace.deleteAt`, TBP-1165; `flags.forWorkspace`, TBP-339; the 10-second call limit, TBP-1041; the payment lock read once, TBP-1040).

@@ -23,6 +23,12 @@ describe('the connected tools', () => {
 		expect(withoutTool(toolRows(sessions) ?? [], 's-claude').map((each) => each.id)).toEqual(['s-cli']);
 	});
 
+	it('list a device that signed in with a short code by the name it gave itself (TBP-875)', () => {
+		const tv: ListedSession = { id: 's-tv', signedInAt: '2026-11-28T10:00:00.000Z', lastUsedAt: null, methods: ['password'], kind: 'device', clientId: 'a1', client: { id: 'a1', name: 'Living room TV' }, workspace: { id: 'w1', name: 'Marketing' }, delete: false };
+		expect(toolRows([...sessions, tv])?.[0]).toEqual({ id: 's-tv', name: 'Living room TV', kind: 'device', workspace: 'Marketing', signedInAt: '2026-11-28T10:00:00.000Z', lastUsedAt: null });
+		expect(source('ConnectedTools')).toContain("t('tools.device')");
+	});
+
 	it('take the client id when the server names no client, and are none when only browsers are signed in', () => {
 		expect(toolRows([{ id: 's', signedInAt: '2026-11-20T10:00:00.000Z', lastUsedAt: null, kind: 'assistant', clientId: 'mcp_abc' }])?.[0]?.name).toBe('mcp_abc');
 		expect(toolRows([sessions[0] as ListedSession])).toEqual([]);

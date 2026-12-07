@@ -1,5 +1,6 @@
 /**
- * The signed-in person's connected tools: their sessions of an AI assistant or of the app's command-line tool, from
+ * The signed-in person's connected tools: their sessions of an AI assistant, of the app's command-line tool, or of a
+ * device such as a TV that signed in with a short code and named itself, from
  * Identity and Access's `GET /identity-access/sessions`. auth-core's `sessions.list()` passes the server's
  * answer through; its type does not name the fields a newer server adds, so they are read here.
  */
@@ -11,7 +12,7 @@ export interface ListedSession {
 	readonly signedInAt: string;
 	readonly lastUsedAt: string | null;
 	readonly methods?: readonly string[];
-	readonly kind?: 'browser' | 'cli' | 'assistant' | string;
+	readonly kind?: 'browser' | 'cli' | 'assistant' | 'device' | string;
 	readonly clientId?: string | null;
 	readonly client?: { readonly id: string; readonly name: string } | null;
 	readonly workspace?: { readonly id: string; readonly name: string } | null;
@@ -22,7 +23,8 @@ export interface ListedSession {
 export interface ToolRow {
 	readonly id: string;
 	readonly name: string;
-	readonly kind: 'cli' | 'assistant';
+	/** `device`: a TV or other device that signed in with a short code, by the name it gave itself. */
+	readonly kind: 'cli' | 'assistant' | 'device';
 	readonly workspace: string | null;
 	readonly signedInAt: string;
 	readonly lastUsedAt: string | null;
@@ -35,7 +37,7 @@ export interface ToolRow {
 export function toolRows(sessions: readonly ListedSession[]): ToolRow[] | null {
 	if (sessions.some((each) => typeof each.kind !== 'string')) return null;
 	return sessions
-		.filter((each): each is ListedSession & { kind: 'cli' | 'assistant' } => each.kind === 'cli' || each.kind === 'assistant')
+		.filter((each): each is ListedSession & { kind: 'cli' | 'assistant' | 'device' } => each.kind === 'cli' || each.kind === 'assistant' || each.kind === 'device')
 		.map((each) => ({
 			id: each.id,
 			name: each.client?.name ?? each.clientId ?? each.kind,

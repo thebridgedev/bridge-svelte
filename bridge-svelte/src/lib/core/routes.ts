@@ -21,6 +21,7 @@ export const AUTH_PAGES = [
 	'email-revert',
 	'callback',
 	'profile',
+	'device',
 ] as const;
 
 export type AuthPage = (typeof AUTH_PAGES)[number];

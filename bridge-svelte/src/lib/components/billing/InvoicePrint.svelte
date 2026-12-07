@@ -40,7 +40,7 @@
         if (alive) fetched = found;
       },
       (error: unknown) => {
-        if (alive) failure = error instanceof Error && error.name === 'BillingCallError' && (error as { status?: number }).status === 404 ? 'This invoice was not found.' : errorMessage(error, translator(), 'error.generic');
+        if (alive) failure = (error as { status?: number } | null)?.status === 404 ? 'This invoice was not found.' : errorMessage(error, translator(), 'error.generic');
       },
     );
     return () => {

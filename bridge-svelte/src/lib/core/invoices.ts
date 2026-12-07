@@ -3,8 +3,7 @@
  * `GET /invoices`, `GET /invoices/:id`, `GET /payer/details`, `PATCH /payer` and `POST /payer/card-setup` on Bridge's
  * billing endpoint, with the person's token.
  *
- * auth-core's billing client has no calls for these yet, so they go through `bridge.fetch` (the person's token, to
- * Bridge's own billing endpoint only). When auth-core gains them, this file calls those instead.
+ * They go through auth-core's billing client (`bridge.billing.invoices`, `invoice`, `details`, `updateDetails`, `cardSetup`).
  */
 import type { Bridge } from '@nebulr-group/bridge-auth-core';
 import { getBridge } from './client.js';
@@ -69,67 +68,38 @@ export interface PayerDetails {
 
 export type PayerChange = Partial<Pick<PayerDetails, 'name' | 'address' | 'taxId' | 'invoiceEmail' | 'country'>>;
 
-/** A refused call: its HTTP status and Bridge's message. */
-export class BillingCallError extends Error {
-	constructor(
-		readonly status: number,
-		message: string,
-	) {
-		super(message);
-		this.name = 'BillingCallError';
-	}
-}
-
-async function call<T>(bridge: Bridge, method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> {
-	const base = bridge.metadata().endpoints.billing;
-	if (base === undefined) throw new BillingCallError(0, 'This issuer does not offer billing.');
-	const response = await bridge.fetch(`${base}${path}`, {
-		method,
-		headers: body === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
-		...(body === undefined ? {} : { body: JSON.stringify(body) }),
-	});
-	if (!response.ok) {
-		let message = response.statusText;
-		try {
-			const problem = (await response.json()) as { message?: unknown; detail?: unknown; title?: unknown };
-			const said = problem.message ?? problem.detail ?? problem.title;
-			if (typeof said === 'string' && said !== '') message = said;
-		} catch {
-			// Not JSON: the status text.
-		}
-		throw new BillingCallError(response.status, message);
-	}
-	return (await response.json()) as T;
-}
-
 /** The workspace's invoice bases, newest first (needs `billing:read`). */
 export function listInvoices(bridge: Bridge = getBridge()): Promise<InvoiceBasis[]> {
-	return call<InvoiceBasis[]>(bridge, 'GET', '/invoices');
+	return bridge.billing.invoices() as Promise<InvoiceBasis[]>;
 }
 
 /** One invoice basis. */
 export function getInvoice(id: string, bridge: Bridge = getBridge()): Promise<InvoiceBasis> {
-	return call<InvoiceBasis>(bridge, 'GET', `/invoices/${encodeURIComponent(id)}`);
+	return bridge.billing.invoice(id) as Promise<InvoiceBasis>;
 }
 
 /** The payer's details: the buyer on invoices, and how the workspace pays. */
 export function getPayerDetails(bridge: Bridge = getBridge()): Promise<PayerDetails> {
-	return call<PayerDetails>(bridge, 'GET', '/payer/details');
+	return bridge.billing.details() as unknown as Promise<PayerDetails>;
 }
 
 /** Changes the buyer's details (needs `billing:manage`); they apply from the next invoice. */
 export function updatePayer(change: PayerChange, bridge: Bridge = getBridge()): Promise<PayerDetails> {
-	return call<PayerDetails>(bridge, 'PATCH', '/payer', change);
+	return bridge.billing.updateDetails(change) as unknown as Promise<PayerDetails>;
 }
 
-/** The payment provider's page where a workspace waiting for a card adds one. */
-export function startCardSetup(returnUrl: string, bridge: Bridge = getBridge()): Promise<{ url: string }> {
-	return call<{ url: string }>(bridge, 'POST', '/payer/card-setup', { returnUrl });
+/**
+ * The payment provider's page where a workspace waiting for a card adds one. The return address is the billing page's own
+ * named here (Add a card sends the page it is on), else the app's `billingReturn`, as for checkout and the portal.
+ */
+export function startCardSetup(returnUrl?: string, bridge: Bridge = getBridge()): Promise<{ url: string }> {
+	return bridge.billing.cardSetup(returnUrl);
 }
 
 /** Whether a refusal says the person may not read this (no `billing:read`): the section then shows nothing. */
 export function isForbidden(error: unknown): boolean {
-	return error instanceof BillingCallError && (error.status === 401 || error.status === 403);
+	const status = (error as { status?: unknown } | null)?.status;
+	return status === 401 || status === 403;
 }
 
 /** The workspace's invoice bases, fetched again on every billing change. */

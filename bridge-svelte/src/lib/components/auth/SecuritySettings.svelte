@@ -190,6 +190,9 @@
          before adding turned it on. -->
     {@const noWay = !status.on && !status.setUp}
     {@const switchable = status.requiredIn !== 'all' && (status.self ? !status.setUp : status.setUp)}
+    <!-- TBP-1164: the emailed code is the address's, not a way the person set up: beside an app or a phone it is a line,
+         never a listed way with "Used first". -->
+    {@const emailFallback = status.on && status.allowed.includes('email') && !has('email') && status.methods.length > 0}
     <div class="bridge-security-row bridge-security-status-row">
       <p data-bridge-security-status={status.on ? 'on' : 'off'}>
         {status.on ? t('security.statusOn') : noWay ? t('security.statusOffAddWay') : t('security.statusOff')}
@@ -222,6 +225,9 @@
         </li>
       {/each}
     </ul>
+    {#if emailFallback}
+      <p class="bridge-security-meta" data-bridge-security-email-fallback>{t('security.emailFallback')}</p>
+    {/if}
 
     {#if adding?.kind === 'totp'}
       <div class="bridge-security-add" data-bridge-security-adding="totp">

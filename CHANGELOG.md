@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **The emailed code is a fallback, not a way of your own (TBP-1164).** In the security settings, beside an authenticator app or a phone the emailed code is a line ("We can also email you a code"), no longer a listed way with "Used first". Works with Bridge as it is; no auth-core change, no new public names. A new message, `security.emailFallback`, in all 12 languages.
+
 ## [1.0.0-alpha.25] - 2026-12-03
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.22 (`workspaces.leave`, TBP-1148).

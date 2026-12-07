@@ -14,9 +14,17 @@ permissions:
   id-token: write
 
 jobs:
+  # Before a publish (a version tag): SvelteKit 2 and 3 checked, and the app from the packed package started and
+  # smoke-tested on both (TBP-741, TBP-825). Pushes to branches skip it; pull requests run it on their own.
+  versions:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/supported-versions.yml
+
   pipeline:
+    needs: versions
+    # A tag publishes only when every version passed; a branch push (no publish) runs as before.
+    if: ${{ !cancelled() && (needs.versions.result == 'success' || (needs.versions.result == 'skipped' && !startsWith(github.ref, 'refs/tags/v'))) }}
     uses: ./.github/workflows/publish.yml
     with:
       working-directory: bridge-svelte
       # Bun is the default toolchain, so no additional inputs are required
-

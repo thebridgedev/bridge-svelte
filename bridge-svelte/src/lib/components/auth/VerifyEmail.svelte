@@ -80,6 +80,8 @@
   /** A repeat sign-up at the workspace limit signed the person in (no workspace was made). */
   let already = $state(false);
   let rules = $state<SignInOptions['password']>(undefined);
+  // The app's minimum length, for the field's hint: the same number as the checklist under it.
+  const minLength = $derived(rules?.minLength ?? 8);
 
   async function finish() {
     if (onSignIn) {
@@ -254,7 +256,7 @@
           aria-describedby="verify-password-rules"
           aria-invalid={chosenProblem ? 'true' : undefined}
           autocomplete="new-password"
-          placeholder={t('placeholder.newPassword')}
+          placeholder={t('rules.minLength', { count: minLength })}
           bind:value={chosen}
           showLabel={t('action.showPassword')}
           hideLabel={t('action.hidePassword')}

@@ -166,7 +166,7 @@
           id="set-password"
           name="password"
           autocomplete="new-password"
-          placeholder={t('placeholder.newPassword')}
+          placeholder={t('rules.minLength', { count: minLength })}
           required
           bind:value={password}
           disabled={loading || !checked}

@@ -596,7 +596,7 @@
           id="signup-password"
           autocomplete="new-password"
           name="password"
-          placeholder={t('placeholder.newPassword')}
+          placeholder={t('rules.minLength', { count: minLength })}
           required
           bind:value={password}
           disabled={loading}
@@ -705,7 +705,7 @@
           id="signup-password"
           autocomplete="new-password"
           name="password"
-          placeholder={t('placeholder.newPassword')}
+          placeholder={t('rules.minLength', { count: minLength })}
           required
           bind:value={password}
           disabled={loading}

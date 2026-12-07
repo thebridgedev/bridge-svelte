@@ -17,7 +17,9 @@
 
 # The Bridge for SvelteKit
 
-`@nebulr-group/bridge-svelte` adds sign-in in your own pages, workspaces, flag-based route guards, plans and checkout, the team panel and live updates to a SvelteKit 2 + Svelte 5 app, with one `.env` line and three files.
+`@nebulr-group/bridge-svelte` adds sign-in in your own pages, workspaces, flag-based route guards, plans and checkout, the team panel and live updates to a SvelteKit 2 or 3 app, with Svelte 5, with one `.env` line and three files.
+
+**Supported versions:** SvelteKit 2 and 3, with Svelte 5 (peer ranges `@sveltejs/kit ^2.0.0 || ^3.0.0`, `svelte ^5.0.0`). Both are built and tested from the packed package before every publish.
 
 > **This is the 1.0 alpha**, built on `@nebulr-group/bridge-auth-core` 1.0 and the new Bridge API. It installs from the `alpha` tag; `latest` stays on 0.x until 1.0.0. It runs in the browser (`ssr = false`) and signs people in with email and password.
 

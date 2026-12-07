@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import type { BridgeMessages } from '../../core/config.js';
   import { translator } from '../../core/i18n.js';
   import { codeErrorMessage, codeSpent } from '../../core/code-errors.js';
@@ -47,10 +47,22 @@
   let now = $state(Date.now());
   let timer: ReturnType<typeof setInterval> | null = null;
   const left = $derived(Math.max(0, Math.ceil((waitUntil - now) / 1000)));
+  let form = $state<HTMLFormElement | null>(null);
+
+  /**
+   * Puts the cursor in the code field, once it can take it: when the screen opens (the button just pressed is gone), and
+   * after a refused code or a new code (the field, or the button pressed, was disabled meanwhile, which drops the focus).
+   */
+  async function focusCode() {
+    await tick();
+    const field = form?.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]');
+    if (field && !field.disabled) field.focus();
+  }
 
   onMount(() => {
     waitUntil = Date.now() + resendIn * 1000;
     timer = setInterval(() => (now = Date.now()), 1000);
+    void focusCode();
   });
   onDestroy(() => {
     if (timer !== null) clearInterval(timer);
@@ -77,6 +89,7 @@
     } finally {
       loading = false;
     }
+    if (failure !== null) void focusCode();
   }
 
   async function again() {
@@ -95,6 +108,7 @@
     } finally {
       loading = false;
     }
+    if (failure === null) void focusCode();
   }
 </script>
 
@@ -102,7 +116,7 @@
   {#if reason}<p class="bridge-step-desc" data-bridge-code-reason>{reason}</p>{/if}
   <p class="bridge-step-desc" data-bridge-code-sent-to>{t('code.sentTo', { email })}</p>
   {#if notice}<Alert variant="info">{notice}</Alert>{/if}
-  <form novalidate onsubmit={submit}>
+  <form bind:this={form} novalidate onsubmit={submit}>
     <CodeInput id="bridge-email-code" label={t('field.emailCode')} name="code" bind:value={code} disabled={loading || spent} invalid={failure !== null || codeProblem !== null} describedBy={failure ? 'bridge-code-error' : codeProblem ? 'bridge-email-code-problem' : undefined} error={failure} onComplete={() => void submit()} />
     <!-- TBP-1142: a refused code is said right under the boxes. -->
     <FieldError id="bridge-code-error" field="code" message={failure} data-bridge-code-error />

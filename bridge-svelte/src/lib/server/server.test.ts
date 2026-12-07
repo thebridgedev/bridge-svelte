@@ -26,7 +26,7 @@ const offline = (() => Promise.reject(new TypeError('offline'))) as unknown as t
 /** The Bridge-Workspace each flags read carried, in order (null: none). */
 const workspacesSent: (string | null)[] = [];
 
-async function issuer(options: { listNow?: () => number } = {}) {
+async function issuer(options: { listNow?: () => number; workspaceFlags?: boolean } = {}) {
 	const ring = await makeKeyRing();
 	const laneKeys: Record<string, LaneKey> = {};
 	for (const lane of LANES) laneKeys[lane] = await makeLaneKey(lane);
@@ -51,7 +51,9 @@ async function issuer(options: { listNow?: () => number } = {}) {
 			// Bridge works the flag out for the key's own privileges.
 			const known = key === null ? undefined : KEYS[key];
 			const person = new Request(input, init).headers.get('authorization')?.startsWith('Bearer ') === true;
-			return Response.json({ flags: [{ key: 'reports', value: person || (known?.reports ?? false), reason: 'TARGETING_MATCH' }] });
+			// The workspace's own flags, which a person's write is checked against (active and paid).
+			const workspace = person && options.workspaceFlags === true ? [{ key: 'bridge-workspace-active', value: true, reason: 'STATIC' }, { key: 'bridge-workspace-paid', value: true, reason: 'STATIC' }] : [];
+			return Response.json({ flags: [{ key: 'reports', value: person || (known?.reports ?? false), reason: 'TARGETING_MATCH' }, ...workspace] });
 		}
 		if (url === INTROSPECT) {
 			const { token } = (await new Request(input, init).json()) as { token: string };
@@ -286,6 +288,29 @@ describe('keys on server endpoints', () => {
 		expect(() => meter(event as never, 'reports')).not.toThrow();
 		expect((await flagsFor(event as never)).enabled('reports')).toBe(true);
 		expect((await endpoint(handle, eventFor({ authorization: `Bearer ${await personToken(ring)}` }), open)).status).toBe(200);
+	});
+
+	it('asks Bridge for flags once on a person\'s write behind requireFlag: the workspace check\'s results serve the gate (TBP-1040)', async () => {
+		const { ring, fetchFn } = await issuer({ workspaceFlags: true });
+		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const token = await personToken(ring);
+		// Warm up: the token check reads the issuer's keys and the revocation list first.
+		await endpoint(handle, eventFor({ authorization: `Bearer ${token}` }), unmarked);
+		const before = workspacesSent.length;
+		const event = eventFor({ authorization: `Bearer ${token}` }, 'POST');
+		expect((await endpoint(handle, event, gated)).status).toBe(200);
+		expect((await flagsFor(event as never)).enabled('reports')).toBe(true);
+		expect(workspacesSent.length - before).toBe(1);
+	});
+
+	it('still asks Bridge with the hints a gate on a write passes', async () => {
+		const { ring, fetchFn } = await issuer({ workspaceFlags: true });
+		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const token = await personToken(ring);
+		await endpoint(handle, eventFor({ authorization: `Bearer ${token}` }), unmarked);
+		const before = workspacesSent.length;
+		expect((await endpoint(handle, eventFor({ authorization: `Bearer ${token}` }, 'POST'), (event) => requireFlag(event, 'reports', { country: 'SE' }))).status).toBe(200);
+		expect(workspacesSent.length - before).toBe(2);
 	});
 
 	it('lets a person through requireFlag when the flag is on for them', async () => {

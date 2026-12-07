@@ -394,6 +394,24 @@ describe('the current-plan box', () => {
 		stop();
 	});
 
+	it('a workspace made past the free plans or trials per person: says so, offers only paid plans, and no trial', async () => {
+		const { stop } = await shown({ plan: null, status: 'none', access: 'needs_plan', freeUsed: true });
+		const body = html(PlanPicker, {});
+		expect(body).toContain("You've already used your free plan. Choose a plan for this workspace.");
+		expect(body).not.toContain('data-plan="free"');
+		expect(body).toContain('data-plan="pro"');
+		expect(body).not.toContain('data-trial="true"');
+		stop();
+	});
+
+	it('without it, the free plan is offered and no such line is shown', async () => {
+		const { stop } = await shown({ plan: null, status: 'none', access: 'needs_plan' });
+		const body = html(PlanPicker, {});
+		expect(body).toContain('data-plan="free"');
+		expect(body).not.toContain('data-bridge-plan-free-used');
+		stop();
+	});
+
 	it('marks the plan a downgrade is for with the day it starts', async () => {
 		const { stop } = await shown({ waiting: { plan: 'free', waitsFor: 'period_end', at: '2026-12-24T00:00:00.000Z' } });
 		const body = html(PlanPicker, {});

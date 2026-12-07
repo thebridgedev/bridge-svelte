@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-Needs `@nebulr-group/bridge-auth-core` with `deviceSignIn` (TBP-875).
+## [1.0.0-alpha.27] - 2026-12-07
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.25 (`deviceSignIn`, TBP-875; the workspace's invoices, billing details and card page, TBP-1015, TBP-1016, TBP-838; add-ons, TBP-819).
 
 ### Added
 

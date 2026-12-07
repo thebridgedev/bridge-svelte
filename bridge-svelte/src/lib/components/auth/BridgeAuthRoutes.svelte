@@ -7,8 +7,9 @@
   Serves sign-in (also at `login`, the app's own sign-in path), sign-up, verify-email, forgot-password, set-password,
   invite, workspaces, handoff, magic-link (a sign-in link's landing), passkey-setup (a passkey setup link's landing),
   email-change and email-revert (the email change's links, and "This wasn't me"), callback (hosted mode's return from Bridge's page),
-  and profile (`<MyProfile>`: the signed-in person's details and Security settings, passkeys and password; signed out, sign-in
-  first and then back, TBP-1074). An app with its own profile page keeps it. An unknown page gets the app's own 404.
+  profile (`<MyProfile>`: the signed-in person's details and Security settings, passkeys and password; signed out, sign-in
+  first and then back, TBP-1074), and device (`<DeviceApproval>`: a TV's or other device's code, approved by the signed-in
+  person; signed out, sign-in first and then back). An app with its own profile page keeps it. An unknown page gets the app's own 404.
 
   Customising, in rungs:
     1. `--bridge-*` CSS tokens restyle the forms.
@@ -46,6 +47,7 @@
   import EmailChangeLanding from './EmailChangeLanding.svelte';
   import HostedSignIn from './HostedSignIn.svelte';
   import HostedCallback from './HostedCallback.svelte';
+  import DeviceApproval from './DeviceApproval.svelte';
 
   interface Props {
     /** Replaces everything around the form, on every page. */
@@ -82,9 +84,10 @@
       .catch(() => (onHosted = false));
   });
 
-  // The profile page signed out (TBP-1074): to sign-in, coming back here after. Once the session is known, never while it loads.
+  // The profile page or a device's code page signed out (TBP-1074): to sign-in, coming back here after, the code kept in the
+  // address. Once the session is known, never while it loads.
   $effect(() => {
-    if (current !== 'profile' || $session.status === 'loading' || $signedIn) return;
+    if ((current !== 'profile' && current !== 'device') || $session.status === 'loading' || $signedIn) return;
     const authBase = config?.authBase ?? '/auth';
     void goto(withReturnTo(`${authBase}/sign-in`, `${page.url.pathname}${page.url.search}`, config?.returnToParam), { replaceState: true });
   });
@@ -130,6 +133,12 @@
   {:else if p === 'profile'}
     {#if $signedIn}
       <div class="bridge-auth-profile" data-bridge-auth-profile><MyProfile {messages} /></div>
+    {:else}
+      <div class="bridge-auth-settling" data-bridge-auth-settling><Spinner size={24} /></div>
+    {/if}
+  {:else if p === 'device'}
+    {#if $signedIn}
+      <DeviceApproval headingSnippet={pageHeading} {messages} />
     {:else}
       <div class="bridge-auth-settling" data-bridge-auth-settling><Spinner size={24} /></div>
     {/if}

@@ -28,6 +28,7 @@ const SCREENS = [
   'ChangePassword',
   'SecuritySettings',
   'DeleteAccount',
+  'DeviceApproval',
 ].map((name) => ({ name, source: sourceOf(name) }));
 
 /** The `<form ...>...</form>` blocks of a screen. */
@@ -96,6 +97,7 @@ describe('Enter submits every end-user screen', () => {
     ['ChangePassword', /async function submit[\s\S]{0,120}if \(loading\) return/],
     ['SecuritySettings', /async function act\([\s\S]{0,80}if \(busy\) return/],
     ['DeleteAccount', /async function remove\(\)[\s\S]{0,60}if \(busy/],
+    ['DeviceApproval', /async function open\([\s\S]{0,80}if \(busy\) return/],
   ])('%s: a second press while it works does nothing', (name, guard) => {
     expect(SCREENS.find((s) => s.name === name)!.source).toMatch(guard);
   });

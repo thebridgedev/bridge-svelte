@@ -833,6 +833,35 @@
     margin: 0 0 1rem;
   }
 
+  /* Sign-in on a device (<DeviceApproval>): the code as the device shows it, the warning, and the two answers. */
+  [data-bridge-device-approval] .bridge-device-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: calc(1.25 * var(--bridge-text-base, 1rem));
+    letter-spacing: 0.08em;
+    margin: 0 0 1rem;
+    overflow-wrap: anywhere;
+  }
+  [data-bridge-device-approval] .bridge-device-warning {
+    background: var(--bridge-alert-warning-bg, #fffbeb);
+    color: var(--bridge-alert-warning-fg, #92400e);
+    border: 1px solid var(--bridge-alert-warning-border, #fcd34d);
+    border-radius: var(--bridge-radius, 0.5rem);
+    padding: 0.75rem;
+    margin: 0 0 1rem;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+  [data-bridge-device-approval] .bridge-device-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  [data-bridge-device-approval] .bridge-device-actions .bridge-btn {
+    flex: 1 1 8rem;
+  }
+  [data-bridge-device-approval] h2 {
+    overflow-wrap: anywhere;
+  }
+
   /* the card between a successful sign-in and the host app navigating. */
   .bridge-auth-settling {
     display: flex;

@@ -1,6 +1,6 @@
 <!--
   The signed-in person's connected tools, for the Security settings: each AI
-  assistant and command-line tool signed in to their account, with its name,
+  assistant, command-line tool and device (a TV, by its name) signed in to their account, with its name,
   kind, workspace, when it connected and was last used, and Disconnect after a
   confirm (it can no longer renew, and its calls are refused). Browser
   sessions are not listed here. A server that does not say which sessions are
@@ -82,7 +82,7 @@
             <div>
               <strong>{tool.name}</strong>
               <div class="bridge-passkey-meta">
-                {[tool.kind === 'assistant' ? t('tools.assistant') : t('tools.cli'), tool.workspace, t('tools.connected', { date: date(tool.signedInAt) }), tool.lastUsedAt === null ? null : t('tools.lastUsed', { date: date(tool.lastUsedAt) })].filter(Boolean).join(' · ')}
+                {[tool.kind === 'assistant' ? t('tools.assistant') : tool.kind === 'device' ? t('tools.device') : t('tools.cli'), tool.workspace, t('tools.connected', { date: date(tool.signedInAt) }), tool.lastUsedAt === null ? null : t('tools.lastUsed', { date: date(tool.lastUsedAt) })].filter(Boolean).join(' · ')}
               </div>
               {#if confirming === tool.id}
                 <div role="alertdialog" aria-label={t('tools.disconnect')} data-bridge-connected-tool-confirm>

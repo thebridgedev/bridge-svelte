@@ -350,6 +350,7 @@ export type PluginMessageKey =
 	| 'security.setUpFirst'
 	| 'security.statusOffAddWay'
 	| 'security.useEmail'
+	| 'security.emailFallback'
 	| 'security.requiredHere'
 	| 'security.confirm'
 	| 'security.cancel'
@@ -739,6 +740,7 @@ const en: PluginMessages = {
 	'security.setUpFirst': "Set up an authenticator app or a phone first.",
 	'security.statusOffAddWay': "Two-step verification is off. Add a way to get codes.",
 	'security.useEmail': "Get codes by email",
+	'security.emailFallback': "We can also email you a code.",
 	'security.requiredHere': "Two-step verification is required for you, so you can't remove your last way to get codes. Add another way first.",
 	'security.confirm': "Confirm",
 	'security.cancel': "Cancel",
@@ -1111,6 +1113,7 @@ const sv: PluginMessages = {
 	'security.setUpFirst': "Konfigurera en autentiseringsapp eller en telefon först.",
 	'security.statusOffAddWay': "Tvåstegsverifiering är av. Lägg till ett sätt att få koder.",
 	'security.useEmail': "Få koder via e-post",
+	'security.emailFallback': "Vi kan också mejla dig en kod.",
 	'security.requiredHere': "Tvåstegsverifiering krävs för dig, så du kan inte ta bort ditt sista sätt att få koder. Lägg till ett annat sätt först.",
 	'security.confirm': "Bekräfta",
 	'security.cancel': "Avbryt",
@@ -1483,6 +1486,7 @@ const da: PluginMessages = {
 	'security.setUpFirst': "Konfigurer en godkendelsesapp eller en telefon først.",
 	'security.statusOffAddWay': "Totrinsbekræftelse er slået fra. Tilføj en måde at få koder på.",
 	'security.useEmail': "Få koder på e-mail",
+	'security.emailFallback': "Vi kan også sende dig en kode på e-mail.",
 	'security.requiredHere': "Totrinsbekræftelse er påkrævet for dig, så du kan ikke fjerne din sidste måde at få koder på. Tilføj en anden måde først.",
 	'security.confirm': "Bekræft",
 	'security.cancel': "Annuller",
@@ -1855,6 +1859,7 @@ const nb: PluginMessages = {
 	'security.setUpFirst': "Konfigurer en autentiseringsapp eller en telefon først.",
 	'security.statusOffAddWay': "Totrinnsbekreftelse er av. Legg til en måte å få koder på.",
 	'security.useEmail': "Få koder på e-post",
+	'security.emailFallback': "Vi kan også sende deg en kode på e-post.",
 	'security.requiredHere': "Totrinnsbekreftelse er påkrevd for deg, så du kan ikke fjerne den siste måten å få koder på. Legg til en annen måte først.",
 	'security.confirm': "Bekreft",
 	'security.cancel': "Avbryt",
@@ -2227,6 +2232,7 @@ const nl: PluginMessages = {
 	'security.setUpFirst': "Stel eerst een authenticator-app of telefoon in.",
 	'security.statusOffAddWay': "Verificatie in twee stappen staat uit. Voeg een manier toe om codes te krijgen.",
 	'security.useEmail': "Codes per e-mail krijgen",
+	'security.emailFallback': "We kunnen je ook een code per e-mail sturen.",
 	'security.requiredHere': "Verificatie in twee stappen is voor jou verplicht, dus je kunt je laatste manier om codes te krijgen niet verwijderen. Voeg eerst een andere manier toe.",
 	'security.confirm': "Bevestigen",
 	'security.cancel': "Annuleren",
@@ -2599,6 +2605,7 @@ const de: PluginMessages = {
 	'security.setUpFirst': "Richte zuerst eine Authenticator-App oder ein Telefon ein.",
 	'security.statusOffAddWay': "Die Zwei-Schritt-Verifizierung ist aus. Füge eine Möglichkeit hinzu, Codes zu erhalten.",
 	'security.useEmail': "Codes per E-Mail erhalten",
+	'security.emailFallback': "Wir können dir auch einen Code per E-Mail senden.",
 	'security.requiredHere': "Die Zwei-Schritt-Verifizierung ist für dich Pflicht, deshalb kannst du deine letzte Möglichkeit, Codes zu erhalten, nicht entfernen. Füge zuerst eine andere hinzu.",
 	'security.confirm': "Bestätigen",
 	'security.cancel': "Abbrechen",
@@ -2971,6 +2978,7 @@ const fi: PluginMessages = {
 	'security.setUpFirst': "Ota ensin käyttöön todennussovellus tai puhelin.",
 	'security.statusOffAddWay': "Kaksivaiheinen vahvistus ei ole käytössä. Lisää tapa saada koodit.",
 	'security.useEmail': "Saa koodit sähköpostilla",
+	'security.emailFallback': "Voimme myös lähettää sinulle koodin sähköpostilla.",
 	'security.requiredHere': "Kaksivaiheinen vahvistus on sinulle pakollinen, joten et voi poistaa viimeistä tapaasi saada koodit. Lisää ensin toinen tapa.",
 	'security.confirm': "Vahvista",
 	'security.cancel': "Peruuta",
@@ -3343,6 +3351,7 @@ const fr: PluginMessages = {
 	'security.setUpFirst': "Configure d'abord une application d'authentification ou un téléphone.",
 	'security.statusOffAddWay': "La validation en deux étapes est désactivée. Ajoute un moyen de recevoir les codes.",
 	'security.useEmail': "Recevoir les codes par e-mail",
+	'security.emailFallback': "Nous pouvons aussi t'envoyer un code par e-mail.",
 	'security.requiredHere': "La validation en deux étapes est obligatoire pour toi : tu ne peux pas supprimer ton dernier moyen de recevoir les codes. Ajoute d'abord un autre moyen.",
 	'security.confirm': "Confirmer",
 	'security.cancel': "Annuler",
@@ -3715,6 +3724,7 @@ const es: PluginMessages = {
 	'security.setUpFirst': "Configura primero una app de autenticación o un teléfono.",
 	'security.statusOffAddWay': "La verificación en dos pasos está desactivada. Añade una forma de recibir los códigos.",
 	'security.useEmail': "Recibir los códigos por correo electrónico",
+	'security.emailFallback': "También podemos enviarte un código por correo electrónico.",
 	'security.requiredHere': "La verificación en dos pasos es obligatoria para ti, así que no puedes quitar tu última forma de recibir los códigos. Añade otra forma primero.",
 	'security.confirm': "Confirmar",
 	'security.cancel': "Cancelar",
@@ -4087,6 +4097,7 @@ const it: PluginMessages = {
 	'security.setUpFirst': "Configura prima un'app di autenticazione o un telefono.",
 	'security.statusOffAddWay': "La verifica in due passaggi è disattivata. Aggiungi un modo per ricevere i codici.",
 	'security.useEmail': "Ricevi i codici via email",
+	'security.emailFallback': "Possiamo anche inviarti un codice via email.",
 	'security.requiredHere': "La verifica in due passaggi è obbligatoria per te, quindi non puoi rimuovere l'ultimo modo per ricevere i codici. Aggiungine prima un altro.",
 	'security.confirm': "Conferma",
 	'security.cancel': "Annulla",
@@ -4459,6 +4470,7 @@ const pt: PluginMessages = {
 	'security.setUpFirst': "Configure primeiro um app autenticador ou um telefone.",
 	'security.statusOffAddWay': "A verificação em duas etapas está desativada. Adicione uma forma de receber os códigos.",
 	'security.useEmail': "Receber os códigos por e-mail",
+	'security.emailFallback': "Também lhe podemos enviar um código por e-mail.",
 	'security.requiredHere': "A verificação em duas etapas é obrigatória para você, então não é possível remover sua última forma de receber os códigos. Adicione outra forma primeiro.",
 	'security.confirm': "Confirmar",
 	'security.cancel': "Cancelar",
@@ -4831,6 +4843,7 @@ const pl: PluginMessages = {
 	'security.setUpFirst': "Najpierw skonfiguruj aplikację uwierzytelniającą lub telefon.",
 	'security.statusOffAddWay': "Weryfikacja dwuetapowa jest wyłączona. Dodaj sposób otrzymywania kodów.",
 	'security.useEmail': "Otrzymuj kody e-mailem",
+	'security.emailFallback': "Możemy też wysłać ci kod e-mailem.",
 	'security.requiredHere': "Weryfikacja dwuetapowa jest dla Ciebie wymagana, więc nie możesz usunąć ostatniego sposobu otrzymywania kodów. Najpierw dodaj inny sposób.",
 	'security.confirm': "Potwierdź",
 	'security.cancel': "Anuluj",

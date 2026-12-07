@@ -222,6 +222,13 @@ describe('the Security settings', () => {
 		expect(settings).toContain('<ChangePassword');
 	});
 
+	it('the emailed code beside an app or a phone is a fallback line, not a listed way (TBP-1164)', () => {
+		const settings = source('SecuritySettings');
+		expect(settings).toContain("{@const emailFallback = status.on && status.allowed.includes('email') && !has('email') && status.methods.length > 0}");
+		expect(settings).toMatch(/\{#if emailFallback\}\s*<p class="bridge-security-meta" data-bridge-security-email-fallback>\{t\('security\.emailFallback'\)\}<\/p>/);
+		expect(t('security.emailFallback')).toBe('We can also email you a code.');
+	});
+
 	it('change password names a wrong current password and one used recently', () => {
 		const form = source('ChangePassword');
 		expect(form).toContain("error.code === 'wrong_password'");

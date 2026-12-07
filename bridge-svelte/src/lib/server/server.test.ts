@@ -118,6 +118,18 @@ describe('bridgeHandle', () => {
 		expect(status).toBe(401);
 	});
 
+	it('answers a write in a workspace waiting to be deleted 403 with the workspace-not-active problem, and lets the read through (TBP-1165)', async () => {
+		const { ring, fetchFn } = await issuer();
+		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const token = await personToken(ring, { wst: 'deletion_scheduled' });
+		expect((await run(handle, eventFor({ authorization: `Bearer ${token}` }, 'GET'))).response.status).toBe(200);
+		const write = await run(handle, eventFor({ authorization: `Bearer ${token}` }, 'POST'));
+		expect(write.response.status).toBe(403);
+		expect(write.response.headers.get('content-type')).toBe('application/problem+json');
+		expect(await write.response.json()).toMatchObject({ type: 'urn:bridge:problem:workspace-not-active', status: 403, standing: 'deletion_scheduled' });
+		expect(write.resolve).not.toHaveBeenCalled();
+	});
+
 	it('answers a write 503 while the revocation list is behind, and lets the read through', async () => {
 		// The lanes vouch for a minute ago: fine for a read, too old for a write.
 		const { ring, fetchFn } = await issuer({ listNow: () => Date.now() - 60_000 });

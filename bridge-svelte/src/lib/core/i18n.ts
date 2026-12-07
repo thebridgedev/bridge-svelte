@@ -124,6 +124,8 @@ export function errorMessage(error: unknown, t: BridgeTranslator, fallback: Brid
 		const named = e.failed.flatMap((rule) => (rule === 'minLength' || RULE_KEYS[rule] === undefined ? [] : [t(RULE_KEYS[rule] as PluginMessageKey)]));
 		if (named.length > 0) return `${t('rules.heading')}: ${named.join(', ')}.`;
 	}
+	// A write in a workspace waiting to be deleted: it only reads until one of its Owners restores it (TBP-1165).
+	if (e.code === 'workspace-not-active' && e.problem?.['standing'] === 'deletion_scheduled') return t('deletion.writeRefused');
 	switch (e.kind) {
 		case 'wrong-credentials':
 			return t('login.error.invalidCredentials');

@@ -179,7 +179,13 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 		if (skip?.(event) !== true && carriesBridgeCredential(event.request, options.issuer)) {
 			const strict = strictWrites && WRITES.has(event.request.method);
 			const checked = await server.check(event.request, { strict });
-			if (!checked.ok) return refusal(checked.error.status === 503 ? 503 : 401, checked.error.message);
+			if (!checked.ok) {
+				// A write the workspace refuses (not active, locked for payment) keeps its own 403 or 402 and problem, as
+				// bridge-nestjs answers it (TBP-1165): the browser can say why, where a 401 would only renew the token.
+				const kept = checked.error.status === 402 || checked.error.status === 403 ? checked.error.problem : null;
+				if (kept) return json(kept, { status: checked.error.status, headers: { 'content-type': 'application/problem+json' } });
+				return refusal(checked.error.status === 503 ? 503 : 401, checked.error.message);
+			}
 			actor = checked.actor;
 		}
 		let flags: Promise<FlagSet> | null = null;

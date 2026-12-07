@@ -263,6 +263,21 @@ describe('a 402 at a plan limit', () => {
 	});
 });
 
+describe('a write refused while the workspace waits to be deleted (TBP-1165)', () => {
+	it('shows a notice pointing to Restore, and leaves the response as it came; a suspended workspace shows none', async () => {
+		const { notice, clearNotice } = await import('./notice.js');
+		const problem = (standing: string) => Response.json({ type: 'urn:bridge:problem:workspace-not-active', title: 'Workspace not active', status: 403, standing }, { status: 403 });
+		let standing = 'suspended';
+		await signedIn({ api: () => problem(standing) });
+		expect((await bridgeFetch(`${API}/tickets`, { method: 'POST' })).status).toBe(403);
+		expect(get(notice)).toBeNull();
+		standing = 'deletion_scheduled';
+		expect((await bridgeFetch(`${API}/tickets`, { method: 'POST' })).status).toBe(403);
+		expect(get(notice)?.text).toBe('This workspace is scheduled for deletion, so it can only be read. Restore it to make changes.');
+		clearNotice();
+	});
+});
+
 describe('the 0.9 names of the billing components', () => {
   it('BridgeBillingNotice, BridgeQuotaBanner and BridgeUpgradeDialog are the same components as the 1.0 names', async () => {
     const lib = await import('../index.js');

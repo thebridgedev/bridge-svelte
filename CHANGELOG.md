@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+Needs `@nebulr-group/bridge-auth-core` with `team.workspace.restore` (TBP-1165).
+
+### Added
+
+- **An Owner is told their workspace is scheduled for deletion, with the date and Restore (TBP-1165, owner 7 Dec 2026).** `<BridgeBootstrap>` shows, above every page, "This workspace is scheduled for deletion on <date>. Restore it to keep it." with a Restore button, while the session's workspace waits to be deleted (only its Owners can be in it then). Restore brings it back at once: the session is renewed, writes work again and the notice goes, with a short "The workspace was restored." A write refused while it waits says "Restore it to make changes" instead of a generic error. In all 12 languages. New prop `deletionNotice` (default true) on `<BridgeBootstrap>`: to add to the naming table (TBP-840).
+
 ## [1.0.0-alpha.25] - 2026-12-03
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.22 (`workspaces.leave`, TBP-1148).

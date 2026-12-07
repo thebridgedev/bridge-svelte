@@ -2535,6 +2535,39 @@
     color: var(--bridge-foreground, #111827);
   }
 
+  /* ─── Workspace deletion notice (TBP-1165): the billing notice's rail, critical ─── */
+
+  [data-bridge-deletion-notice] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid currentColor;
+    border-radius: 0 0.5rem 0.5rem 0;
+    background: var(--bridge-alert-error-bg, #fef2f2);
+    color: var(--bridge-alert-error-fg, #991b1b);
+    font: inherit;
+  }
+
+  [data-bridge-deletion-notice] .bbn-content {
+    min-width: 12rem;
+    overflow-wrap: anywhere;
+  }
+
+  [data-bridge-deletion-notice] .bbn-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  [data-bridge-deletion-notice] .bbn-cta:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
   /* A locked workspace in hard mode: a blocking screen over the page. */
   .bridge-billing-lockscreen {
     position: fixed;

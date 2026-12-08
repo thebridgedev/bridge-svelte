@@ -4,7 +4,7 @@
 // - no 0.x setting, component or wording (the banned list);
 // - every name imported from the package exists in its exports, and only its three entry points are imported;
 // - every `bridge <command>` and its options exist in CLI 1.0's command tree (scripts/cli-1.0-commands.txt);
-// - every `--bridge-*` token exists in styles.css (TBP-831);
+// - every `--bridge-*` token is one styles.css reads or sets, and in its token contract; the look guide names them all (TBP-831);
 // - the billing and flag guides split their checks into terminal and browser ones (TBP-812);
 // - and, as on 0.x (TBP-705), no guide teaches a direct role, privilege or plan check. That list MIRRORS bridge-cli
 //   v1 `src/gate-rules.ts` (DOC_FORBIDDEN), which also drives `bridge check gates`: change it there first.
@@ -179,7 +179,18 @@ function badCommands(markdown: string): string[] {
 
 // ── Theme tokens ────────────────────────────────────────────────────────────
 
-const TOKENS = new Set(read(join(PACKAGE, 'src/lib/styles.css')).match(/--bridge-[a-z0-9-]*[a-z0-9]/g) ?? []);
+// The tokens a guide may name: the ones styles.css really reads or sets (its rules, not its comments), so a name that is only
+// mentioned in a comment does not count. `--bridge-text-base` is Bridge's own, set from --bridge-font-size: not for apps.
+const STYLES = read(join(PACKAGE, 'src/lib/styles.css'));
+const STYLES_RULES = STYLES.replace(/\/\*[\s\S]*?\*\//g, '');
+// The contract comment at the top of styles.css, with its `--bridge-alert-error-{bg,fg,border}` shorthand spelt out.
+const CONTRACT = STYLES.slice(0, STYLES.indexOf('*/')).replace(/(--bridge-[a-z0-9-]+-)\{([a-z0-9,]+)\}/g, (_, stem: string, ends: string) =>
+	ends.split(',').map((end) => stem + end).join(' '),
+);
+const INTERNAL = new Set(['--bridge-text-base']);
+const TOKENS = new Set(
+	[...STYLES_RULES.matchAll(/(?:var\(\s*|^\s*)(--bridge-[a-z0-9-]*[a-z0-9])/gm)].map((m) => m[1]).filter((token) => !INTERNAL.has(token)),
+);
 
 function badTokens(markdown: string): string[] {
 	return [...new Set(markdown.match(/--bridge-[a-z0-9-]*[a-z0-9]/g) ?? [])].filter((token) => !TOKENS.has(token));
@@ -273,9 +284,21 @@ describe('the 1.0 agent guides teach only what bridge-svelte 1.0 and CLI 1.0 hav
 		expect(guide.indexOf('### Terminal checks')).toBeLessThan(guide.indexOf('### Browser checks'));
 	});
 
+	it('every token styles.css reads is in its token contract, so no rule hangs on an undocumented name (TBP-831)', () => {
+		const undocumented = [...TOKENS].filter((token) => !new RegExp(`${token}(?![a-z0-9-])`).test(CONTRACT));
+		expect(undocumented).toEqual([]);
+	});
+
+	it('the look guide names every token an app sets (TBP-831)', () => {
+		const guide = read(join(REPO, 'mcp', 'branding-prompt.md'));
+		const derived = new Set(['--bridge-primary-foreground', '--bridge-bg-muted']); // deprecated aliases: never taught
+		const missing = [...TOKENS].filter((token) => !derived.has(token) && !guide.includes(token));
+		expect(missing).toEqual([]);
+	});
+
 	it('the look guide maps the app\'s own styling onto the tokens (TBP-831)', () => {
 		const guide = read(join(REPO, 'mcp', 'branding-prompt.md'));
-		for (const needed of ['Tailwind', 'custom properties', 'component library', '`bridge`', 'default look', '/auth/sign-in', '/subscription/plan', 'TeamPanel']) expect(guide).toContain(needed);
+		for (const needed of ['Tailwind', 'custom properties', 'component library', '`bridge`', 'default look', '/auth/sign-in', '/subscription/plan', 'TeamPanel', 'root layout']) expect(guide).toContain(needed);
 		expect(read(join(REPO, 'mcp', 'integration-prompt.md'))).toContain('bridge guide svelte branding');
 	});
 
@@ -306,6 +329,8 @@ describe('the 1.0 agent guides teach only what bridge-svelte 1.0 and CLI 1.0 hav
 		])('command: %s', (bad) => expect(badCommands(bad)).not.toEqual([]));
 
 		it('token: a misspelt one', () => expect(badTokens('Set `--bridge-primary-colour: red`.')).not.toEqual([]));
+		it('token: Bridge\'s own text base', () => expect(badTokens('Set `--bridge-text-base: 18px`.')).not.toEqual([]));
+		it('token: a radius no rule reads', () => expect(badTokens('Set `--bridge-radius: 0`.')).not.toEqual([]));
 	});
 
 	describe('stays green on real lines', () => {

@@ -6,7 +6,9 @@
 
     <CurrentUsage labels={{ qr_codes: 'QR codes' }} />
 
-  The rows move by themselves, with the same live updates as `QuotaBanner`.
+  Each metric shows by its name in Bridge (`bridge metric set <key> --name`);
+  `labels` names it in the app's own words instead, and a metric without a name
+  shows its key as words. The rows move by themselves, with the same live updates as `QuotaBanner`.
   It shows nothing when the plan counts nothing, or for a person who may not
   read the workspace's billing. Numbers only, never a gate.
 
@@ -15,21 +17,28 @@
 -->
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
-  import { billing } from '../../core/stores.js';
+  import { billing, usage } from '../../core/stores.js';
   import { formatDate } from './plan-format.js';
-  import { metricName } from './quota-copy.js';
   import UsageRow from './UsageRow.svelte';
 
   interface Props extends HTMLAttributes<HTMLElement> {
     /** The section heading. @default 'Usage' */
     heading?: string;
-    /** Each metric's name, by its key, such as `{ qr_codes: 'QR codes' }`. @default the key, as words */
+    /** Each metric's name, by its key, such as `{ qr_codes: 'QR codes' }`, over the name set in Bridge. @default the metric's name in Bridge, else the key as words */
     labels?: Readonly<Record<string, string>>;
   }
 
   let { heading = 'Usage', labels, class: className, style, ...rest }: Props = $props();
 
   const facts = $derived($billing.value);
+  // The names the developer gave the metrics in Bridge, from this period's usage (for a metric without a limit, whose quota
+  // read answers nothing).
+  const names = $derived(
+    Object.fromEntries(($usage.value?.metrics ?? []).flatMap((each) => {
+      const name = (each as { name?: unknown }).name;
+      return typeof name === 'string' && name !== '' ? [[each.metric, name]] : [];
+    })) as Record<string, string>,
+  );
   const metrics = $derived(facts ? Object.keys(facts.limits ?? {}).sort((a, b) => a.localeCompare(b)) : []);
   const period = $derived.by(() => {
     const start = formatDate(facts?.periodStart);
@@ -46,7 +55,7 @@
     {/if}
     <ul class="bridge-billing-usage">
       {#each metrics as metric (metric)}
-        <UsageRow {metric} label={labels?.[metric] ?? metricName(metric)} used={facts.usage?.[metric]} />
+        <UsageRow {metric} label={labels?.[metric]} name={names[metric]} used={facts.usage?.[metric]} />
       {/each}
     </ul>
   </section>

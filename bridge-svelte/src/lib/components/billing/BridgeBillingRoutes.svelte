@@ -74,7 +74,7 @@
     addons?: boolean;
     /** Show this period's usage of each metric the plan counts, with its cost (nothing counted: nothing shows). @default true */
     usage?: boolean;
-    /** The metrics' names on the usage card, by key, such as `{ qr_codes: 'QR codes' }`. @default the key, as words */
+    /** The metrics' names on the usage card, by key, such as `{ qr_codes: 'QR codes' }`, over their names in Bridge. @default the metric's name in Bridge, else the key as words */
     usageLabels?: Readonly<Record<string, string>>;
   }
 

@@ -8,7 +8,7 @@ test.describe('this period\'s usage on the subscription page (TBP-1208)', () => 
 		test.skip(issuer.kind === 'real', 'The quota read is the plan\'s own on a real server: the local issuer sets the numbers.');
 	});
 
-	test('a metered metric shows what is included and the extra on the next invoice, a hard limit "used of limit"', async ({ page, issuer, person }) => {
+	test('each metric by its name in Bridge; a metered metric shows what is included and the extra on the next invoice, a hard limit "used of limit"', async ({ page, issuer, person }) => {
 		await issuer.setFacts({
 			plan: { key: 'pro', name: 'Pro' },
 			status: 'active',
@@ -18,8 +18,8 @@ test.describe('this period\'s usage on the subscription page (TBP-1208)', () => 
 			periodStart: '2026-12-01T00:00:00.000Z',
 			periodEnd: '2027-01-01T00:00:00.000Z',
 		});
-		await issuer.setQuota('qr_codes', { used: 4, limit: 3, remaining: -1, policy: 'metered', unitAmount: 1, currency: 'usd', overageEstimate: 1, overcap: true });
-		await issuer.setQuota('tickets', { used: 2, limit: 5, remaining: 3, policy: 'hard' });
+		await issuer.setQuota('qr_codes', { name: 'QR codes', used: 4, limit: 3, remaining: -1, policy: 'metered', unitAmount: 1, currency: 'usd', overageEstimate: 1, overcap: true });
+		await issuer.setQuota('tickets', { name: 'Tickets', used: 2, limit: 5, remaining: 3, policy: 'hard' });
 		await page.emulateMedia({ colorScheme: 'light' });
 		await signIn(page, person.email);
 		await page.goto('/subscription');
@@ -33,6 +33,7 @@ test.describe('this period\'s usage on the subscription page (TBP-1208)', () => 
 		await expect(qr).toContainText('1 extra · $1.00 on the next invoice');
 		const tickets = card.locator('[data-bridge-usage-row="tickets"]');
 		await expect(tickets).toContainText('2 of 5');
+		await expect(tickets).toContainText('Tickets');
 		await expect(tickets).not.toContainText('$');
 		await expect(tickets.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
 

@@ -9,20 +9,26 @@ import { memoryStorage, type QuotaSnapshot } from '@nebulr-group/bridge-auth-cor
 import { createFakeIssuer } from '@nebulr-group/bridge-auth-core/testing';
 import { resetClient, startClient } from './client.js';
 import { resolveConfig } from './config.js';
-import { billing } from './stores.js';
+import { billing, usage } from './stores.js';
 import CurrentUsage from '../components/billing/CurrentUsage.svelte';
 import { metricName, unlimitedUsageLine, usageLine } from '../components/billing/quota-copy.js';
 
 const PASSWORD = 'correct horse battery';
 const read = (used: number, limit: number, extra: object = {}) => ({ used, limit, remaining: limit - used, policy: 'hard', ...extra });
 
-async function signedIn(facts: Record<string, unknown>) {
+async function signedIn(facts: Record<string, unknown>, usageMetrics: object[] = []) {
 	const fake = createFakeIssuer();
 	fake.addPerson({ email: 'alice@acme.test', password: PASSWORD, workspaces: [{ id: 'ws-acme', name: 'Acme', role: 'OWNER' }] });
 	fake.setFlags({ 'bridge-app-active': true, 'bridge-billing-manage': true });
 	fake.setFacts({ plan: { key: 'pro', name: 'Pro' }, status: 'active', access: 'ok', periodStart: '2026-12-01T00:00:00.000Z', periodEnd: '2027-01-01T00:00:00.000Z', ...facts });
 	const client = startClient(resolveConfig({ issuer: fake.issuer }, undefined), {
-		fetch: fake.fetch,
+		fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const request = new Request(input, init);
+			if (new URL(request.url).pathname === '/v2/billing/payer/usage' && request.method === 'GET') {
+				return Response.json({ periodStart: '2026-12-01T00:00:00.000Z', periodEnd: '2027-01-01T00:00:00.000Z', metrics: usageMetrics });
+			}
+			return fake.fetch(input, init);
+		}) as typeof fetch,
 		storage: memoryStorage(),
 		autoRefresh: false,
 		locks: null,
@@ -30,9 +36,10 @@ async function signedIn(facts: Record<string, unknown>) {
 		live: false,
 	});
 	await client.signIn.start({ email: 'alice@acme.test', password: PASSWORD });
-	const stop = billing.subscribe(() => undefined);
+	const stops = [billing.subscribe(() => undefined), usage.subscribe(() => undefined)];
+	const stop = () => stops.forEach((each) => each());
 	await flush();
-	await billing.refresh();
+	await Promise.all([billing.refresh(), usage.refresh()]);
 	return { fake, client, stop };
 }
 
@@ -152,6 +159,24 @@ describe('CurrentUsage', () => {
 		const body = html(CurrentUsage);
 		expect(body).toContain('5 of 3 included');
 		expect(body).toContain('2 extra · $2.00 on the next invoice');
+	});
+
+	it('names each metric by its name in Bridge, the app\'s own word over it, and the key as words when there is none', async () => {
+		const made = await signedIn({ limits: { 'qr.codes': 3, tickets: 5, exports: null, api_calls: 10 }, usage: { exports: 7 } }, [{ metric: 'exports', name: 'Exports', used: 7, limit: null }]);
+		stop = made.stop;
+		made.fake.setQuota('qr.codes', read(4, 3, { name: 'Codes', policy: 'metered', unitAmount: 1, currency: 'usd', overageEstimate: 1, overcap: true }));
+		made.fake.setQuota('tickets', read(2, 5, { name: 'Tickets' }));
+		made.fake.setQuota('exports', null);
+		made.fake.setQuota('api_calls', read(1, 10));
+		await Promise.all(['qr.codes', 'tickets', 'exports', 'api_calls'].map((m) => made.client.quotas.read(m)));
+		html(CurrentUsage);
+		await flush();
+		const body = html(CurrentUsage, { labels: { tickets: 'Support tickets' } });
+		const nameOf = (metric: string) => body.match(new RegExp(`data-bridge-usage-row="${metric.replace('.', '\\.')}"[\\s\\S]*?bridge-billing-usage-name">([^<]*)<`))?.[1];
+		expect(nameOf('qr.codes')).toBe('Codes');
+		expect(nameOf('tickets')).toBe('Support tickets');
+		expect(nameOf('exports')).toBe('Exports');
+		expect(nameOf('api_calls')).toBe('Api calls');
 	});
 
 	it('shows nothing when the plan counts nothing', async () => {

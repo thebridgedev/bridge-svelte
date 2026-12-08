@@ -37,7 +37,7 @@ None of this is a message that goes away. `<CurrentPlan>` is the box, if you bui
 
 ### Usage on the subscription page
 
-Under the current plan, a **Usage** card shows this period's use of each metric the plan counts, live as usage is reported: "4 of 3 included" with a bar and "1 extra · $1.00 on the next invoice" for a metered metric, "4 of 5" for a hard limit. Nothing shows when the plan counts nothing. Name your metrics with `<BridgeBillingRoutes usageLabels={{ qr_codes: 'QR codes' }} />` (else the key is shown as words), or leave the card off with `usage={false}`. `<CurrentUsage labels={…} />` is the card, if you build the page yourself.
+Under the current plan, a **Usage** card shows this period's use of each metric the plan counts, live as usage is reported: "4 of 3 included" with a bar and "1 extra · $1.00 on the next invoice" for a metered metric, "4 of 5" for a hard limit. Nothing shows when the plan counts nothing. Each metric shows by the name you gave it in Bridge (`bridge metric set qr_codes --name "QR codes"`); `<BridgeBillingRoutes usageLabels={{ qr_codes: 'QR codes' }} />` names it in your app's own words instead, and a metric without a name shows its key as words, or leave the card off with `usage={false}`. `<CurrentUsage labels={…} />` is the card, if you build the page yourself.
 
 ## Checkout
 

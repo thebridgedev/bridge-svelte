@@ -3,18 +3,23 @@
 -->
 <script lang="ts">
   import { useQuota } from '../../core/quota.js';
-  import { unlimitedUsageLine, usageLine } from './quota-copy.js';
+  import { metricName, unlimitedUsageLine, usageLine } from './quota-copy.js';
 
   interface Props {
     metric: string;
-    label: string;
+    /** The app's own name for the metric, over everything else. */
+    label?: string;
+    /** The metric's name in Bridge, from this period's usage, when the quota read has none (a metric without a limit). */
+    name?: string;
     /** What the billing facts say is used, for a metric without a limit (the quota read answers nothing for it). */
     used?: number;
   }
 
-  let { metric, label, used }: Props = $props();
+  let { metric, label: own, name, used }: Props = $props();
 
   const quota = useQuota(() => metric);
+  // The app's word, else the name set in Bridge (the quota read's label, which is the key when there is none), else the key as words.
+  const label = $derived(own ?? (quota.snapshot && quota.snapshot.label !== metric ? quota.snapshot.label : undefined) ?? name ?? metricName(metric));
   const line = $derived(quota.snapshot ? usageLine(quota.snapshot) : quota.unlimited ? unlimitedUsageLine(used) : null);
 </script>
 

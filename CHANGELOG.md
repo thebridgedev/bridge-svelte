@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.28] - 2026-12-08
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.26 (a metric's name in Bridge, TBP-1208).
+
+### Fixed
+
+- **Billing's refusals read as plain sentences (TBP-1205).** On the subscription page a refusal whose message starts with its code ("no-provider-subscription: ...") shows a plain sentence in the app's language: ask the app's team, trial used, free plans used, card needed, payment not completed, invoice email needed. A code not listed shows the screen's fallback; Bridge's exact words go to the console for the developer.
+
 ### Added
 
 - **This period's usage, and its cost, on the subscription page (TBP-1208).** Under the current plan a **Usage** card lists each metric the plan counts: what is used of what is included, a bar, and for a metered metric the extra so far ("4 of 3 included · 1 extra · $1.00 on the next invoice"); a hard limit shows "4 of 5" without a price, and a metric without a limit what is used. The rows move live with the same quota updates as `QuotaBanner`. Nothing shows when the plan counts nothing, or for a person who may not read the workspace's billing. New export `<CurrentUsage heading labels>` (also `class`, `style`); `<BridgeBillingRoutes usage usageLabels>` (`usage={false}` leaves it off). Each metric shows by the name set in Bridge (`bridge metric set <key> --name`, read from the quota read's `label` and this period's usage; needs auth-core and Billing that send it), `usageLabels` / `labels` name it in the app's own words instead (`{ qr_codes: 'QR codes' }`), and a metric without a name shows its key as words. New public names, to add to the naming table (TBP-840).

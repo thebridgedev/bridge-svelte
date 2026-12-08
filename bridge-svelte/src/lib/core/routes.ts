@@ -22,6 +22,7 @@ export const AUTH_PAGES = [
 	'callback',
 	'profile',
 	'device',
+	'phone',
 ] as const;
 
 export type AuthPage = (typeof AUTH_PAGES)[number];

@@ -65,6 +65,8 @@
   import PasskeyOffer from './PasskeyOffer.svelte';
   import { showNotice } from '../../core/notice.js';
   import TermsNotice from '../shared/TermsNotice.svelte';
+  import DeviceSignIn from './DeviceSignIn.svelte';
+  import { chooseEmail, emailChosen, firstView, isCodePage, isTvLike, phoneSignInOf } from '../../core/phone-sign-in.js';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** Heading on the credentials step. @default the shared "Log in to your account" copy; `null` for none */
@@ -564,7 +566,26 @@
   const linkButton = $derived(stepOpen && passwordOffered && linkOffered);
   const companyButton = $derived(stepOpen && companyOffered);
   const socialButtons = $derived(stepOpen && social.length > 0);
-  const buttonsShown = $derived(passkeyButton || linkButton || companyButton || socialButtons || (noAccountWith !== null && options?.signUp !== false && !linkSent));
+  // TBP-1216: "Sign in with your phone", as the app chose to show it. A TV-like screen opens on the code (`option`), `only`
+  // shows no form; on the way to the code page, or signing in for another app's request, the form as usual.
+  const phoneMode = $derived(phoneSignInOf(options));
+  let tvLike = $state(false);
+  /** A phone-sized screen: the button is not shown there (the phone is what approves). */
+  let phoneSized = $state(false);
+  /** Opened or closed by the person; null: as the page opens. */
+  let phoneOpen = $state<boolean | null>(emailChosen() ? false : null);
+  const opening = $derived(firstView(phoneMode, { tvLike, toCodePage: isCodePage(readReturnTo(page.url.href, config?.returnToParam), authBase), forRequest: config?.signInRequests === true }));
+  const phoneShown = $derived(preview === undefined && (phoneOpen ?? opening === 'code'));
+  const phoneButton = $derived(stepOpen && !phoneSized && (preview !== undefined ? phoneMode === 'option' || phoneMode === 'only' : opening === 'form-with-button' || (opening === 'code' && phoneMode === 'option')));
+  onMount(() => {
+    tvLike = isTvLike();
+    const small = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 40rem)') : null;
+    phoneSized = small?.matches === true;
+    const changed = () => (phoneSized = small?.matches === true);
+    small?.addEventListener?.('change', changed);
+    return () => small?.removeEventListener?.('change', changed);
+  });
+  const buttonsShown = $derived(phoneButton || passkeyButton || linkButton || companyButton || socialButtons || (noAccountWith !== null && options?.signUp !== false && !linkSent));
 </script>
 
 {#if offering}
@@ -694,6 +715,8 @@
       <span>{t('login.submitting')}</span>
     </div>
   </AuthFormWrapper>
+{:else if phoneShown}
+  <DeviceSignIn class={className} {style} {messages} onUseEmail={phoneMode === 'only' ? undefined : () => { chooseEmail(); phoneOpen = false; }} onSignedIn={() => void goOn()} data-bridge-sign-in-step="phone" />
 {:else}
   <AuthFormWrapper
     heading={heading === undefined ? t('login.heading') : heading}
@@ -817,6 +840,14 @@
     {#if buttonsShown}
       {#if emailFormShown}<div class="bridge-divider" data-bridge-sign-in-or>{t('magicLink.or')}</div>{/if}
       <div class="bridge-sign-in-buttons" data-bridge-sign-in-buttons>
+        {#if phoneButton}
+          <div class="bridge-sso-row">
+            <button type="button" class="bridge-btn bridge-btn-secondary bridge-sso-btn" data-bridge-phone-sign-in onclick={() => { if (preview === undefined) phoneOpen = true; }} disabled={loading}>
+              <svg class="bridge-way-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+              {t('phone.button')}
+            </button>
+          </div>
+        {/if}
         {#if passkeyButton}
           <div class="bridge-sso-row">
             <button type="button" class="bridge-btn {emailFormShown ? 'bridge-btn-secondary' : 'bridge-btn-primary'} bridge-sso-btn" data-bridge-passkey-sign-in onclick={signInWithPasskey} disabled={loading}>

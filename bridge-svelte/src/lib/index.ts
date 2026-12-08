@@ -81,6 +81,7 @@ export { default as QrCode } from './components/shared/QrCode.svelte';
 export { default as RecoveryCodes } from './components/shared/RecoveryCodes.svelte';
 export { default as ConnectedTools } from './components/auth/ConnectedTools.svelte';
 export { default as DeviceApproval } from './components/auth/DeviceApproval.svelte';
+export { default as DeviceSignIn } from './components/auth/DeviceSignIn.svelte';
 export { default as Approvals } from './components/auth/Approvals.svelte';
 export { approvalRows, withAnswer } from './components/auth/approvals.js';
 export type { ApprovalRow, ApprovalStatus, ListedApproval } from './components/auth/approvals.js';

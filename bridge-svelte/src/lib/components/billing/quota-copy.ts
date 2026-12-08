@@ -87,3 +87,54 @@ export function quotaBannerCopy(snapshot: QuotaSnapshot | undefined | null, admi
 				: { title: `${label} approaching cap`, body: memberBody(label, 'approaching') };
 	}
 }
+
+/** One metric's line on the subscription page's usage card (`CurrentUsage`). */
+export interface UsageLine {
+	/** `4 of 3 included` (metered), `4 of 5` (hard limit), `4 used` (per unit from the first, or no limit). */
+	readonly amount: string;
+	/** What it comes to: `1 extra · $1.00 on the next invoice`, `$1.00 each after that`, `Limit reached`; '' for nothing. */
+	readonly note: string;
+	/** How full the bar is, 0 to 100; null for no bar (no limit, or priced from the first unit). */
+	readonly percent: number | null;
+	/** `near` from 80%, `full` at a hard limit, `extra` once metered use passes what is included. */
+	readonly state: 'ok' | 'near' | 'full' | 'extra';
+}
+
+/**
+ * A metric's numbers for the usage card, from its live snapshot. A metered metric says what is included and what the
+ * extra comes to on the next invoice; a hard limit says how much of it is used, without a price.
+ */
+export function usageLine(snapshot: QuotaSnapshot): UsageLine {
+	const { used, limit } = snapshot;
+	const n = (value: number) => value.toLocaleString();
+	const percent = limit > 0 ? Math.max(0, Math.min(100, Math.round((used / limit) * 100))) : null;
+	const near = percent !== null && percent >= 80;
+
+	if (snapshot.policy === 'metered') {
+		const extra = limit > 0 ? Math.max(0, used - limit) : used;
+		const unit = formatCost(snapshot.unitAmount, snapshot.currency);
+		const estimate = snapshot.overageEstimate ?? (snapshot.unitAmount === undefined ? undefined : extra * snapshot.unitAmount);
+		const cost = formatCost(estimate, snapshot.currency);
+		if (limit <= 0) {
+			return { amount: `${n(used)} used`, note: used > 0 && cost ? `${cost} on the next invoice` : unit ? `${unit} each` : '', percent: null, state: used > 0 ? 'extra' : 'ok' };
+		}
+		const amount = `${n(used)} of ${n(limit)} included`;
+		if (extra > 0) return { amount, note: cost ? `${n(extra)} extra · ${cost} on the next invoice` : `${n(extra)} extra`, percent, state: 'extra' };
+		return { amount, note: unit ? `${unit} each after that` : '', percent, state: near ? 'near' : 'ok' };
+	}
+
+	const amount = `${n(used)} of ${n(limit)}`;
+	if (used >= limit) return { amount, note: used > limit ? 'Over the limit' : 'Limit reached', percent: limit > 0 ? 100 : null, state: 'full' };
+	return { amount, note: '', percent, state: near ? 'near' : 'ok' };
+}
+
+/** A metric the plan counts without a limit: what is used, from the billing facts. */
+export function unlimitedUsageLine(used: number | undefined): UsageLine {
+	return { amount: used === undefined ? 'No limit' : `${used.toLocaleString()} used`, note: used === undefined ? '' : 'No limit', percent: null, state: 'ok' };
+}
+
+/** A metric key as a name, when the app gives none: `qr_codes` → `Qr codes`. */
+export function metricName(metric: string): string {
+	const words = metric.replace(/[_\-.]+/g, ' ').trim();
+	return words ? words.charAt(0).toUpperCase() + words.slice(1) : metric;
+}

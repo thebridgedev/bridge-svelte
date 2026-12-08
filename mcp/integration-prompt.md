@@ -169,7 +169,7 @@ Reach for these before writing an equivalent; each is imported from `@nebulr-gro
 | Component | Does | Guide |
 |---|---|---|
 | `BridgeAuthRoutes`, `SignInForm`, `SignUpForm`, `VerifyEmail`, `ForgotPassword`, `SetPassword`, `InviteLanding`, `WorkspaceChooser`, `MagicLinkLanding`, `PasskeySetupLanding`, `PasskeyManager`, `SocialButtons`, `SecondStepForm`, `SignOutButton`, `ProfileName` | Sign-in pages and their parts | `bridge guide svelte sdk-auth` |
-| `BridgeBillingRoutes`, `PlanPicker`, `CurrentPlan`, `BillingPortalButton`, `SubscriptionStatus`, `BillingNotice`, `CheckoutNotice`, `QuotaBanner`, `QuotaGate`, `UpgradeDialog` | Plans, checkout, the portal, notices and plan limits | `bridge guide svelte billing` |
+| `BridgeBillingRoutes`, `PlanPicker`, `CurrentPlan`, `CurrentUsage`, `BillingPortalButton`, `SubscriptionStatus`, `BillingNotice`, `CheckoutNotice`, `QuotaBanner`, `QuotaGate`, `UpgradeDialog` | Plans, checkout, the portal, notices and plan limits | `bridge guide svelte billing` |
 | `TeamPanel`, `MemberList`, `InviteList`, `InviteDialog`, `EditMemberDialog`, `ConfirmDialog`, `WorkspaceForm`, `ProfileForm` | Members, invites, roles, the workspace and the profile | `bridge guide svelte team` |
 | `FeatureFlag` | Markup behind a flag | `bridge guide svelte feature-flags` |
 | `LiveStatusBadge` | Whether Live updates are connected, for development builds | — |

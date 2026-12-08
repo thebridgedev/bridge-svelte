@@ -167,7 +167,7 @@ Do not proxy usage through your own API for the display: the plugin reads it fro
 
 ## Step 5: the billing portal and the plan
 
-`<BillingPortalButton />` opens Stripe's billing portal and `<PlanPicker />` the plan choice; both show their controls only to people the `bridge-billing-manage` flag lets in. `<CurrentPlan />` and `<SubscriptionStatus />` show the plan; `billing`, `plans` and `usage` are the stores behind them, for showing only.
+`<BillingPortalButton />` opens Stripe's billing portal and `<PlanPicker />` the plan choice; both show their controls only to people the `bridge-billing-manage` flag lets in. `<CurrentPlan />` and `<SubscriptionStatus />` show the plan, `<CurrentUsage labels={{ qr_codes: 'QR codes' }} />` this period's usage and its cost; `billing`, `plans` and `usage` are the stores behind them, for showing only.
 
 ## Checklist
 

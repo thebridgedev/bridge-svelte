@@ -27,11 +27,12 @@ export function watchUsageForNextInvoice(settleMs: number = NEXT_INVOICE_SETTLE_
 		if (client === null) return;
 		stopQuotas = client.quotas.subscribe((metric, snapshot) => {
 			const now = snapshot?.used;
-			const before = used.get(metric);
 			const seen = used.has(metric);
+			const before = used.get(metric);
 			used.set(metric, now);
-			// The first answer for a metric is the count the estimate was read with; only a change after it moves the money.
-			if (!seen || before === now) return;
+			// A count this watch has not seen yet may be newer than the one the estimate was read with (the snapshot can arrive
+			// before the watch starts): read again, settled with any others. After that, only a change moves the money.
+			if (seen && before === now) return;
 			clearTimeout(timer);
 			timer = setTimeout(() => void nextInvoice.refresh(), settleMs);
 		});

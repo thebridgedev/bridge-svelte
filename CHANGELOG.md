@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-## [1.0.0-alpha.29] - 2026-12-08
+## [1.0.0-alpha.30] - 2026-12-08
+
+1.0.0-alpha.29 was never published: its release build failed the SvelteKit 3 check (`require()`'s refusal and an app's own `App.Error`), fixed here. alpha.30 is what alpha.29 would have been, with that fix.
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.27 (the sign-in options' `phoneSignIn`, TBP-1216; `server.require`, naming table D3; `billing.nextInvoice()`, TBP-1221).
 

@@ -283,7 +283,8 @@ function missingMessage(accept: 'jwt' | 'api_token' | 'any'): string {
 
 /** SvelteKit answers an endpoint's `error()` body as JSON: the fields every Bridge backend gives. */
 function refuse(status: number, body: Record<string, unknown> & { message: string }): never {
-	error(status, body as App.Error);
+	// Through unknown: an app may declare App.Error with fields of its own (SvelteKit 3 apps often add status).
+	error(status, body as unknown as App.Error);
 }
 
 /** The first flag that keeps a requirement from being met, or null. */

@@ -40,17 +40,18 @@ Call your API from the browser with `bridgeFetch`, which adds the person's token
 ```ts
 // src/routes/api/reports/+server.ts
 import { json } from '@sveltejs/kit';
-import { requireFlag, meter } from '@nebulr-group/bridge-svelte/server';
+import { require, meter } from '@nebulr-group/bridge-svelte/server';
 
 export const POST = async (event) => {
-  const actor = await requireFlag(event, 'reports'); // 401 without a caller, 403 when the flag is off for them
+  const actor = await require(event, { featureFlag: 'reports' }); // 401 without a caller, 403 when the flag is off for them
   meter(event, 'reports');                           // "count this" for the caller's workspace
   return json({ workspace: actor.workspaceId });
 };
 ```
 
 - `actor` is `{ kind, id, personId, workspaceId, sessionId, appId, standing }`. A workspace whose `standing` is not `active` should only read.
-- `requireActor(event)` gives the caller or a 401, for an endpoint a signed-in person may use without a flag.
+- `require(event, { accept?, featureFlag?, public? })` is the one sign-in check, the same in every Bridge package: the caller, or the refusal. `require(event)` alone is for an endpoint a signed-in person may use without a flag. `accept` is `jwt` (a person's token), `api_token` (a key) or `any` (the default). A flag that is off answers `403` with `code: 'FEATURE_OFF'` (or `402 FEATURE_NOT_IN_PLAN` when the plan is why). `requireFlag(event, key)` still works as before.
+- `requireActor(event)` is the older name of `require(event)`: it still works the same, says once that it is deprecated, and goes in the next major version.
 - `meter(event, metric, quantity?)` counts usage. Reports are sent in batches every few seconds and sent again on failure without counting twice. It needs `appKey`.
 - `flagsFor(event)` gives the caller's flag results, worked out by Bridge for the credential that came with the request: a person's token, or a Bridge key (rules on the key's privileges apply; rules on a role, user or email never match a key). A request with neither gets every flag's fallback.
 
@@ -58,9 +59,9 @@ export const POST = async (event) => {
 
 A request that comes with a Bridge key (`x-api-key`) is protected by default. It reaches an endpoint in only two ways:
 
-- **A flag lets it in.** `requireFlag(event, 'reports')` lets a key through only when the key's privileges match the flag's rule. A key without the privilege gets a 403.
-- **You mark the endpoint open.** `requireActor(event, { openToKeys: true })` lets every valid key through, whatever the flags say. Use it for an endpoint that checks the key's rights some other way.
+- **A flag lets it in.** `require(event, { featureFlag: 'reports' })` lets a key through only when the key's privileges match the flag's rule. A key without the privilege gets a 403.
+- **You mark the endpoint open.** `require(event, { public: true })` lets every valid key through, whatever the flags say, and gives null when the request carried no credential. Use it for an endpoint that checks the key's rights some other way. (`requireActor(event, { openToKeys: true })` did this before and still works.)
 
-Any other endpoint that asks for the caller (`requireActor(event)`, `meter(event, ...)`) answers a key 403, and `event.locals.bridge.actor` is `null` for it. People are checked exactly as before. A route in `skip` is not checked at all, so a key there is yours to handle.
+Any other endpoint that asks for the caller (`require(event)`, `meter(event, ...)`) answers a key 403 (`code: 'KEY_ROUTE_NOT_OPEN'` from `require`), and `event.locals.bridge.actor` is `null` for it. People are checked exactly as before. A route in `skip` is not checked at all, so a key there is yours to handle.
 
 `event.locals.bridge.server` is the server client, for anything else.

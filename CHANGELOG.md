@@ -5,10 +5,15 @@
 ### Added
 
 - **"Sign in with your phone" (TBP-1216).** An app that switches it on in Bridge (Authentication › Login) gets it on the ready-made sign-in page as it chose there (the sign-in options' `phoneSignIn`): **as an option**, a "Sign in with your phone" button under the form (not shown on phone-sized screens, as the phone is what approves), and a TV-like screen (no mouse or touch, large) opens on the code with the form one tap away ("Use email instead"); **as the only way**, the code with no form; **link only**, not shown. The sign-in on the way to the code page (`/auth/device`) always shows the form, so the phone that approves signs in as usual. `<BridgeAuthRoutes>` serves `/auth/phone`, straight on the code while it is on. An app that signs in on Bridge's hosted page signs in with the phone in the app itself (TV-like or only way, and `/auth/phone`), approved on Bridge's page. New component **`<DeviceSignIn>`** (exported), the code view: big code, QR code drawn in the page, the address, Copy link, Cancel, waiting, plain errors, and "Signed in as …" (or `onSignedIn`). Props `name` (default: the browser and computer, "Chrome on Mac"; a TV by its kind), `page`, `large`, `heading`, `headingSnippet`, `onUseEmail`, `onSignedIn`, `messages`. In 12 languages. New public names in the naming table (TBP-840, To add): `DeviceSignIn`, the auth page `phone`; auth-core's `SignInOptions.phoneSignIn`.
+- **`require(event, { accept, featureFlag, public })` in `@nebulr-group/bridge-svelte/server`, the one server sign-in check (the same name in every Bridge package).** It decides an endpoint as every Bridge backend does: no credential `401` with a message that says which credential the endpoint takes (`accept`: `jwt`, `api_token`, `any`); a key on an endpoint with no `featureFlag` that is not `public` `403 KEY_ROUTE_NOT_OPEN`; a flag that is off `403 FEATURE_OFF` with the flag named (or `402 FEATURE_NOT_IN_PLAN` when the plan is why); `public: true` gives null when no credential came. When a person's token and a key both come to an endpoint for keys only, the key is checked on its own. Type `RequireOptions`.
 
 ### Changed
 
 - **"Connected tools" is "Connected devices and tools"** (TBP-1216), and Disconnect disconnects at once, with no confirm. The `tools.confirm` and `tools.cancel` messages are kept, unused, for apps that set them.
+
+### Deprecated
+
+- **`requireActor(event)`** is the older name of `require(event)`; `requireActor(event, { openToKeys: true })` is `require(event, { public: true })`. It still works the same, says so once in the server log, and goes in the next major version.
 
 ## [1.0.0-alpha.28] - 2026-12-08
 

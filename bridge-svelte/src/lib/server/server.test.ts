@@ -2,11 +2,12 @@
  * The server helpers against tokens and revocation lists signed exactly like
  * Bridge's (auth-core's fixtures), so the 401s and 503s are the real ones.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP, makeKeyRing, mint, tamper, type KeyRing } from '../../../test-fixtures/signed/fixtures.js';
 import { fakeRevocationList, makeLaneKey, type LaneKey } from '../../../test-fixtures/signed/revocation-fixtures.js';
 import { isHttpError } from '@sveltejs/kit';
-import { bridgeHandle, flagsFor, meter, requireActor, requireFlag } from './index.js';
+import { bridgeHandle, flagsFor, meter, require, requireActor, requireFlag, type RequireOptions } from './index.js';
+import { forgetDeprecations } from './deprecated.js';
 
 const ORIGIN = 'https://bridge.test';
 const ISSUER = `${ORIGIN}/identity-access/apps/${APP}`;
@@ -330,5 +331,79 @@ describe('keys on server endpoints', () => {
 		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
 		const token = await personToken(ring);
 		expect((await endpoint(handle, eventFor({ authorization: `Bearer ${token}` }), gated)).status).toBe(200);
+	});
+});
+
+describe('require (naming table D3): the one server sign-in check, deciding as every Bridge backend does', () => {
+	/** What an endpoint answers: the caller's kind, or the refusal's status and body. */
+	let fetchFn: typeof fetch;
+	let ring: KeyRing;
+	beforeEach(async () => {
+		({ fetchFn, ring } = await issuer());
+	});
+	async function call(headers: Record<string, string>, options: RequireOptions = {}, method = 'GET') {
+		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const event = eventFor(headers, method);
+		let answer: { status: number; body: Record<string, unknown> } = { status: 0, body: {} };
+		await handle({
+			event,
+			resolve: async () => {
+				try {
+					const caller = await require(event as never, options);
+					answer = { status: 200, body: { caller: caller?.kind ?? null } };
+				} catch (thrown) {
+					if (!isHttpError(thrown)) throw thrown;
+					answer = { status: thrown.status, body: thrown.body as unknown as Record<string, unknown> };
+				}
+				return new Response(null);
+			},
+		} as never);
+		return answer;
+	}
+	const person = async () => ({ authorization: `Bearer ${await personToken(ring)}` });
+
+	it('a signed-in person: the caller; with a flag on for them too', async () => {
+		expect(await call(await person())).toEqual({ status: 200, body: { caller: 'person' } });
+		expect(await call(await person(), { featureFlag: 'reports' })).toEqual({ status: 200, body: { caller: 'person' } });
+	});
+
+	it('no credential: 401 with the message for the accepted credential; public: null', async () => {
+		expect(await call({})).toMatchObject({ status: 401, body: { message: expect.stringContaining('needs a credential') } });
+		expect(await call({}, { accept: 'jwt' })).toMatchObject({ status: 401, body: { message: expect.stringContaining('needs a signed-in person') } });
+		expect(await call({}, { accept: 'api_token' })).toMatchObject({ status: 401, body: { message: expect.stringContaining('needs a key') } });
+		expect(await call({}, { public: true })).toEqual({ status: 200, body: { caller: null } });
+	});
+
+	it('a key: through a flag its privileges match, 403 FEATURE_OFF when they do not, 403 KEY_ROUTE_NOT_OPEN with no flag', async () => {
+		expect(await call({ 'x-api-key': 'key-holder' }, { featureFlag: 'reports' })).toEqual({ status: 200, body: { caller: 'app_key' } });
+		expect(await call({ 'x-api-key': 'key-bare' }, { featureFlag: 'reports' })).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF', flag: 'reports', message: "Feature flag 'reports' is not enabled" } });
+		expect(await call({ 'x-api-key': 'key-holder' })).toMatchObject({ status: 403, body: { code: 'KEY_ROUTE_NOT_OPEN' } });
+		expect(await call({ 'x-api-key': 'key-bare' }, { public: true })).toEqual({ status: 200, body: { caller: 'service_account_key' } });
+	});
+
+	it('accept: a key on an endpoint for people only and a person on one for keys only are 401', async () => {
+		expect(await call({ 'x-api-key': 'key-holder' }, { accept: 'jwt', featureFlag: 'reports' })).toMatchObject({ status: 401, body: { message: expect.stringContaining('needs a signed-in person') } });
+		expect(await call(await person(), { accept: 'api_token', featureFlag: 'reports' })).toMatchObject({ status: 401, body: { message: expect.stringContaining('needs a key') } });
+	});
+
+	it('both on an endpoint for keys only: only the key counts', async () => {
+		expect(await call({ ...(await person()), 'x-api-key': 'key-holder' }, { accept: 'api_token', featureFlag: 'reports' })).toEqual({ status: 200, body: { caller: 'app_key' } });
+		expect(await call({ ...(await person()), 'x-api-key': 'key-bare' }, { accept: 'api_token', featureFlag: 'reports' })).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF' } });
+		expect(await call({ ...(await person()), 'x-api-key': 'not-a-key' }, { accept: 'api_token', featureFlag: 'reports' })).toMatchObject({ status: 401, body: { code: 'inactive' } });
+		expect(await call({ ...(await person()), 'x-api-key': 'key-holder' }, { featureFlag: 'reports' })).toEqual({ status: 200, body: { caller: 'person' } });
+	});
+
+	it('requireActor still works the same, and says once that it is deprecated', async () => {
+		forgetDeprecations();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		for (let i = 0; i < 2; i += 1) {
+			const event = eventFor(await person());
+			await run(handle, event);
+			expect(requireActor(event as never)).toMatchObject({ kind: 'person' });
+		}
+		expect(warn.mock.calls.filter(([message]) => String(message).includes('requireActor'))).toHaveLength(1);
+		expect(String(warn.mock.calls[0]?.[0])).toContain('use require(event');
+		warn.mockRestore();
 	});
 });

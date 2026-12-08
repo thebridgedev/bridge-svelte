@@ -42,14 +42,18 @@ describe('the connected tools', () => {
 		expect(component).toMatch(/\{#if shown\}/);
 	});
 
-	it('lists through auth-core and disconnects only after the confirm', () => {
+	it('lists through auth-core and disconnects at once, with no confirm (TBP-1216)', () => {
 		const component = source('ConnectedTools');
 		expect(component).toMatch(/getBridge\(\)\.sessions\.list\(\)/);
 		expect(component).toMatch(/getBridge\(\)\.sessions\.end\(tool\.id\)/);
-		// The row's button only opens the confirm; the confirm's button disconnects.
-		expect(component).toMatch(/data-bridge-connected-tool-disconnect onclick=\{\(\) => \(confirming = tool\.id\)\}/);
-		expect(component).toMatch(/data-bridge-connected-tool-disconnect-confirm onclick=\{\(\) => disconnect\(tool\)\}/);
+		expect(component).toMatch(/data-bridge-connected-tool-disconnect onclick=\{\(\) => disconnect\(tool\)\}/);
+		expect(component).not.toMatch(/data-bridge-connected-tool-confirm|data-bridge-connected-tool-disconnect-confirm|alertdialog/);
 		expect(component).toMatch(/data-bridge-connected-tools-empty/);
+	});
+
+	it('are called "Connected devices and tools" (TBP-1216), devices named in every language', () => {
+		expect(translator()('tools.heading')).toBe('Connected devices and tools');
+		expect(translator()('tools.intro')).toContain('Devices');
 	});
 
 	it('is exported next to PasskeyManager', () => {

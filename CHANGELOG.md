@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **"Sign in with your phone" (TBP-1216).** An app that switches it on in Bridge (Authentication › Login) gets it on the ready-made sign-in page as it chose there (the sign-in options' `phoneSignIn`): **as an option**, a "Sign in with your phone" button under the form (not shown on phone-sized screens, as the phone is what approves), and a TV-like screen (no mouse or touch, large) opens on the code with the form one tap away ("Use email instead"); **as the only way**, the code with no form; **link only**, not shown. The sign-in on the way to the code page (`/auth/device`) always shows the form, so the phone that approves signs in as usual. `<BridgeAuthRoutes>` serves `/auth/phone`, straight on the code while it is on. An app that signs in on Bridge's hosted page signs in with the phone in the app itself (TV-like or only way, and `/auth/phone`), approved on Bridge's page. New component **`<DeviceSignIn>`** (exported), the code view: big code, QR code drawn in the page, the address, Copy link, Cancel, waiting, plain errors, and "Signed in as …" (or `onSignedIn`). Props `name` (default: the browser and computer, "Chrome on Mac"; a TV by its kind), `page`, `large`, `heading`, `headingSnippet`, `onUseEmail`, `onSignedIn`, `messages`. In 12 languages. New public names in the naming table (TBP-840, To add): `DeviceSignIn`, the auth page `phone`; auth-core's `SignInOptions.phoneSignIn`.
+
+### Changed
+
+- **"Connected tools" is "Connected devices and tools"** (TBP-1216), and Disconnect disconnects at once, with no confirm. The `tools.confirm` and `tools.cancel` messages are kept, unused, for apps that set them.
+
 ## [1.0.0-alpha.27] - 2026-12-07
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.25 (`deviceSignIn`, TBP-875; the workspace's invoices, billing details and card page, TBP-1015, TBP-1016, TBP-838; add-ons, TBP-819).

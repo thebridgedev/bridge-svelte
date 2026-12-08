@@ -1,8 +1,8 @@
 <!--
-  The signed-in person's connected tools, for the Security settings: each AI
+  The signed-in person's connected devices and tools, for the Security settings: each AI
   assistant, command-line tool and device (a TV, by its name) signed in to their account, with its name,
-  kind, workspace, when it connected and was last used, and Disconnect after a
-  confirm (it can no longer renew, and its calls are refused). Browser
+  kind, workspace, when it connected and was last used, and Disconnect, at once with no confirm (TBP-1216: it can
+  no longer renew, its calls are refused, and signing it in again is a new code away). Browser
   sessions are not listed here. A server that does not say which sessions are
   tools: the section is not shown.
 -->
@@ -17,7 +17,7 @@
   import { toolRows, withoutTool, type ListedSession, type ToolRow } from './connected-tools.js';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
-    /** Heading above the list. @default "Connected tools"; `null` for none */
+    /** Heading above the list. @default "Connected devices and tools"; `null` for none */
     heading?: string | null;
     /** Called after a tool was disconnected. */
     onChange?: (tools: readonly ToolRow[]) => void;
@@ -32,8 +32,8 @@
   let shown = $state(true);
   let busy = $state(false);
   let failure = $state<string | null>(null);
-  /** The tool waiting for the confirm. */
-  let confirming = $state<string | null>(null);
+  /** The tool being disconnected. */
+  let ending = $state<string | null>(null);
 
   const date = (value: string | null) => (value === null ? '' : new Date(value).toLocaleDateString());
 
@@ -51,17 +51,18 @@
   async function disconnect(tool: ToolRow) {
     if (busy) return;
     busy = true;
+    ending = tool.id;
     failure = null;
     try {
       await getBridge().sessions.end(tool.id);
       tools = withoutTool(tools ?? [], tool.id);
-      confirming = null;
       onChange?.(tools);
     } catch (error) {
       failure = errorMessage(error, t);
       onError?.(error);
     } finally {
       busy = false;
+      ending = null;
     }
   }
 </script>
@@ -84,19 +85,10 @@
               <div class="bridge-passkey-meta">
                 {[tool.kind === 'assistant' ? t('tools.assistant') : tool.kind === 'device' ? t('tools.device') : t('tools.cli'), tool.workspace, t('tools.connected', { date: date(tool.signedInAt) }), tool.lastUsedAt === null ? null : t('tools.lastUsed', { date: date(tool.lastUsedAt) })].filter(Boolean).join(' · ')}
               </div>
-              {#if confirming === tool.id}
-                <div role="alertdialog" aria-label={t('tools.disconnect')} data-bridge-connected-tool-confirm>
-                  <p>{t('tools.confirm', { name: tool.name })}</p>
-                  <button type="button" class="bridge-btn bridge-btn-primary" data-bridge-connected-tool-disconnect-confirm onclick={() => disconnect(tool)} disabled={busy}>
-                    {#if busy}<Spinner size={16} />{/if} {t('tools.disconnect')}
-                  </button>
-                  <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => (confirming = null)} disabled={busy}>{t('tools.cancel')}</button>
-                </div>
-              {/if}
             </div>
-            {#if confirming !== tool.id}
-              <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-connected-tool-disconnect onclick={() => (confirming = tool.id)} disabled={busy}>{t('tools.disconnect')}</button>
-            {/if}
+            <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-connected-tool-disconnect onclick={() => disconnect(tool)} disabled={busy}>
+              {#if ending === tool.id}<Spinner size={16} />{/if} {t('tools.disconnect')}
+            </button>
           </li>
         {/each}
       </ul>

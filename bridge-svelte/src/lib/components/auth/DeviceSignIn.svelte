@@ -152,7 +152,7 @@
       {#if status === 'starting' || status === 'signed-in'}
         <div class="bridge-auth-settling" role="status"><Spinner size={24} /><span>{t('phone.starting')}</span></div>
       {:else if status === 'waiting' && started}
-        <p class="bridge-step-desc" data-bridge-device-sign-in-intro>{intro[0]}<strong data-bridge-device-sign-in-address>{readable(started.url)}</strong>{intro[1] ?? ''}</p>
+        <p class="bridge-step-desc" data-bridge-device-sign-in-intro>{intro[0]}<strong class="bridge-device-address" data-bridge-device-sign-in-address>{readable(started.url)}</strong>{intro[1] ?? ''}</p>
         <div class="bridge-device-pair">
           <div class="bridge-device-big-code" aria-label={t('device.codeLabel')} data-bridge-device-sign-in-code>{started.code}</div>
           <QrCode value={started.urlWithCode} label={t('phone.qrLabel')} size={big ? 240 : 176} />
@@ -199,6 +199,10 @@
       color: var(--bridge-foreground, #111827);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+    }
+    .bridge-device-address {
+      font-weight: 600;
+      overflow-wrap: anywhere;
     }
     .bridge-device-until {
       text-align: center;

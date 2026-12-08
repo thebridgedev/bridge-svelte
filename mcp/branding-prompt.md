@@ -15,7 +15,7 @@ This is separate from the hosted page's branding in the Bridge dashboard (`bridg
 ## Decide first
 
 - **The developer asks for Bridge's default look:** leave the tokens alone and say so in one line.
-- **The app has no styling of its own** (a fresh template, the browser's default styles): leave the tokens alone. Tell the developer in one line that Bridge's default look is used, and that you can match it to their colours and font once they have them, or now if they give you the values. Never pick a palette for them.
+- **The app has no styling of its own** (a fresh template, the browser's default styles): leave the tokens alone and tell the developer in one line that Bridge's default look is used. Ask once whether they have brand colours and a font; if they give exact values, set the tokens from them. Never pick a palette for them.
 - **Otherwise:** match the app, as below. Leaving Bridge's default indigo in an app with a look of its own is the mistake this guide exists to prevent.
 
 ## Step 1: read the app's styling

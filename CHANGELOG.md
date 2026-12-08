@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+Needs `@nebulr-group/bridge-auth-core` with `billing.nextInvoice()` (TBP-1221).
+
+### Added
+
+- **What the next invoice comes to so far (TBP-1221).** Under the **Usage** card a **Next invoice** card says "Next invoice on Jan 8, 2027: about €24.05 so far, excl. tax" and lists the plan, each add-on (with a deal's discount, "50 % off") and each metered extra ("2 extra × €1.00", €2.00) at the prices Billing charges, the deal discount and the total; with the tax when Billing knows it, otherwise "Excl. tax". An extra nothing prices says why: "Not billed" (a hard limit) or "No price set". It reads the estimate again when a metric's count changes and on every billing change, so it moves with the usage rows. Shows nothing when nothing is billed or for a person without `billing:read`. New: `<NextInvoice heading labels>` (exported, also `class`, `style`), `<BridgeBillingRoutes nextInvoice>` (`false` leaves it off; the card takes `usageLabels`). New public names in the naming table's "To add" (TBP-840).
+
 ## [1.0.0-alpha.28] - 2026-12-08
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.26 (a metric's name in Bridge, TBP-1208).

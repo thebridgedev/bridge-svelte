@@ -28,10 +28,10 @@
     3. To own one page, create it (`src/routes/subscription/plan/+page.svelte`):
        SvelteKit prefers the specific route, and the other pages keep working.
     4. Headless: PlanPicker, CurrentPlan, SubscriptionStatus,
-       BillingPortalButton, AddCardButton, CurrentUsage, Addons,
+       BillingPortalButton, AddCardButton, CurrentUsage, NextInvoice, Addons,
        BillingDetails, Invoices,
        InvoicePrint, CheckoutNotice and the `billing` and `plans` stores.
-  `invoices`, `billingDetails`, `addCard`, `usage` and `addons` set to false
+  `invoices`, `billingDetails`, `addCard`, `usage`, `nextInvoice` and `addons` set to false
   leave those sections off the subscription page.
 -->
 <script lang="ts">
@@ -49,6 +49,7 @@
   import CheckoutNotice from './CheckoutNotice.svelte';
   import CurrentPlan from './CurrentPlan.svelte';
   import CurrentUsage from './CurrentUsage.svelte';
+  import NextInvoice from './NextInvoice.svelte';
   import InvoicePrint from './InvoicePrint.svelte';
   import Invoices from './Invoices.svelte';
   import PlanPicker from './PlanPicker.svelte';
@@ -76,9 +77,11 @@
     usage?: boolean;
     /** The metrics' names on the usage card, by key, such as `{ qr_codes: 'QR codes' }`, over their names in Bridge. @default the metric's name in Bridge, else the key as words */
     usageLabels?: Readonly<Record<string, string>>;
+    /** Show what the next invoice comes to so far, under the usage (nothing billed: nothing shows). @default true */
+    nextInvoice?: boolean;
   }
 
-  let { frame, heading, back, checkoutNotice = true, invoices = true, billingDetails = true, addCard = true, appName, addons = true, usage = true, usageLabels }: Props = $props();
+  let { frame, heading, back, checkoutNotice = true, invoices = true, billingDetails = true, addCard = true, appName, addons = true, usage = true, usageLabels, nextInvoice = true }: Props = $props();
 
   const config = peekConfig();
   const base = config?.billingBase ?? '/subscription';
@@ -147,6 +150,9 @@
     {/if}
     {#if usage}
       <CurrentUsage labels={usageLabels} />
+    {/if}
+    {#if nextInvoice}
+      <NextInvoice labels={usageLabels} />
     {/if}
     {#if addons}
       <Addons />

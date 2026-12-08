@@ -27,3 +27,25 @@ describe('named refusals on the forms (TBP-59, TBP-859, TBP-216)', () => {
 		expect(errorMessage(new BridgeError('invalid', 'Too short.', { code: 'password_rules', failed: ['minLength'] }), t)).toBe('Too short.');
 	});
 });
+
+describe('billing refusals read as plain sentences, never a code (TBP-1205)', () => {
+	const refused = (message: string) => new BridgeError('conflict', message, { status: 409, code: 'conflict' });
+
+	it('says what to do instead of the code', () => {
+		expect(errorMessage(refused("no-provider-subscription: no payment provider runs this subscription and the workspace does not pay it by invoice, so the app's own server adds or removes this add-on."), t)).toBe("This add-on can't be added here. Ask the app's team to add it.");
+		expect(errorMessage(refused('trial-used: this payer has had the trial of pro.'), t)).toBe('You have already used the trial of this plan.');
+		expect(errorMessage(refused('invoice-email-needed: paying by invoice needs the workspace\'s invoice email.'), t)).toBe('Add an invoice email in your billing details first.');
+		expect(errorMessage(refused('provider-in-charge: stripe charges this subscription; change it there, or cancel it first.'), t)).toBe("This can't be changed here. Ask the app's team to do it for you.");
+		expect(errorMessage(new BridgeError('invalid', 'checkout-not-paid: the checkout is open.', { status: 422 }), t)).toBe('The payment was not completed. Please try again.');
+	});
+
+	it('a code it does not know shows the fallback, not the code; a plain message stays as it is', () => {
+		expect(errorMessage(refused('provider-refused: card_declined'), t)).toBe(t('error.generic'));
+		expect(errorMessage(refused('something-new: words for a developer.'), t)).not.toContain('something-new');
+		expect(errorMessage(refused('The subscription is canceled already.'), t)).toBe('The subscription is canceled already.');
+	});
+
+	it('in the app\'s language', () => {
+		expect(errorMessage(refused('no-provider-subscription: words.'), translator(undefined, 'sv'))).toBe('Det här tillägget går inte att lägga till här. Be appens team att lägga till det.');
+	});
+});

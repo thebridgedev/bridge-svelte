@@ -86,8 +86,35 @@ const REFUSAL_KEYS: Readonly<Record<string, PluginMessageKey>> = {
 	'provider_error:credentials_rejected': 'provider.didNotWork',
 };
 
+/**
+ * Billing's refusals that start with their code ("no-provider-subscription: …"), as a customer reads them (TBP-1205): a
+ * plain sentence, never the code. One not listed here shows the screen's fallback.
+ */
+const BILLING_REFUSAL_KEYS: Readonly<Record<string, PluginMessageKey>> = {
+	'no-provider-subscription': 'billing.error.addonAskTeam',
+	'provider-in-charge': 'billing.error.askTeam',
+	'no-payment-provider': 'billing.error.askTeam',
+	'payment-provider-off': 'billing.error.askTeam',
+	'invoicing-not-in-plan': 'billing.error.askTeam',
+	'no-card-provider': 'billing.error.askTeam',
+	'not-waiting-for-a-card': 'billing.error.askTeam',
+	'issued-by-provider': 'billing.error.askTeam',
+	'promo-codes-not-offered': 'billing.error.askTeam',
+	'trial-used': 'billing.error.trialUsed',
+	'free-limit-reached': 'billing.error.freeUsed',
+	'card-required': 'billing.error.cardRequired',
+	'checkout-not-paid': 'billing.error.notPaid',
+	'invoice-email-needed': 'billing.error.invoiceEmail',
+};
+
+/** The code a refusal's message starts with, such as `no-provider-subscription` in "no-provider-subscription: …"; else null. */
+export function refusalCode(message: string): string | null {
+	return /^([a-z][a-z0-9]*(?:-[a-z0-9]+)+): /.exec(message)?.[1] ?? null;
+}
+
 const reportedOrigins = new Set<string>();
 const reportedCheckout = new Set<string>();
+const reportedRefusals = new Set<string>();
 
 /**
  * What a screen shows when a Bridge call fails, from the error's kind. A
@@ -107,6 +134,16 @@ export function errorMessage(error: unknown, t: BridgeTranslator, fallback: Brid
 			console.error(`[bridge] The checkout could not start. ${e.message}`);
 		}
 		return t('billing.error.checkout');
+	}
+	// A refusal that names its code first: the customer reads a plain sentence; the developer the exact words, in the console.
+	const code = refusalCode(e.message);
+	if (code !== null) {
+		if (!reportedRefusals.has(e.message)) {
+			reportedRefusals.add(e.message);
+			console.warn(`[bridge] Bridge refused: ${e.message}`);
+		}
+		const key = BILLING_REFUSAL_KEYS[code];
+		return key === undefined ? t(fallback) : t(key);
 	}
 	// A passkey or security key that did no PIN, fingerprint or face check.
 	if (needsUserVerification(e)) return t('passkey.needsVerification');

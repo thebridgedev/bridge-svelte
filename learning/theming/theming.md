@@ -87,6 +87,8 @@ Bridge's defaults sit in its cascade layer, so your `:root` wins whatever order 
 | `--bridge-muted-bg` | `#f3f4f6` | Subtle fills: tab tracks, hovers, the MFA backup code |
 | `--bridge-border` | `#d1d5db` | Input, table, card and secondary button borders |
 | `--bridge-border-radius` | `6px` | Corners of inputs, buttons, alerts, cards and dialogs |
+| `--bridge-border-width` | `1px` | Thickness of the outline of inputs, buttons, alerts, cards and dialogs (table rows and dividers stay 1px). `2px` or more for a bold, outlined look |
+| `--bridge-card-radius` | 1.5 × `--bridge-border-radius` | Corners of the plan cards, the plan summary and the settings cards, when cards round differently from controls |
 | `--bridge-card-bg` | `--bridge-bg` | Plan cards and the current-plan panel on the subscription page |
 | `--bridge-input-bg` / `--bridge-input-fg` | the browser's own field colours (`Field` / `FieldText`) | The fill and text of inputs. Set them for a dark theme |
 | `--bridge-overlay` | `rgba(15, 23, 42, 0.45)` | Backdrop behind dialogs |

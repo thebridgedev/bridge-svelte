@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Two theme tokens: border thickness and card corners (TBP-831).** `--bridge-border-width` (default `1px`) sets the thickness of the outline of inputs, buttons, alerts, cards and dialogs, for an app with bold outlined controls; table rows and dividers stay 1px, and the current plan card stays one pixel thicker. `--bridge-card-radius` (default 1.5 × `--bridge-border-radius`, as before) sets the corners of the plan cards, the plan summary and the settings cards, for an app whose cards round differently from its buttons. Nothing changes until an app sets them. New public names, added to the naming table (TBP-840).
+
+### Fixed
+
+- **Every Bridge corner follows `--bridge-border-radius` (TBP-831).** The workspace list, the billing notice, the quota banner's button, the paywall panel, backup codes and the device page's warning had fixed corners (or read a `--bridge-radius` that was never a token), so a square app still got rounded pieces. They now derive from `--bridge-border-radius`, the same size as before at its default.
+- **`--bridge-paywall-panel-bg` works (TBP-831).** It was documented, but the paywall's panel never read it; the default is unchanged.
+- **The look guide for assistants (`mcp/branding-prompt.md`), tried on two apps (TBP-831).** It says where to put the tokens so the sign-in pages get them (a stylesheet the root layout imports, not one page's `<style>`), what to do for an app with no styling (defaults, and tell the developer) or when the developer wants Bridge's look, uses Tailwind v4's `--spacing` correctly, and names every token. The doc check now counts only tokens `styles.css` really reads or sets and that its token list documents, and fails a guide that leaves one out.
+
 ## [1.0.0-alpha.28] - 2026-12-08
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.26 (a metric's name in Bridge, TBP-1208).

@@ -14,17 +14,17 @@
  * export const handle = bridgeHandle({ issuer: pub.PUBLIC_BRIDGE_ISSUER, appKey: env.BRIDGE_APP_KEY });
  *
  * // src/routes/api/reports/+server.ts
- * import { requireFlag, meter } from '@nebulr-group/bridge-svelte/server';
+ * import { require, meter } from '@nebulr-group/bridge-svelte/server';
  * export const POST = async (event) => {
- *   const actor = await requireFlag(event, 'reports'); // a person, or a key the flag's rule lets in
+ *   const caller = await require(event, { featureFlag: 'reports' }); // a person, or a key the flag's rule lets in
  *   meter(event, 'reports');
  *   ...
  * };
  * ```
  *
  * A request that comes with a Bridge key is protected by default: it reaches
- * an endpoint only through `requireFlag` (the key must match the flag's rule),
- * or one marked open with `requireActor(event, { openToKeys: true })`.
+ * an endpoint only through a `featureFlag` the key's privileges match, or one
+ * marked open with `require(event, { public: true })`.
  *
  * Token checks follow the app's revocation list, so a session that ended or
  * a member who was removed is refused within seconds. While Bridge cannot be
@@ -40,6 +40,8 @@ import {
 	type Hint,
 } from '@nebulr-group/bridge-auth-core/server';
 import { readCredentials } from '@nebulr-group/bridge-auth-core/verifier';
+import type { FlagRequirement } from '../core/config.js';
+import { deprecated } from './deprecated.js';
 
 export type { Actor, BridgeServerOptions };
 export { FlagSet };
@@ -238,8 +240,13 @@ function stateOf(event: Pick<RequestEvent, 'locals'>): RequestState {
  * says keys may come in: pass `{ openToKeys: true }` for an endpoint that is
  * open to every valid key, or gate it with `requireFlag`. People are
  * unaffected.
+ *
+ * @deprecated Use {@link require}: `require(event)` for a person, `require(event, { featureFlag })` to let keys in
+ * through a flag, `require(event, { public: true })` for an open endpoint. Still works the same; goes in the next
+ * major version.
  */
 export function requireActor(event: Pick<RequestEvent, 'locals'>, options: { readonly openToKeys?: boolean } = {}): Actor {
+	deprecated('requireActor(event)', 'require(event, { featureFlag?, public? })');
 	const state = stateOf(event);
 	if (state.actor === null) error(401, 'Sign in first.');
 	if (!state.admitted) {
@@ -247,6 +254,129 @@ export function requireActor(event: Pick<RequestEvent, 'locals'>, options: { rea
 		state.admitted = true;
 	}
 	return state.actor;
+}
+
+/** What `require` asks of the caller: the keys of a route rule, the same in every Bridge package. */
+export interface RequireOptions {
+	/**
+	 * Which credential counts: `jwt` (a person's or a job's token), `api_token` (a key), or `any`. When both come on
+	 * an endpoint for keys only, the key is checked on its own. @default 'any'
+	 */
+	readonly accept?: 'jwt' | 'api_token' | 'any';
+	/** The flag (or `{ all }` / `{ any }` of flags) that must be on for the caller. It is also what lets a key in. */
+	readonly featureFlag?: FlagRequirement;
+	/** Open to callers with no credential and to every valid key: resolves with null instead of a 401. */
+	readonly public?: boolean;
+	/** Facts the server knows, passed to Bridge with the flag read. */
+	readonly hints?: Readonly<Record<string, Hint>>;
+	/** Where a refusal about the plan sends the caller (the body's `fix`). @default '/subscription' */
+	readonly manageRoute?: string;
+}
+
+const KEY_ROUTE_MESSAGE = 'A key may call this route only when a flag gates it (featureFlag) and the flag is on for the key, or when the route is open (public: true).';
+
+function missingMessage(accept: 'jwt' | 'api_token' | 'any'): string {
+	if (accept === 'jwt') return 'This endpoint needs a signed-in person: send Authorization: Bearer <token>.';
+	if (accept === 'api_token') return 'This endpoint needs a key: send x-api-key.';
+	return 'This endpoint needs a credential: Authorization: Bearer <token>, or x-api-key.';
+}
+
+/** SvelteKit answers an endpoint's `error()` body as JSON: the fields every Bridge backend gives. */
+function refuse(status: number, body: Record<string, unknown> & { message: string }): never {
+	error(status, body as App.Error);
+}
+
+/** The first flag that keeps a requirement from being met, or null. */
+function unmetFlag(flags: FlagSet, requirement: FlagRequirement): string | null {
+	if (typeof requirement === 'string') return flags.enabled(requirement) ? null : requirement;
+	if ('all' in requirement) return requirement.all.find((key) => !flags.enabled(key)) ?? null;
+	const keys = requirement.any;
+	if (keys.some((key) => flags.enabled(key))) return null;
+	return keys.find((key) => flags.reason(key).entitlement !== null) ?? keys[0] ?? '(no flag named)';
+}
+
+/** 402 `FEATURE_NOT_IN_PLAN` when the plan keeps the flag off, 403 `FEATURE_OFF` otherwise, as bridge-nestjs answers. */
+function refuseFeature(flags: FlagSet, flag: string, manageRoute: string): never {
+	const reason = flags.reason(flag);
+	if (reason.entitlement !== null || reason.why === 'plan') {
+		const message = reason.entitlement !== null ? `Your plan does not include '${reason.entitlement}'. Upgrade to use it.` : 'Your plan does not allow this. Upgrade to use it.';
+		refuse(402, {
+			code: 'FEATURE_NOT_IN_PLAN',
+			type: reason.entitlement !== null ? 'urn:bridge:problem:entitlement-missing' : 'urn:bridge:problem:limit-reached',
+			title: 'Payment required',
+			status: 402,
+			detail: message,
+			message,
+			flag,
+			...(reason.entitlement === null ? { reason: 'limit_reached' } : { feature: reason.entitlement, entitlement: reason.entitlement }),
+			...(reason.why === null ? {} : { why: reason.why }),
+			fix: manageRoute,
+		});
+	}
+	refuse(403, { code: 'FEATURE_OFF', message: `Feature flag '${flag}' is not enabled`, flag, ...(reason.why === null ? {} : { why: reason.why }), fix: 'This feature is not available to this caller.' });
+}
+
+/**
+ * The one server sign-in check, the same in every Bridge package: the caller, or the refusal. `bridgeHandle` has
+ * already checked the credential (a bad or ended one never reaches the endpoint); `require` decides the endpoint:
+ *
+ * - no credential: 401, unless `public: true` (then null);
+ * - `accept: 'jwt'` takes only a person's token, `'api_token'` only a key: the other gives a 401;
+ * - a key on an endpoint with no `featureFlag` that is not `public`: 403 `KEY_ROUTE_NOT_OPEN`;
+ * - a `featureFlag` that is off for the caller: 403 `FEATURE_OFF`, or 402 `FEATURE_NOT_IN_PLAN` when the plan is why.
+ *
+ * ```ts
+ * export const GET = async (event) => {
+ *   const caller = await require(event, { featureFlag: 'reports' });
+ *   ...
+ * };
+ * ```
+ */
+export async function require(event: Pick<RequestEvent, 'locals'> & { readonly request?: Request }, options: RequireOptions & { readonly public: true }): Promise<Actor | null>;
+export async function require(event: Pick<RequestEvent, 'locals'> & { readonly request?: Request }, options?: RequireOptions): Promise<Actor>;
+export async function require(event: Pick<RequestEvent, 'locals'> & { readonly request?: Request }, options: RequireOptions = {}): Promise<Actor | null> {
+	const state = stateOf(event);
+	const accept = options.accept ?? 'any';
+	const open = options.public === true;
+	let actor = state.actor;
+	if (accept === 'api_token' && actor !== null && !isKey(actor)) {
+		// A person's token came first and was checked; on an endpoint for keys only, a key beside it counts on its own.
+		const key = event.request?.headers.get('x-api-key')?.trim();
+		actor = null;
+		if (key) {
+			const checked = await localsOf(event).server.check({ headers: { 'x-api-key': key }, method: event.request?.method ?? 'GET' });
+			if (!checked.ok) refuse(checked.error.status === 503 ? 503 : 401, { message: checked.error.status === 503 ? 'Credentials cannot be checked right now; try again shortly.' : 'The credential is not valid', ...(checked.error.status === 503 ? {} : { code: checked.error.code ?? 'invalid_token' }) });
+			if (!isKey(checked.actor)) refuse(401, { message: missingMessage(accept) });
+			return admitKey(event, checked.actor, options, open);
+		}
+	}
+	if (accept === 'jwt' && actor !== null && isKey(actor)) actor = null;
+	if (actor === null) {
+		if (open) return null;
+		refuse(401, { message: missingMessage(accept) });
+	}
+	if (isKey(actor) && options.featureFlag === undefined && !open) refuse(403, { message: KEY_ROUTE_MESSAGE, code: 'KEY_ROUTE_NOT_OPEN' });
+	if (options.featureFlag !== undefined) {
+		const flags = await localsOf(event).flags(options.hints);
+		const unmet = unmetFlag(flags, options.featureFlag);
+		if (unmet !== null) refuseFeature(flags, unmet, options.manageRoute || '/subscription');
+	}
+	state.admitted = true;
+	return actor;
+}
+
+/** A key that `require` checked on its own (a person's token came beside it): gated by its own flag results. */
+async function admitKey(event: Pick<RequestEvent, 'locals'> & { readonly request?: Request }, key: Actor, options: RequireOptions, open: boolean): Promise<Actor> {
+	if (options.featureFlag === undefined && !open) refuse(403, { message: KEY_ROUTE_MESSAGE, code: 'KEY_ROUTE_NOT_OPEN' });
+	if (options.featureFlag !== undefined) {
+		const request = event.request as Request;
+		const workspace = workspaceNamedBy(request.headers);
+		const keyOnly = { headers: { 'x-api-key': request.headers.get('x-api-key')!.trim() } };
+		const flags = await localsOf(event).server.flags.forRequest(keyOnly, options.hints ?? {}, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
+		const unmet = unmetFlag(flags, options.featureFlag);
+		if (unmet !== null) refuseFeature(flags, unmet, options.manageRoute || '/subscription');
+	}
+	return key;
 }
 
 /**

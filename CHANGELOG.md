@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`require(event, { accept, featureFlag, public })` in `@nebulr-group/bridge-svelte/server`, the one server sign-in check (the same name in every Bridge package).** It decides an endpoint as every Bridge backend does: no credential `401` with a message that says which credential the endpoint takes (`accept`: `jwt`, `api_token`, `any`); a key on an endpoint with no `featureFlag` that is not `public` `403 KEY_ROUTE_NOT_OPEN`; a flag that is off `403 FEATURE_OFF` with the flag named (or `402 FEATURE_NOT_IN_PLAN` when the plan is why); `public: true` gives null when no credential came. When a person's token and a key both come to an endpoint for keys only, the key is checked on its own. Type `RequireOptions`.
+
+### Deprecated
+
+- **`requireActor(event)`** is the older name of `require(event)`; `requireActor(event, { openToKeys: true })` is `require(event, { public: true })`. It still works the same, says so once in the server log, and goes in the next major version.
+
 ## [1.0.0-alpha.28] - 2026-12-08
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.26 (a metric's name in Bridge, TBP-1208).

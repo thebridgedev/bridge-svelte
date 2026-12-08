@@ -3062,6 +3062,11 @@
     text-align: right;
   }
 
+  /* The next invoice (TBP-1221): "Excl. tax" beside the total stays on one line at phone width. */
+  .bridge-invoice-totals .bridge-invoice-line-kind {
+    white-space: nowrap;
+  }
+
   .bridge-invoice-total {
     font-weight: var(--bridge-font-weight-heading, 700);
     font-size: calc(1.05 * var(--bridge-text-base, 1rem));

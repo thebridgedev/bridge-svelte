@@ -128,6 +128,7 @@ export { default as BillingPortalButton } from './components/billing/BillingPort
 export { default as SubscriptionStatus } from './components/billing/SubscriptionStatus.svelte';
 export { default as CurrentPlan } from './components/billing/CurrentPlan.svelte';
 export { default as CurrentUsage } from './components/billing/CurrentUsage.svelte';
+export { default as NextInvoice } from './components/billing/NextInvoice.svelte';
 export { default as BillingNotice } from './components/billing/BillingNotice.svelte';
 export { default as BridgeBillingNotice } from './components/billing/BillingNotice.svelte';
 export { default as QuotaBanner } from './components/billing/QuotaBanner.svelte';

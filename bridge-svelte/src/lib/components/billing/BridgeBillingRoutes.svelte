@@ -6,8 +6,9 @@
 
   Serves, under `billing.base`:
     (the base)  the current plan, "Manage billing", "Add a card" while the
-                workspace waits for one, the add-ons the app sells, the plans
-                to change to, the billing details and the invoices
+                workspace waits for one, this period's usage, the add-ons the
+                app sells, the plans to change to, the billing details and
+                the invoices
     invoices/<id>  one invoice's billing details, printable (not an invoice)
     plan        the paywall: where the route guard sends a workspace whose app
                 is not active. Once a plan is active it goes on to the page the
@@ -27,10 +28,11 @@
     3. To own one page, create it (`src/routes/subscription/plan/+page.svelte`):
        SvelteKit prefers the specific route, and the other pages keep working.
     4. Headless: PlanPicker, CurrentPlan, SubscriptionStatus,
-       BillingPortalButton, AddCardButton, Addons, BillingDetails, Invoices,
+       BillingPortalButton, AddCardButton, CurrentUsage, Addons,
+       BillingDetails, Invoices,
        InvoicePrint, CheckoutNotice and the `billing` and `plans` stores.
-  `invoices`, `billingDetails`, `addCard` and `addons` set to false leave those
-  sections off the subscription page.
+  `invoices`, `billingDetails`, `addCard`, `usage` and `addons` set to false
+  leave those sections off the subscription page.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -46,6 +48,7 @@
   import BillingDetails from './BillingDetails.svelte';
   import CheckoutNotice from './CheckoutNotice.svelte';
   import CurrentPlan from './CurrentPlan.svelte';
+  import CurrentUsage from './CurrentUsage.svelte';
   import InvoicePrint from './InvoicePrint.svelte';
   import Invoices from './Invoices.svelte';
   import PlanPicker from './PlanPicker.svelte';
@@ -69,9 +72,13 @@
     appName?: string;
     /** Show the add-ons the app sells, with Add and Remove, on the subscription page (none sold: nothing shows). @default true */
     addons?: boolean;
+    /** Show this period's usage of each metric the plan counts, with its cost (nothing counted: nothing shows). @default true */
+    usage?: boolean;
+    /** The metrics' names on the usage card, by key, such as `{ qr_codes: 'QR codes' }`. @default the key, as words */
+    usageLabels?: Readonly<Record<string, string>>;
   }
 
-  let { frame, heading, back, checkoutNotice = true, invoices = true, billingDetails = true, addCard = true, appName, addons = true }: Props = $props();
+  let { frame, heading, back, checkoutNotice = true, invoices = true, billingDetails = true, addCard = true, appName, addons = true, usage = true, usageLabels }: Props = $props();
 
   const config = peekConfig();
   const base = config?.billingBase ?? '/subscription';
@@ -137,6 +144,9 @@
     <CurrentPlan />
     {#if addCard}
       <AddCardButton class="bridge-billing-action" />
+    {/if}
+    {#if usage}
+      <CurrentUsage labels={usageLabels} />
     {/if}
     {#if addons}
       <Addons />

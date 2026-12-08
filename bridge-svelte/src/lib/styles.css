@@ -2878,6 +2878,93 @@
     color: var(--bridge-alert-success-fg);
   }
 
+  /* This period's usage (TBP-1208): rows like the add-ons, the bar like the quota banner's, the badge like an invoice status. */
+  .bridge-billing-usage {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-billing-usage-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--bridge-border);
+  }
+
+  .bridge-billing-usage-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    width: 100%;
+  }
+
+  .bridge-billing-usage-name {
+    font-weight: var(--bridge-font-weight-label, 500);
+  }
+
+  .bridge-billing-usage-amount {
+    margin-left: auto;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-billing-usage-meter {
+    width: 100%;
+    height: 0.375rem;
+    background: color-mix(in srgb, var(--bridge-muted) 15%, transparent);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bridge-billing-usage-meter-fill {
+    height: 100%;
+    background: var(--bridge-primary);
+    border-radius: 999px;
+    transition: width 320ms ease;
+  }
+
+  .bridge-billing-usage-row[data-state="near"] .bridge-billing-usage-meter-fill {
+    background: var(--bridge-alert-warning-fg, #92400e);
+  }
+
+  .bridge-billing-usage-row[data-state="full"] .bridge-billing-usage-meter-fill {
+    background: var(--bridge-alert-error-fg, #991b1b);
+  }
+
+  .bridge-billing-usage-note {
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-billing-usage-row[data-state="extra"] .bridge-billing-usage-note {
+    color: var(--bridge-foreground);
+  }
+
+  .bridge-billing-usage-badge {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    background: var(--bridge-alert-error-bg);
+    color: var(--bridge-alert-error-fg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bridge-billing-usage-meter-fill {
+      transition: none;
+    }
+  }
+
   .bridge-billing-sr-only {
     position: absolute;
     width: 1px;

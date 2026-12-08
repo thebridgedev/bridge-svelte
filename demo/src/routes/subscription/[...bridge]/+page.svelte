@@ -2,4 +2,4 @@
 	import { BridgeBillingRoutes } from '@nebulr-group/bridge-svelte';
 </script>
 
-<BridgeBillingRoutes />
+<BridgeBillingRoutes usageLabels={{ qr_codes: 'QR codes', tickets: 'Tickets' }} />

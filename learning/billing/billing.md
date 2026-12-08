@@ -35,6 +35,10 @@ The current-plan box says what is on its way, and keeps saying it until it happe
 
 None of this is a message that goes away. `<CurrentPlan>` is the box, if you build the page yourself.
 
+### Usage on the subscription page
+
+Under the current plan, a **Usage** card shows this period's use of each metric the plan counts, live as usage is reported: "4 of 3 included" with a bar and "1 extra · $1.00 on the next invoice" for a metered metric, "4 of 5" for a hard limit. Nothing shows when the plan counts nothing. Name your metrics with `<BridgeBillingRoutes usageLabels={{ qr_codes: 'QR codes' }} />` (else the key is shown as words), or leave the card off with `usage={false}`. `<CurrentUsage labels={…} />` is the card, if you build the page yourself.
+
 ## Checkout
 
 Choosing a paid plan without a card on file sends the person to Stripe's checkout. The plugin tells Bridge to bring them back to your subscription page (`/subscription`, or your `billing.base`). Bridge accepts that only on one of the app's registered browser addresses, which any app already has since its pages call Bridge from there. When they come back, `<CheckoutNotice>` (on the subscription page already) confirms the checkout with Bridge once, shows "You're on Pro now" (the same banner the Free plan gives), and clears the checkout details from the address. Put it on any page your checkout returns to.
@@ -51,6 +55,7 @@ If the checkout cannot start because of how the app is set up (the page's addres
 | `BillingPortalButton` | Opens Stripe's billing portal. Shown only with `bridge-billing-manage` |
 | `SubscriptionStatus` | The plan's name and its status |
 | `CurrentPlan` | The current-plan box: the plan, its renewal or end, and a downgrade or upgrade on its way |
+| `CurrentUsage` | This period's use of each metric the plan counts, with what is included and what the extra costs on the next invoice |
 | `BillingNotice` | The one notice worth showing now: blocked, payment due, needs a plan, trial ending, ending, or a change waiting. `mode="hard"` covers the page while the workspace is locked for payment |
 | `QuotaBanner` | A limit nearing (from 80%) or reached, for one metric (`<QuotaBanner metric="tickets" />`); a metered limit shows its overage |
 | `QuotaGate` | Disables the actions inside once a metric is at its hard limit, with an upgrade line beside them |

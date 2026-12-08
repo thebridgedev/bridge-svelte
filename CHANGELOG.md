@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **This period's usage, and its cost, on the subscription page (TBP-1208).** Under the current plan a **Usage** card lists each metric the plan counts: what is used of what is included, a bar, and for a metered metric the extra so far ("4 of 3 included · 1 extra · $1.00 on the next invoice"); a hard limit shows "4 of 5" without a price, and a metric without a limit what is used. The rows move live with the same quota updates as `QuotaBanner`. Nothing shows when the plan counts nothing, or for a person who may not read the workspace's billing. New export `<CurrentUsage heading labels>` (also `class`, `style`); `<BridgeBillingRoutes usage usageLabels>` (`usage={false}` leaves it off; `usageLabels` names the metrics, such as `{ qr_codes: 'QR codes' }`). New public names, to add to the naming table (TBP-840).
+
 ## [1.0.0-alpha.27] - 2026-12-07
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.25 (`deviceSignIn`, TBP-875; the workspace's invoices, billing details and card page, TBP-1015, TBP-1016, TBP-838; add-ons, TBP-819).

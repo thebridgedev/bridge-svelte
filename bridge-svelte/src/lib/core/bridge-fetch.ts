@@ -41,6 +41,19 @@ function observeIfWatched(response: Response, url: string, apiBaseUrl: string): 
 }
 
 /**
+ * TBP-1229 — Bridge 2027's "forgot password" step (`…/identity-access/apps/<app>/password/forgot`) is called before
+ * a sign-in, takes no credential and refuses one in its CORS answer. auth-core 0.8.1's team panel calls it to email a
+ * member a password link, so the token is never added there.
+ */
+export function isCredentialFreeBridgeRoute(url: string): boolean {
+  try {
+    return /\/identity-access\/apps\/[^/]+\/password\/forgot$/.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Wraps a fetch function with Bridge auth concerns for requests to `apiBaseUrl`.
  * Requests to other URLs pass through completely untouched.
  *
@@ -71,6 +84,9 @@ export function wrapFetchWithBridgeAuth(baseFetch: typeof fetch, apiBaseUrl: str
       noteBackendResponse(passthrough); // TBP-697 — dev-only double-count check
       return passthrough;
     }
+
+    // TBP-1229 — a Bridge 2027 route that takes no credential gets none.
+    if (isCredentialFreeBridgeRoute(url)) return baseFetch(input, init);
 
     // 1. Inject current access token.
     const token = getBridgeAuth().getTokens()?.accessToken;

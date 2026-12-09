@@ -5,6 +5,7 @@
 ### Changed
 
 - **Team management keeps working on Bridge 2027.** Needs `@nebulr-group/bridge-auth-core` 0.8.1 or later, whose team panel calls use Bridge's REST API when the signed-in person comes from Bridge 2027, which has no GraphQL. On today's Bridge nothing changes. Update before the old Bridge is switched off; no code or setting changes.
+- **No token on Bridge 2027's forgot-password step.** The global fetch wrapper no longer adds the signed-in person's token to that one call, which takes none and refuses one, so the team panel's "Send reset link" works there.
 
 ## [0.9.5] - 2026-11-10
 

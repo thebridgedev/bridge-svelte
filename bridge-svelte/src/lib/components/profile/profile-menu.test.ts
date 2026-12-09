@@ -63,7 +63,7 @@ async function start({ signIn = true, flags = { 'bridge-billing-manage': true, '
 		await flush();
 		await me.refresh();
 		await workspaces.refresh();
-		await client.flags.refresh?.();
+		await (client.flags as { refresh?: () => Promise<unknown> }).refresh?.();
 		await flush();
 	}
 	return { fake, client };

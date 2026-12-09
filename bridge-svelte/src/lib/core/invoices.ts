@@ -7,6 +7,7 @@
  */
 import type { BillingDetails, BillingDetailsChange, Bridge, Invoice, InvoiceStatus } from '@nebulr-group/bridge-auth-core';
 import { getBridge } from './client.js';
+import { translator, type BridgeMessageKey } from './i18n.js';
 import { resource, type ResourceStore } from './stores.js';
 
 // The shapes are auth-core's (one name for one thing in every package); the local names stay as aliases inside the package.
@@ -68,15 +69,17 @@ export function readCardSaved(url: string): { readonly session: string } | null 
 	return session !== null && /^[A-Za-z0-9_-]{1,255}$/.test(session) ? { session } : null;
 }
 
-const STATUS_LABELS: Record<InvoiceStatus, string> = {
-	open: 'Open',
-	issued: 'Issued',
-	paid: 'Paid',
-	overdue: 'Overdue',
-	given_up: 'Given up',
-	void: 'Void',
+const STATUS_LABELS: Record<InvoiceStatus, BridgeMessageKey> = {
+	open: 'billing.invoiceStatus.open',
+	issued: 'billing.invoiceStatus.issued',
+	paid: 'billing.invoiceStatus.paid',
+	overdue: 'billing.invoiceStatus.overdue',
+	given_up: 'billing.invoiceStatus.givenUp',
+	void: 'billing.invoiceStatus.void',
 };
 
+/** An invoice's status in the screen's language; a status this version does not know reads as Bridge names it. */
 export function invoiceStatusLabel(status: InvoiceStatus): string {
-	return STATUS_LABELS[status] ?? status;
+	const key = STATUS_LABELS[status];
+	return key === undefined ? status : translator()(key);
 }

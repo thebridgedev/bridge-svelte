@@ -4,6 +4,7 @@
  * currency's minor units, as Billing answers them.
  */
 import type { NextInvoice, NextInvoiceLine, UnpricedExtra } from '@nebulr-group/bridge-auth-core';
+import { translator, type BridgeMessageKey } from '../../core/i18n.js';
 import { formatDate } from './plan-format.js';
 import { metricName } from './quota-copy.js';
 
@@ -57,18 +58,19 @@ export interface NextInvoiceCopy {
 	readonly taxNote: string | null;
 }
 
-const KIND: Record<NextInvoiceLine['kind'], string> = { plan: 'Plan', addon: 'Add-on', usage: 'Usage', proration: 'Plan change' };
+const KIND: Record<NextInvoiceLine['kind'], BridgeMessageKey> = { plan: 'billing.line.plan', addon: 'billing.line.addon', usage: 'billing.line.usage', proration: 'billing.line.planChange' };
 
 /** The kind of a row, in words: `Plan`, `Add-on`, `Usage`, `Plan change`, `Not on the invoice`. */
 export function rowKind(row: NextInvoiceRow): string {
-	return row.kind === 'unpriced' ? 'Not on the invoice' : KIND[row.kind];
+	const key = row.kind === 'unpriced' ? 'billing.line.unpriced' : KIND[row.kind];
+	return key === undefined ? row.kind : translator()(key);
 }
 
 function discountOf(line: NextInvoiceLine, currency: string): string {
 	const off = line.discount;
 	if (!off) return '';
-	if (off.percentOff !== null && off.percentOff !== undefined) return `${off.percentOff} % off`;
-	if (off.amountOff !== null && off.amountOff !== undefined) return `${money(off.amountOff, currency)} off`;
+	if (off.percentOff !== null && off.percentOff !== undefined) return translator()('billing.next.percentOff', { percent: off.percentOff });
+	if (off.amountOff !== null && off.amountOff !== undefined) return translator()('billing.next.amountOff', { amount: money(off.amountOff, currency) });
 	return '';
 }
 
@@ -78,7 +80,8 @@ function lineRow(line: NextInvoiceLine, currency: string, names: Readonly<Record
 		const name = names[line.key] ?? (line.name && line.name !== line.key ? line.name : metricName(line.key));
 		const unit = line.unitAmount === undefined ? null : money(Number(line.unitAmount), currency);
 		const extra = line.quantity.toLocaleString();
-		return { key: line.key, kind: 'usage', name, detail: unit === null ? `${extra} extra` : `${extra} extra × ${unit}`, amount, priced: true };
+		const t = translator();
+		return { key: line.key, kind: 'usage', name, detail: unit === null ? t('billing.extra', { count: extra }) : t('billing.next.extraAt', { count: extra, unit }), amount, priced: true };
 	}
 	const name = line.kind === 'addon' && line.quantity > 1 ? `${line.name} × ${line.quantity.toLocaleString()}` : line.name;
 	return { key: line.key, kind: line.kind, name, detail: discountOf(line, currency), amount, priced: true };
@@ -86,12 +89,13 @@ function lineRow(line: NextInvoiceLine, currency: string, names: Readonly<Record
 
 function unpricedRow(extra: UnpricedExtra, names: Readonly<Record<string, string>>): NextInvoiceRow {
 	const name = names[extra.metric] ?? (extra.name && extra.name !== extra.metric ? extra.name : metricName(extra.metric));
+	const t = translator();
 	return {
 		key: extra.metric,
 		kind: 'unpriced',
 		name,
-		detail: `${extra.extra.toLocaleString()} extra`,
-		amount: extra.reason === 'not_billed' ? 'Not billed' : 'No price set',
+		detail: t('billing.extra', { count: extra.extra.toLocaleString() }),
+		amount: extra.reason === 'not_billed' ? t('billing.next.notBilled') : t('billing.next.noPrice'),
 		priced: false,
 	};
 }
@@ -105,14 +109,16 @@ export function nextInvoiceCopy(estimate: NextInvoice, names: Readonly<Record<st
 	const known = estimate.tax.basisPoints !== null && estimate.tax.basisPoints !== undefined;
 	const total = money(estimate.total, currency, locale);
 	const date = formatDate(estimate.billedOn, locale);
-	const summary = `${date ? `Next invoice on ${date}` : 'Next invoice'}: about ${total} so far${known ? '' : ', excl. tax'}`;
+	const t = translator();
+	const tax = known ? '' : t('billing.next.exclTaxSuffix');
+	const summary = date ? t('billing.next.summaryOn', { date, total, tax }) : t('billing.next.summary', { total, tax });
 	return {
 		summary,
 		rows: [...estimate.lines.map((line) => lineRow(line, currency, names)), ...estimate.unpriced.map((each) => unpricedRow(each, names))],
 		dealDiscount: estimate.dealDiscount > 0 ? `−${money(estimate.dealDiscount, currency, locale)}` : null,
 		subtotal: money(estimate.subtotal, currency, locale),
-		tax: known ? { label: `Tax ${((estimate.tax.basisPoints as number) / 100).toLocaleString(locale)} %`, amount: money(estimate.tax.amount, currency, locale) } : null,
+		tax: known ? { label: t('billing.next.tax', { rate: ((estimate.tax.basisPoints as number) / 100).toLocaleString(locale) }), amount: money(estimate.tax.amount, currency, locale) } : null,
 		total,
-		taxNote: known ? null : 'Excl. tax',
+		taxNote: known ? null : t('billing.next.exclTax'),
 	};
 }

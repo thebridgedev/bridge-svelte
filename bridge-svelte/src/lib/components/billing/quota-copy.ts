@@ -1,5 +1,6 @@
 /** What `QuotaBanner` says, as a pure decision: where a quota sits, and the words for it. */
 import type { QuotaSnapshot } from '@nebulr-group/bridge-auth-core';
+import { translator } from '../../core/i18n.js';
 import { warningOf } from '../../core/quota.js';
 
 export type QuotaBannerState = 'hidden' | 'approaching' | 'critical' | 'reached' | 'over' | 'metered';
@@ -9,8 +10,6 @@ export interface QuotaBannerCopy {
 	readonly body: string;
 	readonly cta?: string;
 }
-
-const OWNER = 'Contact your workspace owner.';
 
 /** Where a snapshot sits. A metered quota bills instead of blocking and keeps its own words; exactly at a hard limit is `reached`, not "approaching". */
 export function quotaBannerState(snapshot: QuotaSnapshot | undefined | null): QuotaBannerState {
@@ -34,57 +33,61 @@ export function formatCost(amount: number | undefined, currency: string | undefi
 }
 
 function memberBody(label: string, state: 'over' | 'reached' | 'critical' | 'approaching'): string {
+	const t = translator();
+	const owner = t('billing.quota.contactOwner');
 	switch (state) {
 		case 'over':
-			return `Your workspace is over its ${label} cap. ${OWNER}`;
+			return `${t('billing.quota.memberOver', { label })} ${owner}`;
 		case 'reached':
-			return `Your workspace has reached its ${label} limit. ${OWNER}`;
+			return `${t('billing.quota.memberReached', { label })} ${owner}`;
 		case 'critical':
-			return `Your workspace is approaching its ${label} cap. ${OWNER}`;
+			return `${t('billing.quota.memberApproaching', { label })} ${owner}`;
 		case 'approaching':
-			return `Your workspace is approaching its ${label} cap.`;
+			return t('billing.quota.memberApproaching', { label });
 	}
 }
 
 export function quotaBannerCopy(snapshot: QuotaSnapshot | undefined | null, admin: boolean, label: string): QuotaBannerCopy {
 	const state = quotaBannerState(snapshot);
 	if (snapshot === undefined || snapshot === null || state === 'hidden') return { title: '', body: '' };
+	const t = translator();
 
 	if (state === 'metered') {
 		const over = snapshot.limit > 0 ? Math.max(0, snapshot.used - snapshot.limit) : snapshot.used;
 		const cost = formatCost(snapshot.overageEstimate, snapshot.currency);
-		const estimate = cost ? ` · ~${cost} estimated this period` : '';
+		const estimate = cost ? t('billing.quota.estimate', { cost }) : '';
 		if (snapshot.limit > 0) {
-			if (over > 0) return { title: `${label} overage`, body: `${over.toLocaleString()} over your ${snapshot.limit.toLocaleString()} included${estimate}.` };
+			if (over > 0) return { title: t('billing.quota.overageTitle', { label }), body: t('billing.quota.overageBody', { over: over.toLocaleString(), limit: snapshot.limit.toLocaleString(), estimate }) };
 			const unit = formatCost(snapshot.unitAmount, snapshot.currency);
 			return {
-				title: `${label} approaching included limit`,
-				body: `You've used ${snapshot.used.toLocaleString()} of ${snapshot.limit.toLocaleString()} included${unit ? ` — extra usage is billed at ${unit}/unit` : ''}.`,
+				title: t('billing.quota.includedTitle', { label }),
+				body: t('billing.quota.includedBody', { used: snapshot.used.toLocaleString(), limit: snapshot.limit.toLocaleString(), unit: unit ? t('billing.quota.unitPrice', { unit }) : '' }),
 			};
 		}
-		return { title: `${label} usage`, body: `${snapshot.used.toLocaleString()} ${label}${estimate}.` };
+		return { title: t('billing.quota.usageTitle', { label }), body: t('billing.quota.usageBody', { used: snapshot.used.toLocaleString(), label, estimate }) };
 	}
 
 	const used = snapshot.used.toLocaleString();
 	const limit = snapshot.limit.toLocaleString();
 	const left = Math.max(0, snapshot.remaining).toLocaleString();
+	const cta = t('billing.upgrade');
 	switch (state) {
 		case 'over':
 			return admin
-				? { title: `${label} over cap`, body: `You've used ${used} of ${limit}. Upgrade your plan to add headroom.`, cta: 'Upgrade' }
-				: { title: `${label} over cap`, body: memberBody(label, 'over') };
+				? { title: t('billing.quota.overTitle', { label }), body: t('billing.quota.overBody', { used, limit }), cta }
+				: { title: t('billing.quota.overTitle', { label }), body: memberBody(label, 'over') };
 		case 'reached':
 			return admin
-				? { title: `${label} limit reached`, body: `You've used all ${limit} on your plan. Upgrade your plan to add more.`, cta: 'Upgrade' }
-				: { title: `${label} limit reached`, body: memberBody(label, 'reached') };
+				? { title: t('billing.quota.reachedTitle', { label }), body: t('billing.quota.reachedBody', { limit }), cta }
+				: { title: t('billing.quota.reachedTitle', { label }), body: memberBody(label, 'reached') };
 		case 'critical':
 			return admin
-				? { title: `${label} near cap`, body: `You've used ${used} of ${limit} (${left} left). Upgrade to avoid hitting the cap.`, cta: 'Upgrade' }
-				: { title: `${label} near cap`, body: memberBody(label, 'critical') };
+				? { title: t('billing.quota.nearTitle', { label }), body: t('billing.quota.nearBody', { used, limit, left }), cta }
+				: { title: t('billing.quota.nearTitle', { label }), body: memberBody(label, 'critical') };
 		default:
 			return admin
-				? { title: `${label} approaching cap`, body: `You've used ${used} of ${limit} (${left} left).`, cta: 'Upgrade' }
-				: { title: `${label} approaching cap`, body: memberBody(label, 'approaching') };
+				? { title: t('billing.quota.approachingTitle', { label }), body: t('billing.quota.approachingBody', { used, limit, left }), cta }
+				: { title: t('billing.quota.approachingTitle', { label }), body: memberBody(label, 'approaching') };
 	}
 }
 
@@ -106,6 +109,7 @@ export interface UsageLine {
  */
 export function usageLine(snapshot: QuotaSnapshot): UsageLine {
 	const { used, limit } = snapshot;
+	const t = translator();
 	const n = (value: number) => value.toLocaleString();
 	const percent = limit > 0 ? Math.max(0, Math.min(100, Math.round((used / limit) * 100))) : null;
 	const near = percent !== null && percent >= 80;
@@ -116,21 +120,27 @@ export function usageLine(snapshot: QuotaSnapshot): UsageLine {
 		const estimate = snapshot.overageEstimate ?? (snapshot.unitAmount === undefined ? undefined : extra * snapshot.unitAmount);
 		const cost = formatCost(estimate, snapshot.currency);
 		if (limit <= 0) {
-			return { amount: `${n(used)} used`, note: used > 0 && cost ? `${cost} on the next invoice` : unit ? `${unit} each` : '', percent: null, state: used > 0 ? 'extra' : 'ok' };
+			return {
+				amount: t('billing.usage.used', { used: n(used) }),
+				note: used > 0 && cost ? t('billing.usage.onNextInvoice', { cost }) : unit ? t('billing.usage.each', { unit }) : '',
+				percent: null,
+				state: used > 0 ? 'extra' : 'ok',
+			};
 		}
-		const amount = `${n(used)} of ${n(limit)} included`;
-		if (extra > 0) return { amount, note: cost ? `${n(extra)} extra · ${cost} on the next invoice` : `${n(extra)} extra`, percent, state: 'extra' };
-		return { amount, note: unit ? `${unit} each after that` : '', percent, state: near ? 'near' : 'ok' };
+		const amount = t('billing.usage.ofIncluded', { used: n(used), limit: n(limit) });
+		if (extra > 0) return { amount, note: cost ? t('billing.usage.extraOnNextInvoice', { count: n(extra), cost }) : t('billing.extra', { count: n(extra) }), percent, state: 'extra' };
+		return { amount, note: unit ? t('billing.usage.eachAfter', { unit }) : '', percent, state: near ? 'near' : 'ok' };
 	}
 
-	const amount = `${n(used)} of ${n(limit)}`;
-	if (used >= limit) return { amount, note: used > limit ? 'Over the limit' : 'Limit reached', percent: limit > 0 ? 100 : null, state: 'full' };
+	const amount = t('billing.usage.of', { used: n(used), limit: n(limit) });
+	if (used >= limit) return { amount, note: used > limit ? t('billing.usage.overLimit') : t('billing.usage.limitReached'), percent: limit > 0 ? 100 : null, state: 'full' };
 	return { amount, note: '', percent, state: near ? 'near' : 'ok' };
 }
 
 /** A metric the plan counts without a limit: what is used, from the billing facts. */
 export function unlimitedUsageLine(used: number | undefined): UsageLine {
-	return { amount: used === undefined ? 'No limit' : `${used.toLocaleString()} used`, note: used === undefined ? '' : 'No limit', percent: null, state: 'ok' };
+	const t = translator();
+	return { amount: used === undefined ? t('billing.usage.noLimit') : t('billing.usage.used', { used: used.toLocaleString() }), note: used === undefined ? '' : t('billing.usage.noLimit'), percent: null, state: 'ok' };
 }
 
 /** A metric key as a name, when the app gives none: `qr_codes` → `Qr codes`. */

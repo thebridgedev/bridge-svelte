@@ -142,40 +142,40 @@
 
 <div class={className} {style} data-bridge-team-activity data-scope={scope ?? undefined} {...rest}>
   <div class="bridge-team-users-header">
-    <h3 class="bridge-team-users-title">{scope === null ? 'Activity' : scope === 'own' ? 'Your Activity' : 'Workspace Activity'}</h3>
+    <h3 class="bridge-team-users-title">{scope === null ? t('team.activity.heading') : scope === 'own' ? t('team.activity.own') : t('team.activity.workspace')}</h3>
     <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-activity-export disabled={exporting || rows.length === 0} onclick={() => void exportCsv()}>
-      {exporting ? 'Exporting...' : 'Export CSV'}
+      {exporting ? t('team.activity.exporting') : t('team.activity.export')}
     </button>
   </div>
 
   <div class="bridge-team-activity-filters">
     <div class="bridge-team-form-group bridge-team-activity-search">
-      <label for="bridge-activity-search">Search</label>
+      <label for="bridge-activity-search">{t('team.activity.search')}</label>
       <input
         id="bridge-activity-search"
         type="search"
         class="bridge-input"
         data-bridge-activity-search
-        placeholder="Search by name, email or event"
+        placeholder={t('team.activity.searchPlaceholder')}
         bind:value={search}
         oninput={onSearch}
       />
     </div>
     <div class="bridge-team-form-group">
-      <label for="bridge-activity-person">Person</label>
+      <label for="bridge-activity-person">{t('team.activity.person')}</label>
       <select id="bridge-activity-person" class="bridge-input" data-bridge-activity-person bind:value={person} onchange={() => void load(false)}>
-        <option value="">Everyone</option>
+        <option value="">{t('team.activity.everyone')}</option>
         {#each choices as member (member.user.id)}
           <option value={member.user.id}>{nameOf(member)}</option>
         {/each}
       </select>
     </div>
     <div class="bridge-team-form-group">
-      <label for="bridge-activity-from">From</label>
+      <label for="bridge-activity-from">{t('team.activity.from')}</label>
       <input id="bridge-activity-from" type="date" class="bridge-input" data-bridge-activity-from bind:value={fromDay} max={toDay || undefined} onchange={() => void load(false)} />
     </div>
     <div class="bridge-team-form-group">
-      <label for="bridge-activity-to">To</label>
+      <label for="bridge-activity-to">{t('team.activity.to')}</label>
       <input id="bridge-activity-to" type="date" class="bridge-input" data-bridge-activity-to bind:value={toDay} min={fromDay || undefined} onchange={() => void load(false)} />
     </div>
   </div>
@@ -187,20 +187,20 @@
   {#if loading && rows.length === 0}
     <div class="bridge-team-loading">
       <Spinner size={32} />
-      <span>Loading activity...</span>
+      <span>{t('team.activity.loading')}</span>
     </div>
   {:else if !failure && rows.length === 0}
     <div class="bridge-team-empty">
-      <p>{asked ? 'Nothing matches these filters.' : 'Nothing has happened here yet.'}</p>
+      <p>{asked ? t('team.activity.noMatch') : t('team.activity.empty')}</p>
     </div>
   {:else if rows.length > 0}
     <div class="bridge-team-table-wrapper">
       <table class="bridge-team-table">
         <thead>
           <tr>
-            <th>When</th>
-            <th>Who</th>
-            <th>What</th>
+            <th>{t('team.activity.when')}</th>
+            <th>{t('team.activity.who')}</th>
+            <th>{t('team.activity.what')}</th>
           </tr>
         </thead>
         <tbody>
@@ -209,7 +209,7 @@
               <td><span class="bridge-team-user-email">{activityWhen(event.time)}</span></td>
               <td>
                 {#if event.actor?.kind === 'person' && event.actor.id && event.actor.id !== person}
-                  <button type="button" class="bridge-team-user-name bridge-team-activity-person" data-bridge-activity-who title="Show only their activity" onclick={() => onlyPerson(event.actor!.id!)}>{whoOf(event, lookup)}</button>
+                  <button type="button" class="bridge-team-user-name bridge-team-activity-person" data-bridge-activity-who title={t('team.activity.onlyPerson')} onclick={() => onlyPerson(event.actor!.id!)}>{whoOf(event, lookup)}</button>
                 {:else}
                   <div class="bridge-team-user-name">{whoOf(event, lookup)}</div>
                 {/if}
@@ -222,7 +222,7 @@
     </div>
     {#if next !== null}
       <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-team-more disabled={more} onclick={() => void load(true)}>
-        {more ? 'Loading...' : 'Show more'}
+        {more ? t('team.activity.loadingMore') : t('team.showMore')}
       </button>
     {/if}
   {/if}

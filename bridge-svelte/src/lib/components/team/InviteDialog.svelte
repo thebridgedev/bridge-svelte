@@ -96,8 +96,8 @@
     {#if titleSnippet}
       {@render titleSnippet()}
     {:else}
-      <h3 class="bridge-team-dialog-title">Add Team Member</h3>
-      <p class="bridge-team-dialog-subtitle">They get an email with a link to join.</p>
+      <h3 class="bridge-team-dialog-title">{t('team.invite.heading')}</h3>
+      <p class="bridge-team-dialog-subtitle">{t('team.invite.subtitle')}</p>
     {/if}
 
     {#if error}
@@ -115,7 +115,7 @@
       }}
     >
       <div class="bridge-team-form-group">
-        <label for="bridge-add-emails">Email address</label>
+        <label for="bridge-add-emails">{t('team.invite.email')}</label>
         <input
           id="bridge-add-emails"
           name="email"
@@ -132,10 +132,10 @@
 
       {#if roles.length > 0}
         <div class="bridge-team-form-group">
-          <label for="bridge-invite-role">Role</label>
+          <label for="bridge-invite-role">{t('team.role')}</label>
           <select id="bridge-invite-role" bind:value={role} disabled={loading}>
             {#if !hasDefault}
-              <option value="">Default role</option>
+              <option value="">{t('team.invite.defaultRole')}</option>
             {/if}
             {#each roles as r (r.key)}
               <option value={r.key}>{r.name}</option>
@@ -150,10 +150,10 @@
     {:else}
       <div class="bridge-team-dialog-actions">
         <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => onclose?.()} disabled={loading}>
-          Cancel
+          {t('team.cancel')}
         </button>
         <button type="button" class="bridge-btn bridge-btn-primary" onclick={submit} disabled={loading}>
-          {#if loading}<Spinner size={16} /> Sending…{:else}Send Invite{/if}
+          {#if loading}<Spinner size={16} /> {t('team.invite.sending')}{:else}{t('team.invite.send')}{/if}
         </button>
       </div>
     {/if}

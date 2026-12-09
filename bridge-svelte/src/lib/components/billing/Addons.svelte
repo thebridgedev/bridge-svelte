@@ -23,11 +23,13 @@
   import { formatDate, formatPrice } from './plan-format.js';
 
   interface Props extends HTMLAttributes<HTMLElement> {
-    /** The section heading. @default 'Add-ons' */
+    /** The section heading. @default 'Add-ons', in the screen's language */
     heading?: string;
   }
 
-  let { heading = 'Add-ons', class: className, style, ...rest }: Props = $props();
+  let { heading, class: className, style, ...rest }: Props = $props();
+
+  const t = translator();
 
   const canManage = canManageBilling();
   const loaded = $derived($addons);
@@ -75,7 +77,7 @@
       if (change.status === 'waiting_for_payment') watch(addon.key);
       await billing.refresh();
     } catch (error) {
-      failure = errorMessage(error, translator(), 'error.generic');
+      failure = errorMessage(error, t, 'error.generic');
     } finally {
       busy = null;
     }
@@ -89,7 +91,7 @@
       await removeAddon(addon.key);
       await billing.refresh();
     } catch (error) {
-      failure = errorMessage(error, translator(), 'error.generic');
+      failure = errorMessage(error, t, 'error.generic');
     } finally {
       busy = null;
     }
@@ -98,11 +100,11 @@
 
 {#if list.length > 0 || (loaded.value === null && loaded.error)}
   <section class={['bridge-billing-section', className]} {style} data-bridge-addons {...rest}>
-    <h2 class="bridge-billing-section-heading">{heading}</h2>
+    <h2 class="bridge-billing-section-heading">{heading ?? t('billing.addons.heading')}</h2>
     {#if loaded.value === null && loaded.error}
-      <Alert variant="error">{errorMessage(loaded.error, translator(), 'error.generic')}</Alert>
+      <Alert variant="error">{errorMessage(loaded.error, t, 'error.generic')}</Alert>
     {:else}
-      <p class="bridge-billing-section-note">Bought on top of your plan, and billed with it.</p>
+      <p class="bridge-billing-section-note">{t('billing.addons.note')}</p>
       {#if failure}
         <Alert variant="error">{failure}</Alert>
       {/if}
@@ -121,22 +123,22 @@
               <span class="bridge-billing-addon-price" data-bridge-addon-price>{price ? `+ ${formatPrice(price)}` : '—'}</span>
               {#if confirming === addon.key}
                 <span class="bridge-billing-addon-state" role="status" data-bridge-addon-confirming>
-                  <Spinner size={14} /> Confirming your payment…
+                  <Spinner size={14} /> {t('billing.confirmingPayment')}
                 </span>
               {:else if held?.endsAtPeriodEnd}
                 <span class="bridge-billing-addon-state" data-bridge-addon-ends>
-                  {formatDate(facts?.periodEnd) ? `Ends ${formatDate(facts?.periodEnd)}` : 'Ends at the end of the period'}
+                  {formatDate(facts?.periodEnd) ? t('billing.ends', { date: formatDate(facts?.periodEnd) ?? '' }) : t('billing.addons.endsAtPeriodEnd')}
                 </span>
               {:else if held}
-                <span class="bridge-billing-addon-state" data-state="added" data-bridge-addon-added>Added</span>
+                <span class="bridge-billing-addon-state" data-state="added" data-bridge-addon-added>{t('billing.addons.added')}</span>
                 {#if $canManage}
                   <button type="button" class="bridge-btn-secondary" data-bridge-addon-remove disabled={busy !== null} onclick={() => remove(addon)}>
-                    {busy === addon.key ? 'Removing…' : 'Remove'}
+                    {busy === addon.key ? t('billing.addons.removing') : t('billing.addons.remove')}
                   </button>
                 {/if}
               {:else if $canManage}
                 <button type="button" class="bridge-btn-primary" data-bridge-addon-add disabled={busy !== null || !facts?.plan} onclick={() => add(addon)}>
-                  {busy === addon.key ? 'Adding…' : 'Add'}
+                  {busy === addon.key ? t('billing.addons.adding') : t('billing.addons.add')}
                 </button>
               {/if}
             </div>

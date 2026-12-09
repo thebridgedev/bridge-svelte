@@ -24,14 +24,15 @@
   import Alert from '../shared/Alert.svelte';
 
   interface Props extends Omit<HTMLButtonAttributes, 'onclick'> {
-    /** The button text. @default 'Add a card' */
+    /** The button text. @default 'Add a card', in the screen's language */
     label?: string;
     /** Replaces the button text. */
     children?: Snippet;
   }
 
-  let { label = 'Add a card', children, class: className, style, ...rest }: Props = $props();
+  let { label, children, class: className, style, ...rest }: Props = $props();
 
+  const t = translator();
   const canManage = canManageBilling();
   const waiting = $derived($payerDetails.value?.paysBy?.method === 'card_pending');
   let opening = $state(false);
@@ -46,7 +47,7 @@
       const { url } = await startCardSetup(location.href);
       window.location.assign(url);
     } catch (error) {
-      failure = errorMessage(error, translator(), 'error.generic');
+      failure = errorMessage(error, t, 'error.generic');
       opening = false;
     }
   }
@@ -78,7 +79,7 @@
         (error: unknown) => {
           if (!alive) return;
           outcome = null;
-          failure = errorMessage(error, translator(), 'error.generic');
+          failure = errorMessage(error, t, 'error.generic');
         },
       )
       .finally(() => {
@@ -98,9 +99,9 @@
     <Alert variant="error">{failure}</Alert>
   {/if}
   {#if outcome === 'confirming'}
-    <Alert variant="info" data-bridge-add-card-outcome="confirming">Saving your card…</Alert>
+    <Alert variant="info" data-bridge-add-card-outcome="confirming">{t('billing.card.saving')}</Alert>
   {:else if outcome === 'saved'}
-    <Alert variant="success" data-bridge-add-card-outcome="saved">Card saved. Future payments use this card.</Alert>
+    <Alert variant="success" data-bridge-add-card-outcome="saved">{t('billing.card.saved')}</Alert>
   {/if}
   {#if waiting && outcome === null}
     <button
@@ -113,7 +114,7 @@
       onclick={addCard}
       {...rest}
     >
-      {#if children}{@render children()}{:else}{label}{/if}
+      {#if children}{@render children()}{:else}{label ?? t('billing.card.add')}{/if}
     </button>
   {/if}
 {/if}

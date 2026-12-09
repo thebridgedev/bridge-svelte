@@ -45,6 +45,7 @@
 
   let { dismissible = true, onConfirmed, children, class: className, style, ...rest }: Props = $props();
 
+  const t = translator();
   let outcome = $state<Outcome | null>(null);
 
   function cleanAddress() {
@@ -78,7 +79,7 @@
           onConfirmed?.(facts);
         },
         (error: unknown) => {
-          if (alive) outcome = { state: 'failed', error: errorMessage(error, translator(), 'error.generic') };
+          if (alive) outcome = { state: 'failed', error: errorMessage(error, t, 'error.generic') };
         },
       )
       .finally(() => {
@@ -113,21 +114,21 @@
       {#if children}
         {@render children(outcome)}
       {:else if outcome.state === 'confirming'}
-        <strong class="bridge-checkout-notice-title">Confirming your payment…</strong>
+        <strong class="bridge-checkout-notice-title">{t('billing.confirmingPayment')}</strong>
       {:else if outcome.state === 'success'}
         <strong class="bridge-checkout-notice-title">
-          {outcome.planName ? `You're on ${outcome.planName} now` : 'Your new plan is active'}
+          {outcome.planName ? t('billing.onPlanNow', { plan: outcome.planName }) : t('billing.checkout.newPlanActive')}
         </strong>
-        <span class="bridge-checkout-notice-text">Your payment went through and the new plan is active.</span>
+        <span class="bridge-checkout-notice-text">{t('billing.checkout.wentThrough')}</span>
       {:else}
-        <strong class="bridge-checkout-notice-title">We couldn't confirm your payment</strong>
+        <strong class="bridge-checkout-notice-title">{t('billing.paymentNotConfirmed')}</strong>
         <span class="bridge-checkout-notice-text">
-          {outcome.error} The payment may still have gone through; check your plan again in a moment.
+          {outcome.error} {t('billing.checkout.mayHaveGoneThrough')}
         </span>
       {/if}
     </div>
     {#if dismissible && outcome.state !== 'confirming'}
-      <button type="button" class="bridge-checkout-notice-close" aria-label="Dismiss" onclick={() => (outcome = null)}>×</button>
+      <button type="button" class="bridge-checkout-notice-close" aria-label={t('billing.dismiss')} onclick={() => (outcome = null)}>×</button>
     {/if}
   </div>
 {/if}

@@ -69,7 +69,7 @@
       const nameChanged = changed.firstName !== undefined || changed.lastName !== undefined;
       const saved = await getBridge().me.update(changed);
       adopt(saved);
-      success = 'Profile updated successfully.';
+      success = t('team.profile.saved');
       // Their passkeys show the new name in the password manager too.
       void signalNewName(getBridge(), saved, nameChanged);
       await me.refresh();
@@ -83,7 +83,7 @@
 </script>
 
 <div class={className} {style} data-bridge-team-profile {...rest}>
-  <h3 class="bridge-team-section-title">My Profile</h3>
+  <h3 class="bridge-team-section-title">{t('team.profile.heading')}</h3>
 
   {#if base === null}
     {#if $me.error}
@@ -91,7 +91,7 @@
     {:else}
       <div class="bridge-team-loading">
         <Spinner size={32} />
-        <span>Loading profile...</span>
+        <span>{t('team.profile.loading')}</span>
       </div>
     {/if}
   {:else}
@@ -111,30 +111,30 @@
       }}
     >
       <div class="bridge-team-form-group">
-        <label for="bridge-profile-email">Email</label>
+        <label for="bridge-profile-email">{t('team.email')}</label>
         <input id="bridge-profile-email" type="email" value={base.email} disabled />
       </div>
 
       <div class="bridge-team-form-row">
         <div class="bridge-team-form-group">
-          <label for="bridge-profile-first-name">First Name</label>
+          <label for="bridge-profile-first-name">{t('team.profile.firstName')}</label>
           <input id="bridge-profile-first-name" type="text" autocomplete="given-name" bind:value={firstName} disabled={saving} />
         </div>
 
         <div class="bridge-team-form-group">
-          <label for="bridge-profile-last-name">Last Name</label>
+          <label for="bridge-profile-last-name">{t('team.profile.lastName')}</label>
           <input id="bridge-profile-last-name" type="text" autocomplete="family-name" bind:value={lastName} disabled={saving} />
         </div>
       </div>
 
       <div class="bridge-team-form-group">
-        <label for="bridge-profile-phone">Phone Number</label>
+        <label for="bridge-profile-phone">{t('team.profile.phone')}</label>
         <PhoneInput id="bridge-profile-phone" name="phone" bind:value={phoneNumber} bind:invalid={phoneInvalid} disabled={saving} problem={phoneProblem} />
       </div>
 
       <div class="bridge-team-form-actions">
         <button type="submit" class="bridge-btn bridge-btn-primary" disabled={saving || !dirty}>
-          {#if saving}<Spinner size={16} /> Saving…{:else}Save Changes{/if}
+          {#if saving}<Spinner size={16} /> {t('team.profile.saving')}{:else}{t('team.saveChanges')}{/if}
         </button>
       </div>
     </form>

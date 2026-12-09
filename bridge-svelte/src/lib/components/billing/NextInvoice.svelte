@@ -19,17 +19,20 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
   import { nextInvoice, watchUsageForNextInvoice } from '../../core/next-invoice.js';
+  import { translator } from '../../core/i18n.js';
   import { isForbidden } from '../../core/invoices.js';
   import { nextInvoiceCopy, rowKind } from './next-invoice-copy.js';
 
   interface Props extends HTMLAttributes<HTMLElement> {
-    /** The section heading. @default 'Next invoice' */
+    /** The section heading. @default 'Next invoice', in the screen's language */
     heading?: string;
     /** Each metric's name, by its key, such as `{ qr_codes: 'QR codes' }`, over the name set in Bridge. @default the metric's name in Bridge, else the key as words */
     labels?: Readonly<Record<string, string>>;
   }
 
-  let { heading = 'Next invoice', labels, class: className, style, ...rest }: Props = $props();
+  let { heading, labels, class: className, style, ...rest }: Props = $props();
+
+  const t = translator();
 
   $effect(() => watchUsageForNextInvoice());
 
@@ -39,7 +42,7 @@
 
 {#if copy}
   <section class={['bridge-billing-section', className]} {style} data-bridge-next-invoice {...rest}>
-    <h2 class="bridge-billing-section-heading">{heading}</h2>
+    <h2 class="bridge-billing-section-heading">{heading ?? t('billing.next.heading')}</h2>
     <p class="bridge-billing-section-note" data-bridge-next-invoice-summary>{copy.summary}</p>
     <ul class="bridge-billing-usage">
       {#each copy.rows as row (`${row.kind}:${row.key}`)}
@@ -56,14 +59,14 @@
     </ul>
     <dl class="bridge-invoice-totals" data-bridge-next-invoice-totals>
       {#if copy.dealDiscount}
-        <div data-bridge-next-invoice-deal-discount><dt>Deal discount</dt><dd>{copy.dealDiscount}</dd></div>
+        <div data-bridge-next-invoice-deal-discount><dt>{t('billing.dealDiscount')}</dt><dd>{copy.dealDiscount}</dd></div>
       {/if}
       {#if copy.tax}
-        <div><dt>Subtotal</dt><dd>{copy.subtotal}</dd></div>
+        <div><dt>{t('billing.subtotal')}</dt><dd>{copy.subtotal}</dd></div>
         <div data-bridge-next-invoice-tax><dt>{copy.tax.label}</dt><dd>{copy.tax.amount}</dd></div>
       {/if}
       <div class="bridge-invoice-total" data-bridge-next-invoice-total>
-        <dt>Total so far{#if copy.taxNote}<span class="bridge-billing-sr-only">, </span> <span class="bridge-invoice-line-kind">{copy.taxNote}</span>{/if}</dt>
+        <dt>{t('billing.next.totalSoFar')}{#if copy.taxNote}<span class="bridge-billing-sr-only">, </span> <span class="bridge-invoice-line-kind">{copy.taxNote}</span>{/if}</dt>
         <dd>{copy.total}</dd>
       </div>
     </dl>

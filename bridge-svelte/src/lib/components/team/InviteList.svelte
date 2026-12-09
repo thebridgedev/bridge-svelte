@@ -51,11 +51,11 @@
 
   function resend(invite: Invite) {
     const fields = invite.role ? { email: invite.email, role: invite.role } : { email: invite.email };
-    void act(invite, () => getBridge().team.invites.create(fields), `Invite sent again to ${invite.email}.`);
+    void act(invite, () => getBridge().team.invites.create(fields), t('team.invites.resent', { email: invite.email }));
   }
 
   function revoke(invite: Invite) {
-    void act(invite, () => getBridge().team.invites.revoke(invite.id), `Invite to ${invite.email} revoked.`);
+    void act(invite, () => getBridge().team.invites.revoke(invite.id), t('team.invites.revoked', { email: invite.email }));
   }
 
   function day(iso: string): string {
@@ -66,7 +66,7 @@
 
 <div class={className} {style} data-bridge-team-invites data-loading={$invites.loading} {...rest}>
   <div class="bridge-team-users-header">
-    <h3 class="bridge-team-users-title">Pending Invites</h3>
+    <h3 class="bridge-team-users-title">{t('team.invites.heading')}</h3>
   </div>
 
   {#if failure}
@@ -81,20 +81,20 @@
   {#if loadingList}
     <div class="bridge-team-loading">
       <Spinner size={32} />
-      <span>Loading invites...</span>
+      <span>{t('team.invites.loading')}</span>
     </div>
   {:else if $invites.value !== null && pending.length === 0}
     <div class="bridge-team-empty">
-      <p>No pending invites.</p>
+      <p>{t('team.invites.empty')}</p>
     </div>
   {:else if pending.length > 0}
     <div class="bridge-team-table-wrapper">
       <table class="bridge-team-table">
         <thead>
           <tr>
-            <th>Email</th>
-            <th>Role</th>
-            <th>Expires</th>
+            <th>{t('team.email')}</th>
+            <th>{t('team.role')}</th>
+            <th>{t('team.invites.expires')}</th>
             {#if $canManage}<th></th>{/if}
           </tr>
         </thead>
@@ -109,7 +109,7 @@
                 <td class="bridge-team-actions-cell">
                   <div class="bridge-team-actions" data-bridge-team-actions>
                     <button type="button" class="bridge-btn bridge-btn-secondary" disabled={busyId !== null} onclick={() => resend(invite)}>
-                      Resend
+                      {t('team.invites.resend')}
                     </button>
                     <button
                       type="button"
@@ -118,7 +118,7 @@
                       disabled={busyId !== null}
                       onclick={() => revoke(invite)}
                     >
-                      Revoke
+                      {t('team.invites.revoke')}
                     </button>
                   </div>
                 </td>

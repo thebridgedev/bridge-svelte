@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { activityCsv, activitySearch, activityWhen, dayEnd, dayStart } from './activity.js';
 import { personWord, roleWord, whatOf, whoOf, type WordsEvent, type WordsLookup } from './activity-words.js';
+import { PLUGIN_EN } from '../../core/messages.js';
 
 /** The team panel's Activity tab (TBP-73): the workspace's audit log in plain words. */
 
@@ -21,7 +22,7 @@ describe('the Activity tab', () => {
 	it('is off unless the app turns it on, and sits after Invites', () => {
 		expect(panel).toMatch(/showActivityTab = false,/);
 		// Only to those who may read the workspace's activity: the auditRead flag (TBP-1098), never a role.
-		expect(panel).toMatch(/showActivityTab && \$canRead && \(\{ id: 'activity', label: 'Activity' \} as Tab\)/);
+		expect(panel).toMatch(/showActivityTab && \$canRead && \(\{ id: 'activity', label: t\('team\.tab\.activity'\) \} as Tab\)/);
 		expect(panel).toMatch(/const canRead = canReadActivity\(\);/);
 		expect(panel).not.toMatch(/\brole\s*===|privileges\./);
 		expect(panel.indexOf("id: 'invites'")).toBeLessThan(panel.indexOf("id: 'activity'"));
@@ -29,14 +30,17 @@ describe('the Activity tab', () => {
 	});
 
 	it("is titled by the scope Bridge answered, never by the person's role or privileges", () => {
-		expect(list).toMatch(/scope === 'own' \? 'Your Activity' : 'Workspace Activity'/);
+		expect(list).toMatch(/scope === 'own' \? t\('team\.activity\.own'\) : t\('team\.activity\.workspace'\)/);
+		expect([PLUGIN_EN['team.activity.own'], PLUGIN_EN['team.activity.workspace']]).toEqual(['Your Activity', 'Workspace Activity']);
 		expect(list).toMatch(/getBridge\(\)\.activity\.list\(/);
 		expect(list).not.toMatch(/audit:read|\.privileges|\.role\b/);
 	});
 
 	it('shows When, Who and What, a search box and "Show more" while Bridge has more', () => {
-		for (const header of ['<th>When</th>', '<th>Who</th>', '<th>What</th>']) expect(list).toContain(header);
-		expect(list).toContain('placeholder="Search by name, email or event"');
+		for (const key of ['when', 'who', 'what']) expect(list).toContain(`<th>{t('team.activity.${key}')}</th>`);
+		expect([PLUGIN_EN['team.activity.when'], PLUGIN_EN['team.activity.who'], PLUGIN_EN['team.activity.what']]).toEqual(['When', 'Who', 'What']);
+		expect(list).toContain("placeholder={t('team.activity.searchPlaceholder')}");
+		expect(PLUGIN_EN['team.activity.searchPlaceholder']).toBe('Search by name, email or event');
 		expect(list).toMatch(/\{#if next !== null\}/);
 		expect(list).toMatch(/cursor: append \? \(next \?\? undefined\) : undefined/);
 	});

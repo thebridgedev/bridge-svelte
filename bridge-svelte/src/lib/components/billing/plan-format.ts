@@ -3,6 +3,7 @@
  * functions. Amounts are in the currency's minor units (2000 EUR is 20.00 EUR).
  */
 import type { BillingFacts, Plan, Price } from '@nebulr-group/bridge-auth-core';
+import { translator, type BridgeMessageKey } from '../../core/i18n.js';
 
 /** How many decimals a currency has: 2 for EUR, 0 for JPY. */
 function currencyDigits(code: string): number {
@@ -28,14 +29,18 @@ export function formatAmount(amount: number, currency: string, locale?: string):
 	}
 }
 
-/** `/ month`, after a price; nothing for a price without an interval. */
+const PER: Readonly<Record<string, BridgeMessageKey>> = { day: 'billing.per.day', week: 'billing.per.week', month: 'billing.per.month', year: 'billing.per.year' };
+
+/** `/ month`, after a price; nothing for a price without an interval. An interval of another kind reads as its name. */
 export function intervalSuffix(price: Price): string {
-	return price.interval ? `/ ${price.interval}` : '';
+	if (!price.interval) return '';
+	const per = PER[price.interval];
+	return per === undefined ? `/ ${price.interval}` : translator()(per);
 }
 
 /** `$29 / month`, or `Free`. */
 export function formatPrice(price: Price | undefined): string {
-	if (!price || price.amount === 0) return 'Free';
+	if (!price || price.amount === 0) return translator()('billing.free');
 	const suffix = intervalSuffix(price);
 	return suffix ? `${formatAmount(price.amount, price.currency)} ${suffix}` : formatAmount(price.amount, price.currency);
 }
@@ -63,15 +68,16 @@ export function pickKind(plan: Plan, current: Plan | null | undefined): PickKind
 
 /** The button text for a pick. */
 export function pickLabel(kind: PickKind, plan: Plan): string {
+	const t = translator();
 	switch (kind) {
 		case 'current':
-			return 'Current plan';
+			return t('billing.pick.current');
 		case 'upgrade':
-			return `Upgrade to ${plan.name}`;
+			return t('billing.pick.upgrade', { plan: plan.name });
 		case 'switch':
-			return `Switch to ${plan.name}`;
+			return t('billing.pick.switch', { plan: plan.name });
 		default:
-			return `Choose ${plan.name}`;
+			return t('billing.pick.choose', { plan: plan.name });
 	}
 }
 
@@ -105,28 +111,30 @@ export function formatDate(iso: string | null | undefined, locale?: string): str
 /** The line under the current plan's name: when the trial or period ends, or when it renews. */
 export function subscriptionMeta(facts: BillingFacts | null | undefined, locale?: string): string {
 	if (!facts) return '';
+	const t = translator();
 	if (facts.status === 'trialing') {
 		const ends = formatDate(facts.trialEnd, locale);
-		return ends ? `Trial ends ${ends}` : '';
+		return ends ? t('billing.meta.trialEnds', { date: ends }) : '';
 	}
 	const end = formatDate(facts.periodEnd, locale);
 	if (!end) return '';
-	if (facts.cancelAtPeriodEnd || facts.status === 'canceled') return `Ends ${end}`;
-	return facts.status === 'active' ? `Renews ${end}` : '';
+	if (facts.cancelAtPeriodEnd || facts.status === 'canceled') return t('billing.ends', { date: end });
+	return facts.status === 'active' ? t('billing.meta.renews', { date: end }) : '';
 }
 
 /** The status badge beside the plan's name, or null when there is nothing to say. */
 export function statusBadge(facts: BillingFacts): { status: string; label: string } | null {
-	if (facts.cancelAtPeriodEnd && facts.status !== 'canceled') return { status: 'ending', label: 'ending' };
+	const t = translator();
+	if (facts.cancelAtPeriodEnd && facts.status !== 'canceled') return { status: 'ending', label: t('billing.badge.ending') };
 	switch (facts.status) {
 		case 'trialing':
-			return { status: 'trialing', label: 'trial' };
+			return { status: 'trialing', label: t('billing.badge.trialing') };
 		case 'active':
-			return { status: 'active', label: 'active' };
+			return { status: 'active', label: t('billing.badge.active') };
 		case 'past_due':
-			return { status: 'past_due', label: 'past due' };
+			return { status: 'past_due', label: t('billing.badge.pastDue') };
 		case 'canceled':
-			return { status: 'canceled', label: 'canceled' };
+			return { status: 'canceled', label: t('billing.badge.canceled') };
 		default:
 			return null;
 	}

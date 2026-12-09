@@ -106,7 +106,7 @@
     {#if titleSnippet}
       {@render titleSnippet()}
     {:else}
-      <h3 class="bridge-team-dialog-title">Edit Member</h3>
+      <h3 class="bridge-team-dialog-title">{t('team.edit.heading')}</h3>
       {#if member}
         <p class="bridge-team-dialog-subtitle">{member.user.email}</p>
       {/if}
@@ -119,7 +119,7 @@
     {/if}
 
     <div class="bridge-team-form-group">
-      <label for="bridge-edit-role">Role</label>
+      <label for="bridge-edit-role">{t('team.role')}</label>
       <select id="bridge-edit-role" bind:value={role} disabled={loading}>
         {#each options as r (r.key)}
           <option value={r.key}>{r.name}</option>
@@ -130,7 +130,7 @@
     <div class="bridge-team-form-group">
       <label class="bridge-team-checkbox-label">
         <input type="checkbox" bind:checked={enabled} disabled={loading} />
-        <span>Enabled</span>
+        <span>{t('team.edit.enabled')}</span>
       </label>
     </div>
 
@@ -139,10 +139,10 @@
     {:else}
       <div class="bridge-team-dialog-actions">
         <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => onclose?.()} disabled={loading}>
-          Cancel
+          {t('team.cancel')}
         </button>
         <button type="button" class="bridge-btn bridge-btn-primary" onclick={submit} disabled={loading}>
-          {loading ? 'Saving...' : 'Save Changes'}
+          {loading ? t('team.edit.saving') : t('team.saveChanges')}
         </button>
       </div>
     {/if}

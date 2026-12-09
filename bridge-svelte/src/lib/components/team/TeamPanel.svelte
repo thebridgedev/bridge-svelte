@@ -11,6 +11,7 @@
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { canManageTeam, canReadActivity } from '../../core/flags.js';
+  import { translator } from '../../core/i18n.js';
   import ActivityList from './ActivityList.svelte';
   import InviteList from './InviteList.svelte';
   import MemberList from './MemberList.svelte';
@@ -44,6 +45,7 @@
     ...rest
   }: Props = $props();
 
+  const t = translator();
   const canManage = canManageTeam();
   const canRead = canReadActivity();
 
@@ -52,11 +54,11 @@
 
   const tabs = $derived(
     [
-      { id: 'members', label: 'Members' } as Tab,
-      showInvitesTab && $canManage && ({ id: 'invites', label: 'Invites' } as Tab),
-      showActivityTab && $canRead && ({ id: 'activity', label: 'Activity' } as Tab),
-      showWorkspaceTab && ({ id: 'workspace', label: 'Workspace' } as Tab),
-      showProfileTab && ({ id: 'profile', label: 'Profile' } as Tab),
+      { id: 'members', label: t('team.tab.members') } as Tab,
+      showInvitesTab && $canManage && ({ id: 'invites', label: t('team.tab.invites') } as Tab),
+      showActivityTab && $canRead && ({ id: 'activity', label: t('team.tab.activity') } as Tab),
+      showWorkspaceTab && ({ id: 'workspace', label: t('team.tab.workspace') } as Tab),
+      showProfileTab && ({ id: 'profile', label: t('team.tab.profile') } as Tab),
     ].filter((tab): tab is Tab => Boolean(tab)),
   );
 

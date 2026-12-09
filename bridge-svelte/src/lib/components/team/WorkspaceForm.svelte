@@ -105,8 +105,8 @@
   async function save(form: HTMLFormElement | null = null) {
     if (!dirty || saving) return;
     const found = {
-      name: name.trim() === '' ? 'Enter a workspace name.' : undefined,
-      logo: logo.trim() !== '' && !webAddress(logo.trim()) ? 'Logo URL must be a web address, like https://example.com/logo.png.' : undefined,
+      name: name.trim() === '' ? t('team.workspace.nameMissing') : undefined,
+      logo: logo.trim() !== '' && !webAddress(logo.trim()) ? t('team.workspace.logoInvalid') : undefined,
     };
     if (!checks.check(form, found, { name, logo })) return;
     saving = true;
@@ -114,7 +114,7 @@
     success = null;
     try {
       adopt(await getBridge().team.workspace.update(changed));
-      success = 'Workspace updated successfully.';
+      success = t('team.workspace.saved');
       void workspaces.refresh();
     } catch (err) {
       error = errorMessage(err, t);
@@ -126,7 +126,7 @@
 </script>
 
 <div class={className} {style} data-bridge-team-workspace data-readonly={!$canManage} {...rest}>
-  <h3 class="bridge-team-section-title">Workspace Settings</h3>
+  <h3 class="bridge-team-section-title">{t('team.workspace.heading')}</h3>
 
   {#if base === null}
     {#if $current.error}
@@ -134,7 +134,7 @@
     {:else}
       <div class="bridge-team-loading">
         <Spinner size={32} />
-        <span>Loading workspace...</span>
+        <span>{t('team.workspace.loading')}</span>
       </div>
     {/if}
   {:else}
@@ -147,7 +147,7 @@
 
     {#if base.logo}
       <div class="bridge-team-logo">
-        <img src={base.logo} alt="{base.name ?? 'Workspace'} logo" />
+        <img src={base.logo} alt={base.name ? t('team.workspace.logoAlt', { name: base.name }) : t('team.workspace.logoAltNoName')} />
       </div>
     {/if}
 
@@ -160,13 +160,13 @@
       }}
     >
       <div class="bridge-team-form-group">
-        <label for="bridge-workspace-name">Workspace Name</label>
+        <label for="bridge-workspace-name">{t('team.workspace.name')}</label>
         <input id="bridge-workspace-name" name="name" type="text" bind:value={name} disabled={saving || !$canManage} aria-invalid={nameProblem ? 'true' : undefined} aria-describedby={nameProblem ? 'bridge-workspace-name-problem' : undefined} />
         <FieldError id="bridge-workspace-name-problem" field="name" message={nameProblem} />
       </div>
 
       <div class="bridge-team-form-group">
-        <label for="bridge-workspace-logo">Logo URL</label>
+        <label for="bridge-workspace-logo">{t('team.workspace.logo')}</label>
         <input
           id="bridge-workspace-logo"
           name="logo"
@@ -218,7 +218,7 @@
       {#if $canManage}
         <div class="bridge-team-form-actions">
           <button type="submit" class="bridge-btn bridge-btn-primary" disabled={saving || !dirty}>
-            {#if saving}<Spinner size={16} /> Saving…{:else}Save Changes{/if}
+            {#if saving}<Spinner size={16} /> {t('team.profile.saving')}{:else}{t('team.saveChanges')}{/if}
           </button>
         </div>
       {/if}

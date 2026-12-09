@@ -17,18 +17,21 @@
 -->
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
+  import { translator } from '../../core/i18n.js';
   import { billing, usage } from '../../core/stores.js';
   import { formatDate } from './plan-format.js';
   import UsageRow from './UsageRow.svelte';
 
   interface Props extends HTMLAttributes<HTMLElement> {
-    /** The section heading. @default 'Usage' */
+    /** The section heading. @default 'Usage', in the screen's language */
     heading?: string;
     /** Each metric's name, by its key, such as `{ qr_codes: 'QR codes' }`, over the name set in Bridge. @default the metric's name in Bridge, else the key as words */
     labels?: Readonly<Record<string, string>>;
   }
 
-  let { heading = 'Usage', labels, class: className, style, ...rest }: Props = $props();
+  let { heading, labels, class: className, style, ...rest }: Props = $props();
+
+  const t = translator();
 
   const facts = $derived($billing.value);
   // The names the developer gave the metrics in Bridge, from this period's usage (for a metric without a limit, whose quota
@@ -43,13 +46,13 @@
   const period = $derived.by(() => {
     const start = formatDate(facts?.periodStart);
     const end = formatDate(facts?.periodEnd);
-    return start && end ? `This period: ${start} – ${end}` : null;
+    return start && end ? t('billing.usage.period', { start, end }) : null;
   });
 </script>
 
 {#if facts && metrics.length > 0}
   <section class={['bridge-billing-section', className]} {style} data-bridge-usage {...rest}>
-    <h2 class="bridge-billing-section-heading">{heading}</h2>
+    <h2 class="bridge-billing-section-heading">{heading ?? t('billing.usage.heading')}</h2>
     {#if period}
       <p class="bridge-billing-section-note" data-bridge-usage-period>{period}</p>
     {/if}

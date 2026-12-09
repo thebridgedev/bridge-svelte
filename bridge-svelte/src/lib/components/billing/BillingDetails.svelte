@@ -19,13 +19,15 @@
   import Alert from '../shared/Alert.svelte';
 
   interface Props extends HTMLAttributes<HTMLElement> {
-    /** The section heading. @default 'Billing details' */
+    /** The section heading. @default 'Billing details', in the screen's language */
     heading?: string;
-    /** The app's name, in "Invoices are sent by <app> from its own system". @default 'the app' */
+    /** The app's name, in "Invoices are sent by <app> from its own system". @default 'the app', in the screen's language */
     appName?: string;
   }
 
-  let { heading = 'Billing details', appName = 'the app', class: className, style, ...rest }: Props = $props();
+  let { heading, appName, class: className, style, ...rest }: Props = $props();
+
+  const t = translator();
 
   const canManage = canManageBilling();
   const loaded = $derived($payerDetails);
@@ -72,7 +74,7 @@
       saved = true;
       await payerDetails.refresh();
     } catch (error) {
-      failure = error instanceof Error && !('kind' in error) && error.message ? error.message : errorMessage(error, translator(), 'error.generic');
+      failure = error instanceof Error && !('kind' in error) && error.message ? error.message : errorMessage(error, t, 'error.generic');
     } finally {
       saving = false;
     }
@@ -81,54 +83,54 @@
 
 {#if !hidden}
   <section class={['bridge-billing-section', className]} {style} data-bridge-billing-details data-editable={$canManage} {...rest}>
-    <h2 class="bridge-billing-section-heading">{heading}</h2>
+    <h2 class="bridge-billing-section-heading">{heading ?? t('billing.details.heading')}</h2>
     {#if details === null && loaded.error}
-      <Alert variant="error">{errorMessage(loaded.error, translator(), 'error.generic')}</Alert>
+      <Alert variant="error">{errorMessage(loaded.error, t, 'error.generic')}</Alert>
     {:else if details === null}
-      <p class="bridge-billing-section-empty" data-bridge-billing-details-loading>Loading…</p>
+      <p class="bridge-billing-section-empty" data-bridge-billing-details-loading>{t('billing.loading')}</p>
     {:else if $canManage}
       <form class="bridge-billing-details-form" onsubmit={save} data-bridge-billing-details-form>
         <div class="bridge-billing-field">
-          <label class="bridge-label" for="bridge-billing-name">Company name</label>
+          <label class="bridge-label" for="bridge-billing-name">{t('billing.details.companyName')}</label>
           <input id="bridge-billing-name" class="bridge-input" type="text" autocomplete="organization" maxlength="200" bind:value={form.name} data-bridge-billing-details-name />
         </div>
         <div class="bridge-billing-field">
-          <label class="bridge-label" for="bridge-billing-address">Address</label>
+          <label class="bridge-label" for="bridge-billing-address">{t('billing.details.address')}</label>
           <textarea id="bridge-billing-address" class="bridge-input" rows="3" autocomplete="street-address" maxlength="500" bind:value={form.address} data-bridge-billing-details-address></textarea>
         </div>
         <div class="bridge-billing-field">
-          <label class="bridge-label" for="bridge-billing-tax-id">VAT number</label>
+          <label class="bridge-label" for="bridge-billing-tax-id">{t('billing.vatNumber')}</label>
           <input id="bridge-billing-tax-id" class="bridge-input" type="text" maxlength="40" bind:value={form.taxId} data-bridge-billing-details-tax-id />
         </div>
         <div class="bridge-billing-field">
-          <label class="bridge-label" for="bridge-billing-invoice-email">Invoice email</label>
+          <label class="bridge-label" for="bridge-billing-invoice-email">{t('billing.details.invoiceEmail')}</label>
           <input id="bridge-billing-invoice-email" class="bridge-input" type="email" autocomplete="email" maxlength="320" bind:value={form.invoiceEmail} data-bridge-billing-details-invoice-email />
         </div>
         {#if failure}
           <Alert variant="error">{failure}</Alert>
         {:else if saved && !dirty}
-          <Alert variant="success">Billing details saved.</Alert>
+          <Alert variant="success">{t('billing.details.saved')}</Alert>
         {/if}
         <div class="bridge-billing-details-actions">
           <button type="submit" class="bridge-btn-primary" data-bridge-billing-details-save data-loading={saving} disabled={saving || !dirty}>
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? t('billing.saving') : t('billing.details.save')}
           </button>
         </div>
       </form>
     {:else}
       <dl class="bridge-billing-details-list" data-bridge-billing-details-readonly>
-        <div><dt class="bridge-billing-label">Company name</dt><dd>{initial.name || '—'}</dd></div>
-        <div><dt class="bridge-billing-label">Address</dt><dd class="bridge-billing-address">{initial.address || '—'}</dd></div>
-        <div><dt class="bridge-billing-label">VAT number</dt><dd>{initial.taxId || '—'}</dd></div>
-        <div><dt class="bridge-billing-label">Invoice email</dt><dd>{initial.invoiceEmail || '—'}</dd></div>
+        <div><dt class="bridge-billing-label">{t('billing.details.companyName')}</dt><dd>{initial.name || '—'}</dd></div>
+        <div><dt class="bridge-billing-label">{t('billing.details.address')}</dt><dd class="bridge-billing-address">{initial.address || '—'}</dd></div>
+        <div><dt class="bridge-billing-label">{t('billing.vatNumber')}</dt><dd>{initial.taxId || '—'}</dd></div>
+        <div><dt class="bridge-billing-label">{t('billing.details.invoiceEmail')}</dt><dd>{initial.invoiceEmail || '—'}</dd></div>
       </dl>
     {/if}
     {#if details !== null}
-      <p class="bridge-billing-section-note" data-bridge-billing-details-note>Changes apply from the next invoice.</p>
+      <p class="bridge-billing-section-note" data-bridge-billing-details-note>{t('billing.details.applyNext')}</p>
       {#if sender === 'provider'}
-        <p class="bridge-billing-section-note" data-bridge-billing-details-sender="provider">Your invoices are emailed by the payment provider to the invoice email.</p>
+        <p class="bridge-billing-section-note" data-bridge-billing-details-sender="provider">{t('billing.details.sentByProvider')}</p>
       {:else if sender === 'app'}
-        <p class="bridge-billing-section-note" data-bridge-billing-details-sender="app">Invoices are sent by {appName} from its own system.</p>
+        <p class="bridge-billing-section-note" data-bridge-billing-details-sender="app">{t('billing.details.sentByApp', { app: appName ?? t('billing.details.theApp') })}</p>
       {/if}
     {/if}
   </section>

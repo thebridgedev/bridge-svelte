@@ -16,11 +16,13 @@
   import { formatAmount, formatDate } from './plan-format.js';
 
   interface Props extends HTMLAttributes<HTMLElement> {
-    /** The section heading. @default 'Invoices' */
+    /** The section heading. @default 'Invoices', in the screen's language */
     heading?: string;
   }
 
-  let { heading = 'Invoices', class: className, style, ...rest }: Props = $props();
+  let { heading, class: className, style, ...rest }: Props = $props();
+
+  const t = translator();
 
   const base = peekConfig()?.billingBase ?? '/subscription';
   const loaded = $derived($invoices);
@@ -39,23 +41,23 @@
 
 {#if !hidden}
   <section class={['bridge-billing-section', className]} {style} data-bridge-invoices {...rest}>
-    <h2 class="bridge-billing-section-heading">{heading}</h2>
+    <h2 class="bridge-billing-section-heading">{heading ?? t('billing.invoices.heading')}</h2>
     {#if loaded.value === null && loaded.error}
-      <Alert variant="error">{errorMessage(loaded.error, translator(), 'error.generic')}</Alert>
+      <Alert variant="error">{errorMessage(loaded.error, t, 'error.generic')}</Alert>
     {:else if loaded.value === null}
-      <p class="bridge-billing-section-empty" data-bridge-invoices-loading>Loading…</p>
+      <p class="bridge-billing-section-empty" data-bridge-invoices-loading>{t('billing.loading')}</p>
     {:else if list.length === 0}
-      <p class="bridge-billing-section-empty" data-bridge-invoices-empty>No invoices yet.</p>
+      <p class="bridge-billing-section-empty" data-bridge-invoices-empty>{t('billing.invoices.empty')}</p>
     {:else}
       <div class="bridge-billing-table-wrapper">
         <table class="bridge-billing-table">
           <thead>
             <tr>
-              <th scope="col">Number</th>
-              <th scope="col">Period</th>
-              <th scope="col" class="bridge-billing-amount">Amount</th>
-              <th scope="col">Status</th>
-              <th scope="col"><span class="bridge-billing-sr-only">Open</span></th>
+              <th scope="col">{t('billing.invoices.number')}</th>
+              <th scope="col">{t('billing.invoices.period')}</th>
+              <th scope="col" class="bridge-billing-amount">{t('billing.amount')}</th>
+              <th scope="col">{t('billing.status')}</th>
+              <th scope="col"><span class="bridge-billing-sr-only">{t('billing.invoices.open')}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -67,9 +69,9 @@
                 <td><span class="bridge-billing-invoice-status" data-status={invoice.status}>{invoiceStatusLabel(invoice.status)}</span></td>
                 <td class="bridge-billing-row-action">
                   {#if invoice.issued?.url}
-                    <a href={invoice.issued.url} target="_blank" rel="noopener noreferrer" data-bridge-invoice-open="issued">View invoice</a>
+                    <a href={invoice.issued.url} target="_blank" rel="noopener noreferrer" data-bridge-invoice-open="issued">{t('billing.invoices.viewInvoice')}</a>
                   {:else}
-                    <a href={printable(invoice)} data-bridge-invoice-open="details">View details</a>
+                    <a href={printable(invoice)} data-bridge-invoice-open="details">{t('billing.invoices.viewDetails')}</a>
                   {/if}
                 </td>
               </tr>

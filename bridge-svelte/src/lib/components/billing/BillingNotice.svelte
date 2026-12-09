@@ -16,6 +16,7 @@
   import { peekConfig } from '../../core/client.js';
   import { billingGate } from '../../core/billing-gate.js';
   import { canManageBilling } from '../../core/flags.js';
+  import { translator } from '../../core/i18n.js';
   import { billing, plans } from '../../core/stores.js';
   import { formatDate } from './plan-format.js';
 
@@ -35,6 +36,7 @@
 
   let { chassis = 'rail', mode = 'soft', actionHref, onActionClick, class: className, style, ...rest }: Props = $props();
 
+  const t = translator();
   const config = peekConfig();
   const base = config?.billingBase ?? '/subscription';
   const canManage = canManageBilling();
@@ -47,8 +49,6 @@
     ending: 'warn',
     waiting: 'info',
   };
-
-  const OWNER = 'Please contact your workspace owner.';
 
   const BLOCKED: Notice = { kind: 'blocked' };
   // The lock is shown from the gate as well as the billing facts: the gate is read by every person, and a refusal shows it at once.
@@ -64,45 +64,44 @@
   }
 
   function daysLeft(days: number): string {
-    if (days <= 0) return 'The trial ends today.';
-    return `${days} ${days === 1 ? 'day' : 'days'} left.`;
+    if (days <= 0) return t('billing.notice.trialEndsToday');
+    return days === 1 ? t('billing.notice.oneDayLeft') : t('billing.notice.daysLeft', { days });
   }
 
   function copyFor(n: Notice, admin: boolean): { title: string; body: string; cta?: string } {
-    const current = $billing.value?.plan?.name ?? 'your plan';
+    const current = $billing.value?.plan?.name ?? t('billing.notice.yourPlan');
+    const owner = t('billing.notice.contactOwner');
     switch (n.kind) {
       case 'blocked':
         return admin
-          ? { title: 'Access locked', body: 'Update the payment method to restore access.', cta: 'Update card' }
-          : { title: 'Access locked', body: OWNER };
+          ? { title: t('billing.notice.lockedTitle'), body: t('billing.notice.lockedBody'), cta: t('billing.updateCard') }
+          : { title: t('billing.notice.lockedTitle'), body: owner };
       case 'payment-due':
         return admin
-          ? { title: 'Payment failed', body: `We couldn't charge your card. Update your payment method to keep using ${current}.`, cta: 'Update card' }
-          : { title: "Your workspace's payment failed", body: 'Please contact your workspace owner to update the payment method.' };
+          ? { title: t('billing.notice.paymentFailedTitle'), body: t('billing.notice.paymentFailedBody', { plan: current }), cta: t('billing.updateCard') }
+          : { title: t('billing.notice.workspacePaymentFailedTitle'), body: t('billing.notice.workspacePaymentFailedBody') };
       case 'needs-plan':
         return admin
-          ? { title: 'No active plan', body: 'Choose a plan to continue.', cta: 'Choose plan' }
-          : { title: 'No active plan', body: OWNER };
+          ? { title: t('billing.notice.noPlanTitle'), body: t('billing.notice.noPlanBody'), cta: t('billing.notice.choosePlan') }
+          : { title: t('billing.notice.noPlanTitle'), body: owner };
       case 'trial-ending':
         return admin
-          ? { title: 'Trial ending soon', body: `${daysLeft(n.daysLeft)} Add a payment method to keep your access.`, cta: 'Add card' }
-          : { title: 'Trial ending soon', body: daysLeft(n.daysLeft) };
+          ? { title: t('billing.notice.trialEndingTitle'), body: `${daysLeft(n.daysLeft)} ${t('billing.notice.addCardToKeep')}`, cta: t('billing.notice.addCard') }
+          : { title: t('billing.notice.trialEndingTitle'), body: daysLeft(n.daysLeft) };
       case 'ending': {
         const ends = formatDate(n.periodEnd);
         return admin
           ? {
-              title: 'Subscription ending',
-              body: ends
-                ? `Your subscription ends ${ends}. You'll keep full access until then.`
-                : "Your subscription is ending. You'll keep access until the period ends.",
-              cta: 'Manage billing',
+              title: t('billing.notice.endingTitle'),
+              body: ends ? t('billing.notice.endsOn', { date: ends }) : t('billing.notice.endingSoon'),
+              cta: t('billing.manage'),
             }
-          : { title: 'Subscription ending', body: ends ? `Your workspace's subscription ends ${ends}.` : "Your workspace's subscription is ending." };
+          : { title: t('billing.notice.endingTitle'), body: ends ? t('billing.notice.workspaceEndsOn', { date: ends }) : t('billing.notice.workspaceEnding') };
       }
       case 'waiting':
         return n.waitsFor === 'payment'
-          ? { title: 'Waiting for payment', body: `The move to ${planName(n.plan)} starts once the payment goes through.` }
-          : { title: 'Plan change scheduled', body: `The workspace moves to ${planName(n.plan)} at the end of this billing period.` };
+          ? { title: t('billing.notice.waitingTitle'), body: t('billing.notice.waitingBody', { plan: planName(n.plan) }) }
+          : { title: t('billing.notice.scheduledTitle'), body: t('billing.notice.scheduledBody', { plan: planName(n.plan) }) };
     }
   }
 

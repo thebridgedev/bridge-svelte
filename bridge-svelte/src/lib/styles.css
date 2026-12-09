@@ -1343,7 +1343,8 @@
     margin-bottom: 1rem;
   }
 
-  .bridge-team-form-group label {
+  .bridge-team-form-group label,
+  .bridge-team-form-group .bridge-team-label {
     display: block;
     margin-bottom: 0.25rem;
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
@@ -1607,6 +1608,88 @@
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;
+  }
+
+  /* The team dialogs' role picker: every role, those the person may not assign greyed with Bridge's reason under them. */
+  .bridge-role-picker {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bridge-role-picker-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: var(--bridge-input-padding, 0.5rem 0.75rem);
+    font: inherit;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    text-align: left;
+    color: var(--bridge-input-fg, var(--bridge-foreground));
+    background: var(--bridge-input-bg, var(--bridge-bg));
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-border-radius);
+    cursor: pointer;
+  }
+
+  .bridge-role-picker-button:focus-visible {
+    outline: 2px solid var(--bridge-input-focus, var(--bridge-primary));
+    outline-offset: 1px;
+  }
+
+  .bridge-role-picker-list {
+    margin: 0.375rem 0 0;
+    padding: 0.25rem;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    background: var(--bridge-bg);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-border-radius);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    max-height: 18rem;
+    overflow-y: auto;
+  }
+
+  .bridge-role-picker-option {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 0.125rem;
+    padding: 0.625rem 0.75rem;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    border-radius: calc(0.75 * var(--bridge-border-radius));
+    cursor: pointer;
+  }
+
+  .bridge-role-picker-option[data-active]:not([aria-disabled='true']) {
+    background: var(--bridge-muted-bg);
+  }
+
+  .bridge-role-picker-option[aria-disabled='true'] {
+    cursor: default;
+  }
+
+  .bridge-role-picker-option[aria-disabled='true'] .bridge-role-picker-name {
+    color: var(--bridge-muted);
+    opacity: 0.75;
+  }
+
+  .bridge-role-picker-check {
+    color: var(--bridge-foreground);
+  }
+
+  .bridge-role-picker-reason {
+    grid-column: 1 / -1;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+  }
+
+  .bridge-team-refusal-heading {
+    display: block;
+    font-weight: var(--bridge-font-weight-label, 600);
   }
 
   /* ─── ApiTokenManagement ─────────────────────────────────────────────────── */

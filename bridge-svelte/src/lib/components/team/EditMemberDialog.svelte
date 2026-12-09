@@ -1,14 +1,17 @@
 <!--
-  Changes a member's role, or turns their access off and on. The roles listed
-  are the ones the editor may give. Bridge decides; a refusal shows here.
+  Changes a member's role, or turns their access off and on. Every role is
+  listed; those the editor may not assign are greyed with Bridge's reason.
+  Bridge decides; a refusal shows here, with the same words.
 -->
 <script lang="ts">
-  import type { Member, MemberUpdate, Role } from '@nebulr-group/bridge-auth-core';
+  import type { AssignableRole, Member, MemberUpdate } from '@nebulr-group/bridge-auth-core';
   import { untrack, type Snippet } from 'svelte';
   import type { HTMLDialogAttributes } from 'svelte/elements';
   import { getBridge } from '../../core/client.js';
   import { errorMessage, translator } from '../../core/i18n.js';
   import Alert from '../shared/Alert.svelte';
+  import RolePicker from './RolePicker.svelte';
+  import { assignRefusal } from './refusal.js';
 
   interface Props extends Omit<HTMLDialogAttributes, 'open' | 'onclose'> {
     open?: boolean;
@@ -36,19 +39,19 @@
   let dialogEl: HTMLDialogElement | undefined = $state();
   let role = $state('');
   let enabled = $state(true);
-  let roles = $state<Role[]>([]);
+  let roles = $state<AssignableRole[]>([]);
   let loading = $state(false);
   let error = $state<string | null>(null);
+  let refused = $state<{ heading: string; reason: string } | null>(null);
 
   // A member whose access is off reads as disabled or suspended.
   const isOff = (m: Member) => m.status === 'disabled' || m.status === 'suspended';
 
-  // Keep the member's current role selectable even when the editor may not give it.
+  // Keep the member's current role listed even when the app no longer has it.
   const options = $derived.by(() => {
-    const list = roles.map((r) => ({ key: r.key, name: r.name }));
     const current = member?.role;
-    if (current && !list.some((r) => r.key === current)) list.unshift({ key: current, name: current });
-    return list;
+    if (!current || roles.some((r) => r.key === current)) return roles;
+    return [{ key: current, name: current, assignable: true, reason: null, reasonWithKeys: null, missing: [] }, ...roles];
   });
 
   $effect(() => {
@@ -66,12 +69,14 @@
     enabled = member ? !isOff(member) : true;
     roles = [];
     error = null;
+    refused = null;
     void loadRoles();
   }
 
   async function loadRoles() {
     try {
-      roles = await getBridge().team.roles.list({ assignable: true });
+      // Every role, with whether this person may assign it to this member and why not: Bridge's answer, shown as it is.
+      roles = await getBridge().team.roles.forAssigning(member ? { memberId: member.id } : {});
     } catch (err) {
       error = errorMessage(err, t);
     }
@@ -89,12 +94,14 @@
     }
     loading = true;
     error = null;
+    refused = null;
     try {
       const updated = await getBridge().team.members.update(member.id, fields);
       onupdated?.(updated);
       onclose?.();
     } catch (err) {
-      error = errorMessage(err, t);
+      refused = assignRefusal(err);
+      error = refused === null ? errorMessage(err, t) : null;
     } finally {
       loading = false;
     }
@@ -116,15 +123,15 @@
       <div class="bridge-team-dialog-error">
         <Alert variant="error">{error}</Alert>
       </div>
+    {:else if refused}
+      <div class="bridge-team-dialog-error">
+        <Alert variant="error" data-bridge-assign-refused><span class="bridge-team-refusal-heading">{refused.heading}</span>{refused.reason}</Alert>
+      </div>
     {/if}
 
     <div class="bridge-team-form-group">
-      <label for="bridge-edit-role">{t('team.role')}</label>
-      <select id="bridge-edit-role" bind:value={role} disabled={loading}>
-        {#each options as r (r.key)}
-          <option value={r.key}>{r.name}</option>
-        {/each}
-      </select>
+      <span class="bridge-team-label" id="bridge-edit-role-label">{t('team.role')}</span>
+      <RolePicker id="bridge-edit-role" labelledby="bridge-edit-role-label" roles={options} bind:value={role} current={member?.role ?? null} disabled={loading} />
     </div>
 
     <div class="bridge-team-form-group">

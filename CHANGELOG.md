@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.33] - 2026-12-09
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.28 (`team.roles.forAssigning`, TBP-1252).
+
+### Changed
+
+- **The team dialogs' role picker lists every role (TBP-1252).** Edit Member and Add Team Member show each role of the app; those the signed-in person may not assign stay in the list, greyed, with Bridge's one-line reason under them ("Admins can't grant: Manage billing", "Only an Owner can make someone Owner", "You can't change your own role"). The member's own role stays selectable. A refusal from Bridge reads "Can't assign Billing" with the same reason. The picker is a listbox drawn with the `--bridge-*` tokens (arrow keys, Enter, Escape). No new public name: the dialogs ask `team.roles.forAssigning` and show Bridge's answer as it is. The picker's label and "Default role" come from the catalogue in the app's language; the reason lines and the refusal heading are Bridge's own words, in English for now (the server sends them).
+
 ## [1.0.0-alpha.32] - 2026-12-09
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.27, as alpha.31.

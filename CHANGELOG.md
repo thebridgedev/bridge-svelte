@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+Needs `@nebulr-group/bridge-auth-core` with `team.members.actions` (TBP-1253; the next alpha after 1.0.0-alpha.30). With an older one the menu and the dialog show every action, as before.
+
+### Changed
+
+- **A member's actions follow Bridge's answer (TBP-1253).** In the team view, a row's menu asks Bridge what the signed-in person may do to that member when it opens (`team.members.actions`): Edit, Disable or Enable and Remove are greyed with Bridge's reason when it says no ("Only an Owner can change, suspend or remove an Owner", "You can't suspend or resume yourself", or that their role is one the person may not give). The Edit dialog's access switch does the same. A refused action ("You can't change this person") shows as Bridge words it. No new public name.
+
 ## [1.0.0-alpha.36] - 2026-12-09
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.31.

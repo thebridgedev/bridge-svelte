@@ -4,12 +4,13 @@
   Bridge decides; a refusal shows here, with the same words.
 -->
 <script lang="ts">
-  import type { AssignableRole, Member, MemberUpdate } from '@nebulr-group/bridge-auth-core';
+  import type { AssignableRole, MemberActions, Member, MemberUpdate } from '@nebulr-group/bridge-auth-core';
   import { untrack, type Snippet } from 'svelte';
   import type { HTMLDialogAttributes } from 'svelte/elements';
   import { getBridge } from '../../core/client.js';
   import { errorMessage, translator } from '../../core/i18n.js';
   import Alert from '../shared/Alert.svelte';
+  import { rowActions } from './actions.js';
   import RolePicker from './RolePicker.svelte';
   import { assignRefusal } from './refusal.js';
 
@@ -40,6 +41,9 @@
   let role = $state('');
   let enabled = $state(true);
   let roles = $state<AssignableRole[]>([]);
+  // Whether the person may turn this member's access off or on: Bridge's answer, as the member list's.
+  let memberActions = $state<MemberActions | null>(null);
+  const access = $derived(rowActions(memberActions).access);
   let loading = $state(false);
   let error = $state<string | null>(null);
   let refused = $state<{ heading: string; reason: string } | null>(null);
@@ -68,6 +72,7 @@
     role = member?.role ?? '';
     enabled = member ? !isOff(member) : true;
     roles = [];
+    memberActions = null;
     error = null;
     refused = null;
     void loadRoles();
@@ -79,6 +84,12 @@
       roles = await getBridge().team.roles.forAssigning(member ? { memberId: member.id } : {});
     } catch (err) {
       error = errorMessage(err, t);
+    }
+    if (!member) return;
+    try {
+      memberActions = await getBridge().team.members.actions(member.id);
+    } catch {
+      // The answer is a courtesy: the switch stays, and Bridge decides on save.
     }
   }
 
@@ -136,9 +147,10 @@
 
     <div class="bridge-team-form-group">
       <label class="bridge-team-checkbox-label">
-        <input type="checkbox" bind:checked={enabled} disabled={loading} />
+        <input type="checkbox" bind:checked={enabled} disabled={loading || !access.allowed} />
         <span>{t('team.edit.enabled')}</span>
       </label>
+      {#if access.reason}<span class="bridge-role-picker-reason" data-bridge-action-reason>{access.reason}</span>{/if}
     </div>
 
     {#if actions}

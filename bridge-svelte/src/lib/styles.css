@@ -1562,6 +1562,20 @@
     font-family: inherit;
   }
 
+  .bridge-team-actions-item:disabled {
+    cursor: not-allowed;
+    color: var(--bridge-muted);
+  }
+
+  /* Bridge's reason an action is greyed, under it. */
+  .bridge-team-actions-reason {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+    white-space: normal;
+  }
+
   /* ─── Team Dialogs ───────────────────────────────────────────────────────── */
 
   /* The team dialogs carry [data-bridge-team-dialog]; the upgrade dialog the class. */

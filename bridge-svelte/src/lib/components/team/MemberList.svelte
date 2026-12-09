@@ -5,7 +5,7 @@
   message. The list fetches again on Live notices about accounts.
 -->
 <script lang="ts">
-  import type { Member } from '@nebulr-group/bridge-auth-core';
+  import type { Member, MemberActions } from '@nebulr-group/bridge-auth-core';
   import { onDestroy } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { getBridge } from '../../core/client.js';
@@ -14,6 +14,7 @@
   import { resource } from '../../core/stores.js';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import { rowActions } from './actions.js';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import EditMemberDialog from './EditMemberDialog.svelte';
   import InviteDialog from './InviteDialog.svelte';
@@ -98,9 +99,24 @@
     return errorMessage(error, t);
   }
 
-  function toggleMenu(event: MouseEvent, id: string) {
+  // What the person may do to the member whose menu is open: Bridge's answer, asked each time a menu opens.
+  let menuActions = $state<{ id: string; actions: MemberActions | null } | null>(null);
+  const row = $derived(rowActions(menuActions?.id === openMenu ? menuActions?.actions : null));
+
+  async function loadActions(member: Member) {
+    menuActions = { id: member.id, actions: null };
+    try {
+      const actions = await getBridge().team.members.actions(member.id);
+      if (menuActions?.id === member.id) menuActions = { id: member.id, actions };
+    } catch {
+      // The answer is a courtesy: every action stays, and Bridge decides on save.
+    }
+  }
+
+  function toggleMenu(event: MouseEvent, member: Member) {
     event.stopPropagation();
-    openMenu = openMenu === id ? null : id;
+    openMenu = openMenu === member.id ? null : member.id;
+    if (openMenu !== null) void loadActions(member);
   }
 
   function openEdit(member: Member) {
@@ -236,7 +252,7 @@
                       aria-label={t('team.members.actions')}
                       aria-expanded={openMenu === member.id}
                       disabled={busyId === member.id}
-                      onclick={(e) => toggleMenu(e, member.id)}
+                      onclick={(e) => toggleMenu(e, member)}
                     >
                       <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                         <circle cx="8" cy="3" r="1.5" />
@@ -246,17 +262,24 @@
                     </button>
                     {#if openMenu === member.id}
                       <div class="bridge-team-actions-menu">
-                        <button type="button" class="bridge-team-actions-item" onclick={() => openEdit(member)}>{t('team.members.edit')}</button>
-                        <button type="button" class="bridge-team-actions-item" onclick={() => setEnabled(member, off)}>
+                        <button type="button" class="bridge-team-actions-item" data-bridge-action="edit" disabled={!row.edit.allowed} onclick={() => openEdit(member)}>
+                          {t('team.members.edit')}
+                          {#if row.edit.reason}<span class="bridge-team-actions-reason" data-bridge-action-reason>{row.edit.reason}</span>{/if}
+                        </button>
+                        <button type="button" class="bridge-team-actions-item" data-bridge-action="access" disabled={!row.access.allowed} onclick={() => setEnabled(member, off)}>
                           {off ? t('team.members.enable') : t('team.members.disable')}
+                          {#if row.access.reason}<span class="bridge-team-actions-reason" data-bridge-action-reason>{row.access.reason}</span>{/if}
                         </button>
                         <button
                           type="button"
                           class="bridge-team-actions-item bridge-team-actions-item--danger"
                           data-variant="danger"
+                          data-bridge-action="remove"
+                          disabled={!row.remove.allowed}
                           onclick={() => openRemove(member)}
                         >
                           {t('team.members.remove')}
+                          {#if row.remove.reason}<span class="bridge-team-actions-reason" data-bridge-action-reason>{row.remove.reason}</span>{/if}
                         </button>
                       </div>
                     {/if}

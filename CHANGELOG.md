@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.35] - 2026-12-09
+
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.30 (`server.passkeyFiles()`, TBP-1247). With an older auth-core the two paths are left to the app, as before.
 
 ### Added

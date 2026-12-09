@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.32] - 2026-12-09
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.27, as alpha.31.
+
 ### Changed
 
 - **The team and billing screens in 12 languages (TBP-1247).** The team panel (`<TeamPanel>`, `<MemberList>`, `<InviteList>`, `<InviteDialog>`, `<EditMemberDialog>`, `<ConfirmDialog>`, `<WorkspaceForm>`, `<ProfileForm>`, `<ActivityList>` and the activity log's words, `whoOf` / `whatOf` / `personWord` / `roleWord`) and the billing screens (`<BridgeBillingRoutes>`, `<PlanPicker>`, `<CurrentPlan>`, `<SubscriptionStatus>`, `<CurrentUsage>`, `<NextInvoice>`, `<Addons>`, `<BillingDetails>`, `<Invoices>`, `<InvoicePrint>`, `<AddCardButton>`, `<BillingPortalButton>`, `<BillingNotice>`, `<CheckoutNotice>`, `<QuotaBanner>`, `<QuotaGate>`, `<UpgradeDialog>`) took their texts from English written into the code. They now come from the plugin's catalogue (411 new keys, `team.*` and `billing.*`), in the app's language, and an app can reword any of them through `messages` like every other text. The English is word for word what the screens showed before. Nothing public changed: a prop with an English default (`heading`, `label`, `appName`, `title`, `message`, `confirmLabel`) still wins when the app passes it; when it does not, the default is the catalogue's text in the screen's language. **The non-English team and billing texts (sv, da, nb, nl, de, fi, fr, es, it, pt, pl) are machine translations waiting for a native speaker's check.** Left in English on purpose: the activity export's CSV column names (a file format other tools read), the names Bridge sends with a member's status or a deletion preview's counts when this version does not know them, and the `name@example.com` / `https://` placeholders.

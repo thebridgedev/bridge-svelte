@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.31] - 2026-12-09
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.27, as alpha.30.
+
 ### Added
 
 - **A ready-made profile menu, `<ProfileMenu>` (TBP-1242).** The top-right corner of an app in one line. Signed out: **Sign in** and **Sign up**. Signed in: the person's initials and name; a click opens their name and email, the workspace switch (only with two or more workspaces; the list opens in the menu), **Profile**, **Security**, **Team** (only on the `bridge-team-manage` flag), **Subscription** (only on `bridge-billing-manage`), your own rows and **Sign out**. On a phone-sized screen the initials only and a sheet from the bottom. A standard menu button for the keyboard and screen readers. Drawn with the `--bridge-*` tokens, so it follows the app's theme, dark ones too. Each row opens the package's own page unless the app gives its address (`profileHref`, `securityHref`, `teamHref`, `subscriptionHref`, `signInHref`, `signUpHref`; `null` or `false` hides the row); `teamFlag`, `subscriptionFlag` name other flags; `workspaces`, `redirectTo`, `silent`, `onSignOut` (passed to `<SignOutButton>`), `sheet`, `bind:open`, snippets `items` and `header`, `messages`. Type `MenuHref`. In 12 languages (`profileMenu.*`). The guide's new section "Customise the profile menu" shows how to hide, reorder, add and rename rows, change the look, or build a menu of your own from the same pieces.

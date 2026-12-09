@@ -342,7 +342,8 @@ export function createBridgeFlags(config: CreateBridgeFlagsConfig = {}): BridgeF
     if (!claims) return;
     _currentClaims = claims as AuthJwtClaims;
     bridge.setContext({
-      identity: typeof claims.sub === 'string' ? claims.sub : undefined,
+      // TBP-918: Bridge 2027 names the member `mid` (today's `sub`).
+      identity: typeof (claims as { mid?: unknown }).mid === 'string' ? ((claims as { mid?: string }).mid as string) : typeof claims.sub === 'string' ? claims.sub : undefined,
       attributes: {},
     });
     notifyAllFlagsChanged();

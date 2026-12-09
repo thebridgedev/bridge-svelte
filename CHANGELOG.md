@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **Signed-in people from Bridge 2027 work end to end** (TBP-918). Needs `@nebulr-group/bridge-auth-core` 0.8.1, which checks Bridge 2027's tokens against each app's own issuer and keys and ties hosted sign-in, sign-in links and passkey setup to this browser. Flag checks name the workspace member, as today.
 - **Team management keeps working on Bridge 2027.** Needs `@nebulr-group/bridge-auth-core` 0.8.1 or later, whose team panel calls use Bridge's REST API when the signed-in person comes from Bridge 2027, which has no GraphQL. On today's Bridge nothing changes. Update before the old Bridge is switched off; no code or setting changes.
 - **No token on Bridge 2027's forgot-password step.** The global fetch wrapper no longer adds the signed-in person's token to that one call, which takes none and refuses one, so the team panel's "Send reset link" works there.
 

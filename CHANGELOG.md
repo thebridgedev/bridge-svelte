@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.34] - 2026-12-09
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.29 (`Plan.features` typed as Bridge sends it, TBP-1258).
+
+### Fixed
+
+- **The plan cards list each plan's features again (TBP-1258).** Bridge's plans answer gives each feature as `{ key, name }`; `<PlanPicker>` read only plain keys, so every card showed no features, on the hosted page and in apps. A card now lists each feature by its name, or its key when it has no name. Plain keys and a map of key to name still read; a key listed twice shows once. No public name changed.
+
 ## [1.0.0-alpha.33] - 2026-12-09
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.28 (`team.roles.forAssigning`, TBP-1252).

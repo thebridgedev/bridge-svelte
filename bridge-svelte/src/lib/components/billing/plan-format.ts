@@ -88,11 +88,26 @@ export function trialDays(plan: Plan): number | null {
 	return typeof days === 'number' && days > 0 ? days : null;
 }
 
-/** The features a plan includes, for its card. */
+/**
+ * The features a plan includes, for its card. Bridge sends each as `{ key, name }` (TBP-1258); a plain key, or a map
+ * of key to name or `true`, still reads. A feature without a name shows its key.
+ */
 export function planFeatures(plan: Plan): { key: string; name: string }[] {
 	const features: unknown = plan.features;
 	if (Array.isArray(features)) {
-		return features.filter((f): f is string => typeof f === 'string').map((key) => ({ key, name: key }));
+		const listed: { key: string; name: string }[] = [];
+		for (const feature of features as unknown[]) {
+			// The card keys its list by feature key, so a key listed twice shows once.
+			if (typeof feature === 'string') {
+				if (feature && !listed.some((f) => f.key === feature)) listed.push({ key: feature, name: feature });
+				continue;
+			}
+			if (feature === null || typeof feature !== 'object') continue;
+			const { key, name } = feature as { key?: unknown; name?: unknown };
+			if (typeof key !== 'string' || !key || listed.some((f) => f.key === key)) continue;
+			listed.push({ key, name: typeof name === 'string' && name.trim() ? name : key });
+		}
+		return listed;
 	}
 	if (features === null || typeof features !== 'object') return [];
 	return Object.entries(features as Record<string, unknown>)

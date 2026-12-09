@@ -49,3 +49,38 @@ describe('billing refusals read as plain sentences, never a code (TBP-1205)', ()
 		expect(errorMessage(refused('no-provider-subscription: words.'), translator(undefined, 'sv'))).toBe('Det här tillägget går inte att lägga till här. Be appens team att lägga till det.');
 	});
 });
+
+describe('billing refusals named by the problem\'s reason, plain words in the detail (TBP-1274)', () => {
+	// What auth-core makes of Bridge's answer since TBP-1270/1271: the plain detail as the message, the code in `reason`.
+	const refused = (reason: string, detail: string, status = 409) =>
+		new BridgeError(status === 400 ? 'invalid' : 'conflict', detail, { status, code: status === 400 ? 'bad-request' : 'conflict', reason, problem: { type: `urn:bridge:problem:${status === 400 ? 'bad-request' : 'conflict'}`, status, detail, reason } });
+
+	it('says the plugin\'s sentence, not Billing\'s words', () => {
+		expect(errorMessage(refused('no_provider_subscription', "No payment provider runs this subscription and the workspace does not pay it by invoice, so the app's own server adds or removes this add-on."), t)).toBe("This add-on can't be added here. Ask the app's team to add it.");
+		expect(errorMessage(refused('no_payment_provider', 'This app takes no payment yet. Its owner connects a payment provider first.'), t)).toBe("This can't be changed here. Ask the app's team to do it for you.");
+		expect(errorMessage(refused('trial_used', 'This workspace has had the trial of pro already.'), t)).toBe('You have already used the trial of this plan.');
+		expect(errorMessage(refused('free_limit_reached', 'The person who created this workspace has used the app\'s free plans or trials. Choose a paid plan.'), t)).toBe(t('billing.error.freeUsed'));
+		expect(errorMessage(refused('card_required', 'This trial starts through the checkout, with a card.'), t)).toBe(t('billing.error.cardRequired'));
+		expect(errorMessage(refused('invoice_email_needed', 'Paying by invoice needs the workspace\'s invoice email.'), t)).toBe('Add an invoice email in your billing details first.');
+		expect(errorMessage(refused('provider_in_charge', 'The payment provider (stripe) charges this subscription. Change it there, or cancel it first.'), t)).toBe("This can't be changed here. Ask the app's team to do it for you.");
+	});
+
+	it('the same sentence as from the old code in front of the message', () => {
+		const old = (message: string) => new BridgeError('conflict', message, { status: 409, code: 'conflict' });
+		for (const [reason, code] of [['no_provider_subscription', 'no-provider-subscription'], ['no_payment_provider', 'no-payment-provider'], ['trial_used', 'trial-used'], ['payment_provider_off', 'payment-provider-off'], ['invoicing_not_in_plan', 'invoicing-not-in-plan'], ['no_card_provider', 'no-card-provider'], ['not_waiting_for_a_card', 'not-waiting-for-a-card'], ['issued_by_provider', 'issued-by-provider'], ['promo_codes_not_offered', 'promo-codes-not-offered']] as const) {
+			expect(errorMessage(refused(reason, 'Plain words.'), t)).toBe(errorMessage(old(`${code}: words.`), t));
+		}
+	});
+
+	it('Billing\'s own refusals show the fallback, as before; other reasons are not Billing\'s and read as before', () => {
+		expect(errorMessage(refused('provider_refused', 'The payment provider refused: card_declined.'), t)).toBe(t('error.generic'));
+		expect(errorMessage(refused('discount', "The amount off is more than the deal's price.", 400), t)).toBe(t('error.generic'));
+		expect(errorMessage(refused('plan_in_use', '2 workspaces are on pro.'), t, 'error.generic')).toBe(t('error.generic'));
+		// A reason from elsewhere (not one of Billing's): the message as it was.
+		expect(errorMessage(refused('email_taken', 'That email is in use.'), t)).toBe(errorMessage(new BridgeError('conflict', 'That email is in use.', { status: 409, code: 'conflict' }), t));
+	});
+
+	it('in the app\'s language', () => {
+		expect(errorMessage(refused('no_provider_subscription', 'Plain words.'), translator(undefined, 'sv'))).toBe('Det här tillägget går inte att lägga till här. Be appens team att lägga till det.');
+	});
+});

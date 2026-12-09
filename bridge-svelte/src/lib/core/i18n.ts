@@ -87,10 +87,12 @@ const REFUSAL_KEYS: Readonly<Record<string, PluginMessageKey>> = {
 };
 
 /**
- * Billing's refusals that start with their code ("no-provider-subscription: …"), as a customer reads them (TBP-1205): a
- * plain sentence, never the code. One not listed here shows the screen's fallback.
+ * Billing's refusals by their code, as a customer reads them (TBP-1205): a plain sentence, never the code. Bridge names
+ * the code in the problem's `reason` (`no_provider_subscription`, TBP-1274); older servers put it in front of the message
+ * ("no-provider-subscription: …"). Both are looked up here with dashes. `null`: one of Billing's own, shown as the
+ * screen's fallback. A code in front of the message that is not listed here shows the fallback too.
  */
-const BILLING_REFUSAL_KEYS: Readonly<Record<string, PluginMessageKey>> = {
+const BILLING_REFUSAL_KEYS: Readonly<Record<string, PluginMessageKey | null>> = {
 	'no-provider-subscription': 'billing.error.addonAskTeam',
 	'provider-in-charge': 'billing.error.askTeam',
 	'no-payment-provider': 'billing.error.askTeam',
@@ -105,11 +107,28 @@ const BILLING_REFUSAL_KEYS: Readonly<Record<string, PluginMessageKey>> = {
 	'card-required': 'billing.error.cardRequired',
 	'checkout-not-paid': 'billing.error.notPaid',
 	'invoice-email-needed': 'billing.error.invoiceEmail',
+	// Billing's own, for its dashboard or the app's server: the screen's fallback, as when they came in front of the message.
+	'plan-in-use': null,
+	'product-in-use': null,
+	'provider-refused': null,
+	'connect-again': null,
+	discount: null,
 };
 
 /** The code a refusal's message starts with, such as `no-provider-subscription` in "no-provider-subscription: …"; else null. */
 export function refusalCode(message: string): string | null {
 	return /^([a-z][a-z0-9]*(?:-[a-z0-9]+)+): /.exec(message)?.[1] ?? null;
+}
+
+/**
+ * Billing's refusal named by the problem's `reason` (`no_payment_provider`, TBP-1274), with dashes as in
+ * `BILLING_REFUSAL_KEYS` (`no-payment-provider`); null when the reason is not one of Billing's listed there.
+ */
+export function billingRefusalReason(error: BridgeError): string | null {
+	const reason = error.problem?.['reason'];
+	if (typeof reason !== 'string' || !/^[a-z][a-z0-9_]*$/.test(reason)) return null;
+	const code = reason.replace(/_/g, '-');
+	return Object.prototype.hasOwnProperty.call(BILLING_REFUSAL_KEYS, code) ? code : null;
 }
 
 const reportedOrigins = new Set<string>();
@@ -135,15 +154,18 @@ export function errorMessage(error: unknown, t: BridgeTranslator, fallback: Brid
 		}
 		return t('billing.error.checkout');
 	}
-	// A refusal that names its code first: the customer reads a plain sentence; the developer the exact words, in the console.
-	const code = refusalCode(e.message);
+	// Billing's refusal, named by its reason or (older servers) by the code in front of the message: the customer reads a
+	// plain sentence; the developer the exact words, in the console.
+	const byReason = billingRefusalReason(e);
+	const code = byReason ?? refusalCode(e.message);
 	if (code !== null) {
-		if (!reportedRefusals.has(e.message)) {
-			reportedRefusals.add(e.message);
-			console.warn(`[bridge] Bridge refused: ${e.message}`);
+		const words = byReason === null ? e.message : `${byReason}: ${e.message}`;
+		if (!reportedRefusals.has(words)) {
+			reportedRefusals.add(words);
+			console.warn(`[bridge] Bridge refused: ${words}`);
 		}
 		const key = BILLING_REFUSAL_KEYS[code];
-		return key === undefined ? t(fallback) : t(key);
+		return key === undefined || key === null ? t(fallback) : t(key);
 	}
 	// A passkey or security key that did no PIN, fingerprint or face check.
 	if (needsUserVerification(e)) return t('passkey.needsVerification');

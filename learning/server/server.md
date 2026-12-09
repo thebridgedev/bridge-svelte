@@ -65,3 +65,18 @@ A request that comes with a Bridge key (`x-api-key`) is protected by default. It
 Any other endpoint that asks for the caller (`require(event)`, `meter(event, ...)`) answers a key 403 (`code: 'KEY_ROUTE_NOT_OPEN'` from `require`), and `event.locals.bridge.actor` is `null` for it. People are checked exactly as before. A route in `skip` is not checked at all, so a key there is yours to handle.
 
 `event.locals.bridge.server` is the server client, for anything else.
+
+## Passkeys in your own iPhone and Android apps
+
+Passkeys belong to your app's main domain, in your own iPhone and Android apps as on the web. The phones let an app use them only when that domain serves two files that name the app: Apple's `/.well-known/apple-app-site-association` and Android's `/.well-known/assetlinks.json`. Register the apps in Bridge's dashboard (Authentication › Your app › Native apps); `bridgeHandle` then serves both files with the contents Bridge builds, so you host nothing:
+
+- `GET` and `HEAD` on exactly those two paths, `200` with `application/json`, never a redirect, as Apple and Google ask.
+- Bridge is asked at most once every five minutes. A path Bridge has no file for (no app of that platform yet) goes on to your own routes, and so does every request while Bridge cannot be reached and nothing was read before.
+- It helps only on the site at your passkey domain (the main address's domain, `acme.io` for `https://acme.io` and for `https://www.acme.io`): that is where the phones look.
+- A file in `static/` with the same name wins, since SvelteKit serves those first.
+
+Already serve your own `apple-app-site-association` (for universal links, say)? Add Bridge's `webcredentials` entry to it (the dashboard and `bridge app native-apps files` show it) and turn this off:
+
+```ts
+export const handle = bridgeHandle({ issuer: pub.PUBLIC_BRIDGE_ISSUER, passkeyFiles: false });
+```

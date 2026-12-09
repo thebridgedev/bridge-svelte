@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.30 (`server.passkeyFiles()`, TBP-1247). With an older auth-core the two paths are left to the app, as before.
+
+### Added
+
+- **Passkeys in the app's own iPhone and Android apps: `bridgeHandle` serves the association files (TBP-1247).** `GET` and `HEAD` on `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` answer with the files Bridge builds from the native apps registered in the dashboard: `200`, `application/json`, no redirect, `Cache-Control: public, max-age=300`, before any credential check. Bridge is asked at most once every five minutes, from its public route, without the app key. A path Bridge has no file for, and every request while Bridge cannot be reached and nothing was read before, goes on to the app's own routes (its own file, or its 404); a file read before is served for up to a day while Bridge is down. New option `passkeyFiles` (default `true`); `false` leaves both paths to the app. New public name in the naming table's "To add" (TBP-840).
+
 ## [1.0.0-alpha.34] - 2026-12-09
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.29 (`Plan.features` typed as Bridge sends it, TBP-1258).

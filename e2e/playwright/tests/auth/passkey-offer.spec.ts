@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { expect, PASSWORD, signIn, test, uniqueEmail } from '../../support/fixtures';
+import { expect, PASSWORD, signedInMark, signIn, signOut, test, uniqueEmail } from '../../support/fixtures';
 import type { Person, TestIssuer } from '../../support/issuer';
 
 /**
@@ -51,8 +51,8 @@ test.describe('the passkey offer (TBP-536)', () => {
 		await expect(page.locator('[data-bridge-passkey-offer="offer"]')).toContainText('Use your fingerprint, face or screen lock instead of a password.');
 		await page.locator('[data-bridge-passkey-offer-later]').click();
 		await expect(page.getByTestId('home-signed-in')).toContainText(ben.email);
-		await page.getByTestId('sign-out').click();
-		await expect(page.getByTestId('sign-out')).toHaveCount(0);
+		await signOut(page);
+		await expect(signedInMark(page)).toHaveCount(0);
 		await signIn(page, ben.email);
 		await expect(page.locator('[data-bridge-passkey-offer]')).toHaveCount(0);
 	});
@@ -130,7 +130,7 @@ test.describe('the passkey offer (TBP-536)', () => {
 		await expect(page.getByTestId('home-signed-in')).toContainText(ben.email);
 		expect(await device.credentials()).toHaveLength(1);
 		// Signed out, the sign-in page's autofill offers the passkey, and the virtual device picks it at once.
-		await page.getByTestId('sign-out').click();
+		await signOut(page);
 		await page.goto('/auth/sign-in');
 		await Promise.race([
 			page.locator('[data-bridge-passkey-sign-in]').click({ timeout: 25_000 }).catch(() => undefined),

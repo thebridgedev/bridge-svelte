@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { FeatureFlag, ProfileName, SignOutButton, signedIn, workspace } from '@nebulr-group/bridge-svelte';
+	import { FeatureFlag, ProfileMenu } from '@nebulr-group/bridge-svelte';
 </script>
 
+<!-- The top right is the ready-made profile menu (TBP-1242): Sign in and Sign up signed out; signed in, the person's
+     menu with Profile, Security, Team, Subscription and Sign out on the package's own pages. -->
 <nav class="nav" data-testid="nav">
 	<a href="/" class="nav-brand">Bridge Demo</a>
 	<a href="/tickets" class="nav-link">Tickets</a>
@@ -9,17 +11,8 @@
 		<a href="/reports" class="nav-link" data-testid="nav-reports">Reports</a>
 	</FeatureFlag>
 	<a href="/settings/team" class="nav-link">Team</a>
-	<a href="/settings/my-profile" class="nav-link" data-testid="nav-profile">Profile</a>
-	<a href="/settings/security" class="nav-link">Security</a>
-	<a href="/subscription" class="nav-link">Subscription</a>
 	<span class="nav-spacer"></span>
-	{#if $signedIn}
-		<a href="/auth/workspaces" class="nav-link" data-testid="nav-workspace">{$workspace?.name ?? 'Workspace'}</a>
-		<ProfileName class="nav-email" data-testid="nav-user" />
-		<SignOutButton class="nav-button" data-testid="sign-out" />
-	{:else}
-		<a href="/auth/sign-in" class="nav-link" data-testid="nav-sign-in">Sign in</a>
-	{/if}
+	<ProfileMenu data-testid="profile-menu" />
 </nav>
 
 <style>
@@ -44,16 +37,13 @@
 	.nav-spacer {
 		flex: 1;
 	}
-	:global(.nav-email) {
-		color: var(--app-muted);
-		font-size: 0.875rem;
-	}
-	:global(.nav-button) {
-		font: inherit;
-		padding: 0.35rem 0.75rem;
-		border: 1px solid var(--app-border);
-		border-radius: 8px;
-		background: transparent;
-		cursor: pointer;
+	@media (max-width: 480px) {
+		.nav {
+			padding: 0.625rem 1rem;
+			gap: 0.75rem;
+		}
+		.nav-link {
+			display: none;
+		}
 	}
 </style>

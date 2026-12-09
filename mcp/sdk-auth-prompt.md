@@ -120,19 +120,15 @@ export const load = bridgeBootstrap({ hosted: {} });
 
 ```svelte
 <script lang="ts">
-  import { signedIn, workspace, ProfileName, SignOutButton } from '@nebulr-group/bridge-svelte';
+  import { ProfileMenu } from '@nebulr-group/bridge-svelte';
 </script>
 
-{#if $signedIn}
-  <a href="/auth/workspaces">{$workspace?.name}</a>
-  <ProfileName />
-  <SignOutButton />
-{:else}
-  <a href="/auth/sign-in">Sign in</a>
-{/if}
+<!-- In the header, top right: Sign in and Sign up signed out; signed in, the person's menu with Profile,
+     Security, Team, Subscription and Sign out on the package's own pages (customise: guide "Customise the profile menu"). -->
+<ProfileMenu />
 ```
 
-`<SignOutButton>` ends the session here, in every open tab and at Bridge; `redirectTo` overrides `auth.afterSignOut`. Switching workspace at `/auth/workspaces` moves every tab; flags, billing and the team panel follow. A session Bridge ends (a password reset elsewhere, removal from the workspace) sends the person to sign in again with a note saying why.
+Hide a row with `null` or `false` (`teamHref={false}`), add rows with the `items` snippet (`role="menuitem"`, `tabindex="-1"`, `data-bridge-profile-menu-item`), rename with `messages` (`profileMenu.*`). Team shows on `bridge-team-manage`, Subscription on `bridge-billing-manage`: flags, never a role or the plan. For a header of your own, `<ProfileName>` and `<SignOutButton>` are the pieces. `<SignOutButton>` ends the session here, in every open tab and at Bridge; `redirectTo` overrides `auth.afterSignOut`. Switching workspace at `/auth/workspaces` moves every tab; flags, billing and the team panel follow. A session Bridge ends (a password reset elsewhere, removal from the workspace) sends the person to sign in again with a note saying why.
 
 ## Actions that want a recent sign-in
 

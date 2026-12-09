@@ -28,7 +28,7 @@ export async function fillCredentials(page: Page, email: string, password: strin
 export async function hostedSignIn(page: Page, email: string, password: string) {
 	await openHostedSignIn(page);
 	await fillCredentials(page, email, password);
-	await expect(page.getByTestId('sign-out')).toBeVisible();
+	await expect(page.locator('[data-bridge-profile-menu-trigger]')).toBeVisible();
 }
 
 /** A Chromium virtual authenticator, so a passkey can be made and used with no hardware. */

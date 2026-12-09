@@ -1,4 +1,4 @@
-import { expect, PASSWORD, signIn, test, uniqueEmail } from '../../support/fixtures';
+import { expect, navName, PASSWORD, signIn, test, uniqueEmail } from '../../support/fixtures';
 
 test.describe('team panel', () => {
 	test('lists the members, and a team manager invites and revokes', async ({ page, issuer, person }) => {
@@ -80,6 +80,6 @@ test.describe('team panel', () => {
 		const profile = page.locator('[data-bridge-team-profile]');
 		await profile.locator('#bridge-profile-first-name').fill('Alicia');
 		await profile.getByRole('button', { name: /save/i }).click();
-		await expect(page.getByTestId('nav-user')).toContainText('Alicia');
+		await expect(navName(page)).toContainText('Alicia');
 	});
 });

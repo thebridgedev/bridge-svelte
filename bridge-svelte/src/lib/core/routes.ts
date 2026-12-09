@@ -21,6 +21,8 @@ export const AUTH_PAGES = [
 	'email-revert',
 	'callback',
 	'profile',
+	'security',
+	'team',
 	'device',
 	'phone',
 ] as const;

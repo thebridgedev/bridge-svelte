@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, signIn, test } from '../../support/fixtures';
+import { expect, signedInMark, signIn, test } from '../../support/fixtures';
 import type { Person, TestIssuer } from '../../support/issuer';
 
 /**
@@ -55,7 +55,7 @@ test.describe('confirming it is you', () => {
 		expect(saves()).toBe(2);
 		expect(page.url()).toBe(url);
 		await expect(page.getByTestId('profile-note')).toHaveValue('typed before the dialog opened');
-		await expect(page.getByTestId('sign-out'), 'still signed in').toBeVisible();
+		await expect(signedInMark(page), 'still signed in').toBeVisible();
 	});
 
 	test('cancelling leaves the action undone, the form as it was, and the person signed in', async ({ page, issuer, person }) => {
@@ -69,7 +69,7 @@ test.describe('confirming it is you', () => {
 		expect(saves()).toBe(1);
 		await expect(page.getByTestId('profile-note')).toHaveValue('typed before the dialog opened');
 		await expect(page.getByTestId('profile-name')).toHaveValue('Alicia');
-		await expect(page.getByTestId('sign-out')).toBeVisible();
+		await expect(signedInMark(page)).toBeVisible();
 	});
 
 	test('Escape cancels too', async ({ page, issuer, person }) => {

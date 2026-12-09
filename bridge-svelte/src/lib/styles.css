@@ -3092,3 +3092,200 @@
     }
   }
 }
+
+/* ─── ProfileMenu (TBP-1242) ──────────────────────────────────────────────
+   The top-right menu: <ProfileMenu>. Only the --bridge-* tokens; state in
+   data-open, data-compact (the phone look: initials only), data-sheet. */
+@layer bridge {
+  [data-bridge-profile-menu] {
+    position: relative;
+    display: inline-block;
+    /* Never stretched by a flex or grid header, so the list opens right under the button. */
+    height: fit-content;
+    font-family: var(--bridge-font-family, inherit);
+  }
+
+  [data-bridge-profile-menu-trigger] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    border: var(--bridge-border-width, 1px) solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    cursor: pointer;
+  }
+  [data-bridge-profile-menu-trigger]:hover,
+  [data-bridge-profile-menu][data-open="true"] [data-bridge-profile-menu-trigger] {
+    background: var(--bridge-muted-bg, #f3f4f6);
+  }
+  [data-bridge-profile-menu-trigger]:focus-visible {
+    outline: 2px solid var(--bridge-input-focus, var(--bridge-primary));
+    outline-offset: 2px;
+  }
+  [data-bridge-profile-menu-chevron] {
+    width: 1rem;
+    height: 1rem;
+    color: var(--bridge-muted);
+    transition: transform 0.15s;
+  }
+  [data-bridge-profile-menu][data-open="true"] [data-bridge-profile-menu-chevron] {
+    transform: rotate(180deg);
+  }
+  /* Avatar only: the phone look, or compact={true}. */
+  [data-bridge-profile-menu][data-compact="true"] [data-bridge-profile-menu-trigger] {
+    padding: 0.125rem;
+  }
+  [data-bridge-profile-menu][data-compact="true"] [data-bridge-profile-name],
+  [data-bridge-profile-menu][data-compact="true"] [data-bridge-profile-menu-chevron] {
+    display: none;
+  }
+
+  /* The person: round, where a workspace is a rounded square. */
+  [data-bridge-profile-avatar] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--bridge-primary);
+    color: var(--bridge-primary-fg, #ffffff);
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    font-weight: 600;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  [data-bridge-profile-avatar] img { width: 100%; height: 100%; object-fit: cover; }
+  [data-bridge-profile-menu-header] [data-bridge-profile-avatar] { width: 2.5rem; height: 2.5rem; }
+
+  [data-bridge-profile-menu-list] {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.375rem);
+    z-index: 50;
+    min-width: 16rem;
+    max-width: 20rem;
+    padding: 0.375rem;
+    background: var(--bridge-bg);
+    color: var(--bridge-foreground);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-card-radius, calc(var(--bridge-border-radius) * 1.5));
+    box-shadow: var(--bridge-card-shadow, 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06));
+  }
+  [data-bridge-profile-menu][data-align="start"] [data-bridge-profile-menu-list] { left: 0; right: auto; }
+
+  [data-bridge-profile-menu-header] {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.625rem 0.75rem;
+  }
+  [data-bridge-profile-menu-who] { display: flex; flex-direction: column; min-width: 0; }
+  [data-bridge-profile-menu-who] strong {
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  [data-bridge-profile-menu-who] span {
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  [data-bridge-profile-menu-separator] {
+    height: 1px;
+    margin: 0.375rem -0.375rem;
+    border: 0;
+    background: var(--bridge-border);
+  }
+
+  [data-bridge-profile-menu-item] {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    border: none;
+    border-radius: var(--bridge-border-radius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  [data-bridge-profile-menu-item]:hover,
+  [data-bridge-profile-menu-item][data-highlighted="true"] {
+    background: var(--bridge-muted-bg, #f3f4f6);
+  }
+  [data-bridge-profile-menu-item] svg { width: 1rem; height: 1rem; color: var(--bridge-muted); flex-shrink: 0; }
+  [data-bridge-profile-menu-item] [data-bridge-profile-menu-hint] {
+    margin-left: auto;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+  }
+
+  /* The workspace row: shown when the person belongs to 2+ workspaces. Reuses the workspace avatar. */
+  [data-bridge-profile-menu-workspace] [data-bridge-workspace-avatar] { width: 1.5rem; height: 1.5rem; font-size: calc(0.75 * var(--bridge-text-base, 1rem)); }
+  [data-bridge-profile-menu-label] {
+    padding: 0.375rem 0.625rem 0.25rem;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    color: var(--bridge-muted);
+  }
+  [data-bridge-profile-menu-list] [data-bridge-workspace-item] { padding: 0.5rem 0.625rem; }
+
+  /* Phone: the list becomes a sheet from the bottom over the dialog backdrop. */
+  [data-bridge-profile-menu-backdrop] { display: none; }
+  [data-bridge-profile-menu][data-sheet="true"] [data-bridge-profile-menu-backdrop] {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 49;
+    background: var(--bridge-overlay);
+  }
+  [data-bridge-profile-menu][data-sheet="true"] [data-bridge-profile-menu-list] {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    min-width: 0;
+    max-width: none;
+    padding: 0.5rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-radius: var(--bridge-card-radius, calc(var(--bridge-border-radius) * 1.5)) var(--bridge-card-radius, calc(var(--bridge-border-radius) * 1.5)) 0 0;
+    border-bottom: 0;
+  }
+  [data-bridge-profile-menu-grip] { display: none; }
+  [data-bridge-profile-menu][data-sheet="true"] [data-bridge-profile-menu-grip] {
+    display: block;
+    width: 2.5rem; height: 4px; margin: 0.25rem auto 0.5rem;
+    border-radius: 2px;
+    background: var(--bridge-border);
+  }
+  [data-bridge-profile-menu][data-sheet="true"] [data-bridge-profile-menu-item] { padding: 0.75rem 0.625rem; font-size: var(--bridge-text-base, 1rem); }
+
+  /* Signed out: Sign in as a plain link, Sign up as the primary button. */
+  [data-bridge-profile-menu][data-signed-out="true"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  [data-bridge-profile-menu-sign-in] {
+    color: inherit;
+    text-decoration: none;
+  }
+  [data-bridge-profile-menu-sign-in]:hover { text-decoration: underline; }
+  [data-bridge-profile-menu-sign-up] { text-decoration: none; }
+  [data-bridge-profile-menu-list]:focus { outline: none; }
+  [data-bridge-profile-menu-item]:focus-visible {
+    outline: 2px solid var(--bridge-input-focus, var(--bridge-primary));
+    outline-offset: -2px;
+  }
+}

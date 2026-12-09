@@ -8,7 +8,8 @@
   invite, workspaces, handoff, magic-link (a sign-in link's landing), passkey-setup (a passkey setup link's landing),
   email-change and email-revert (the email change's links, and "This wasn't me"), callback (hosted mode's return from Bridge's page),
   profile (`<MyProfile>`: the signed-in person's details and Security settings, passkeys and password; signed out, sign-in
-  first and then back, TBP-1074), and device (`<DeviceApproval>`: a TV's or other device's code, approved by the signed-in
+  first and then back, TBP-1074), security (`<ProfileSecuritySettings>`: two-step verification, password, passkeys) and team
+  (`<TeamPanel>`), both signed in only as profile (TBP-1242: the profile menu's Security and Team rows), and device (`<DeviceApproval>`: a TV's or other device's code, approved by the signed-in
   person; signed out, sign-in first and then back), and phone (`<DeviceSignIn>`: "Sign in with your phone", the code and QR
   code, while the app has it on, TBP-1216). An app with its own profile page keeps it. An unknown page gets the app's own 404.
 
@@ -32,8 +33,10 @@
   import type { BridgeMessages } from '../../core/config.js';
   import { translator } from '../../core/i18n.js';
   import { parseAuthPage, ROUTE_PARAM, type AuthPage } from '../../core/routes.js';
-  import { session, signedIn } from '../../core/stores.js';
+  import { me, session, signedIn } from '../../core/stores.js';
   import MyProfile from '../profile/MyProfile.svelte';
+  import ProfileSecuritySettings from '../profile/SecuritySettings.svelte';
+  import TeamPanel from '../team/TeamPanel.svelte';
   import AuthFormWrapper from '../shared/AuthFormWrapper.svelte';
   import Alert from '../shared/Alert.svelte';
   import SignInForm from './SignInForm.svelte';
@@ -117,7 +120,7 @@
   // The profile page or a device's code page signed out (TBP-1074): to sign-in, coming back here after, the code kept in the
   // address. Once the session is known, never while it loads.
   $effect(() => {
-    if ((current !== 'profile' && current !== 'device') || $session.status === 'loading' || $signedIn) return;
+    if ((current !== 'profile' && current !== 'device' && current !== 'security' && current !== 'team') || $session.status === 'loading' || $signedIn) return;
     const authBase = config?.authBase ?? '/auth';
     void goto(withReturnTo(`${authBase}/sign-in`, `${page.url.pathname}${page.url.search}`, config?.returnToParam), { replaceState: true });
   });
@@ -177,6 +180,18 @@
     {:else}
       <div class="bridge-auth-settling" data-bridge-auth-settling><Spinner size={24} /></div>
     {/if}
+  {:else if p === 'security'}
+    {#if $signedIn && $me.value}
+      <div class="bridge-auth-profile" data-bridge-auth-security><ProfileSecuritySettings email={$me.value.email} {messages} /></div>
+    {:else}
+      <div class="bridge-auth-settling" data-bridge-auth-settling><Spinner size={24} /></div>
+    {/if}
+  {:else if p === 'team'}
+    {#if $signedIn}
+      <div class="bridge-auth-team" data-bridge-auth-team><TeamPanel /></div>
+    {:else}
+      <div class="bridge-auth-settling" data-bridge-auth-settling><Spinner size={24} /></div>
+    {/if}
   {:else if p === 'device'}
     {#if $signedIn}
       <DeviceApproval headingSnippet={pageHeading} {messages} />
@@ -221,6 +236,10 @@
     .bridge-auth-profile {
       width: 100%;
       max-width: var(--bridge-auth-profile-width, 40rem);
+    }
+    .bridge-auth-team {
+      width: 100%;
+      max-width: var(--bridge-billing-page-width, 60rem);
     }
   }
 </style>

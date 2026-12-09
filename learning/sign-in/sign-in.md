@@ -109,7 +109,133 @@ An invite's email lands on `/auth/invite`, which shows the workspace the invite 
 
 An invite that no longer works says why: revoked or expired (ask for a new one), or used already (sign in). An invite sent to another address says so and offers to sign out, and a member already is told so and goes on. Invites last 30 days, and sending one again stops the old link working. Invites are sent from the [team panel](../team/team.md).
 
+## The profile menu
+
+One line puts the usual top-right corner in your header:
+
+```svelte
+<script lang="ts">
+  import { ProfileMenu } from '@nebulr-group/bridge-svelte';
+</script>
+
+<header>
+  <a href="/">Acme</a>
+  <ProfileMenu />
+</header>
+```
+
+- **Signed out** it shows **Sign in** and **Sign up**.
+- **Signed in** it shows the person's initials and name. A click opens their name and email, then **Profile**, **Security**, **Team**, **Subscription** and **Sign out**.
+- **Team** shows only to people who may manage the team (the standard flag `bridge-team-manage`), **Subscription** only to people who may manage billing (`bridge-billing-manage`). Like every gate in Bridge these are flags: the menu never reads a role or the plan. An app with no billing has the billing flag off, so the row is not there.
+- **Two or more workspaces**: a row with the current workspace and **Switch** opens the list inside the menu; a click moves every tab to that workspace.
+- **On a phone** (below 480px) it shows the initials only and opens as a sheet from the bottom.
+- **The keyboard** works as in any menu: Enter, Space or the arrows open it, the arrows, Home and End move, Escape closes it and puts focus back on the button, Tab leaves. A click outside closes it.
+
+Each row opens the package's own page, so a bare `<ProfileMenu />` works with no setup: `/auth/profile`, `/auth/security` and `/auth/team` from `<BridgeAuthRoutes>`, `/subscription` from `<BridgeBillingRoutes>` (under your `auth.base` and `billing.base`). Sign out is `<SignOutButton>` (below).
+
+## Customise the profile menu
+
+![A customised profile menu: renamed rows, Security and Help centre as the app's own rows, purple through the tokens](https://raw.githubusercontent.com/thebridgedev/bridge-svelte/main/learning/sign-in/profile-menu-custom.png)
+
+The menu above is this code (the demo's `/custom/profile-menu`):
+
+```svelte
+<div class="acme-account">
+  <ProfileMenu
+    teamHref={false}
+    securityHref={null}
+    messages={{ 'profileMenu.profile': 'My account', 'profileMenu.subscription': 'Plan and invoices' }}
+  >
+    {#snippet items()}
+      <a href="/settings/security" role="menuitem" tabindex="-1" data-bridge-profile-menu-item>Security</a>
+      <a href="/help" role="menuitem" tabindex="-1" data-bridge-profile-menu-item>Help centre</a>
+    {/snippet}
+  </ProfileMenu>
+</div>
+
+<style>
+  .acme-account {
+    --bridge-primary: #7c3aed;
+    --bridge-card-radius: 4px;
+  }
+</style>
+```
+
+**Your own pages.** Give a row your own address and it opens that instead: `profileHref`, `securityHref`, `teamHref`, `subscriptionHref`, and signed out `signInHref`, `signUpHref`.
+
+```svelte
+<ProfileMenu profileHref="/settings/profile" subscriptionHref="/billing" />
+```
+
+**Hide a row.** `null` or `false` leaves it out:
+
+```svelte
+<ProfileMenu teamHref={false} subscriptionHref={false} />   <!-- Profile, Security, Sign out -->
+<ProfileMenu signUpHref={false} />                          <!-- signed out: Sign in only -->
+<ProfileMenu workspaces={false} />                          <!-- no workspace switch -->
+```
+
+Team and Subscription also follow their flags. To show them on another flag, name it: `teamFlag="team-admin"`, `subscriptionFlag="billing-view"`. Change who sees a row in Bridge (the flag's rule), not in the code.
+
+**Add your own rows.** The `items` snippet goes between the built-in rows and Sign out. Give each row `role="menuitem"`, `tabindex="-1"` and `data-bridge-profile-menu-item`, so it looks like the others and the arrow keys reach it. Gate a row the usual way, with a flag:
+
+```svelte
+<ProfileMenu>
+  {#snippet items()}
+    <a href="/settings/notifications" role="menuitem" tabindex="-1" data-bridge-profile-menu-item>Notifications</a>
+    <FeatureFlag key="reports">
+      <a href="/reports" role="menuitem" tabindex="-1" data-bridge-profile-menu-item>Reports</a>
+    </FeatureFlag>
+  {/snippet}
+</ProfileMenu>
+```
+
+**Put the rows in another order.** The built-in rows keep their order (Profile, Security, Team, Subscription). For another one, hide the rows you want to move and add them back in `items` where you want them, as the Security row in the example above.
+
+**Change the header.** The `header` snippet replaces the name and email at the top of the menu.
+
+**Change the words.** Every text is a message key, in 12 languages; set your own with `messages` on the menu, or once for the whole app in `bridgeBootstrap({ messages })`:
+
+| Key | English |
+|---|---|
+| `profileMenu.profile`, `profileMenu.security`, `profileMenu.team`, `profileMenu.subscription` | Profile, Security, Team, Subscription |
+| `profileMenu.signIn`, `profileMenu.signUp` | Sign in, Sign up |
+| `profileMenu.switch`, `profileMenu.switchWorkspace` | Switch, Switch workspace |
+| `profileMenu.open` | {name}, account menu (what a screen reader says on the button) |
+| `action.signOut` | Sign out |
+
+**Change the look.** The menu is drawn with the `--bridge-*` tokens, so it follows your [theme](../theming/theming.md): `--bridge-primary` (the initials), `--bridge-bg`, `--bridge-foreground`, `--bridge-border`, `--bridge-muted`, `--bridge-muted-bg` (hover), `--bridge-card-radius` and `--bridge-card-shadow` (the open menu), `--bridge-overlay` (behind the phone sheet). Set them on `:root`, or on a wrapper to change only the menu. A dark theme is the same tokens with dark values. For more, `class` and `style` go on the menu's root, and every part has a `data-bridge-profile-menu-*` attribute your CSS can target; CSS outside a layer always wins over Bridge's:
+
+```css
+[data-bridge-profile-avatar] { border-radius: 6px; }          /* square initials */
+[data-bridge-profile-menu-list] { min-width: 20rem; }
+```
+
+`sheet={false}` keeps the dropdown on a phone, `sheet={true}` always opens the sheet. `bind:open` opens or closes it from your code.
+
+**Build your own menu.** For something completely different, the menu is made of pieces you can use yourself:
+
+```svelte
+<script lang="ts">
+  import { me, workspace, workspaces, canManageBilling, SignOutButton, ProfileName } from '@nebulr-group/bridge-svelte';
+  const mayManageBilling = canManageBilling();
+</script>
+
+<details class="my-menu">
+  <summary><ProfileName /></summary>
+  <p>{$me.value?.email} · {$workspace?.name}</p>
+  {#if ($workspaces.value?.length ?? 0) > 1}<a href="/auth/workspaces">Switch workspace</a>{/if}
+  <a href="/auth/profile">Profile</a>
+  {#if $mayManageBilling}<a href="/subscription">Subscription</a>{/if}
+  <SignOutButton />
+</details>
+```
+
+`me` is the person (name, email), `workspace` the current workspace and `workspaces` all of theirs, `canManageBilling()` and `canManageTeam()` the standard flags, `<SignOutButton>` the sign-out (below), `<WorkspaceChooser>` the workspace list.
+
 ## Signing out and switching workspace
+
+`<ProfileMenu>` does both. To place them yourself:
 
 ```svelte
 <script lang="ts">

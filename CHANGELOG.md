@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A ready-made profile menu, `<ProfileMenu>` (TBP-1242).** The top-right corner of an app in one line. Signed out: **Sign in** and **Sign up**. Signed in: the person's initials and name; a click opens their name and email, the workspace switch (only with two or more workspaces; the list opens in the menu), **Profile**, **Security**, **Team** (only on the `bridge-team-manage` flag), **Subscription** (only on `bridge-billing-manage`), your own rows and **Sign out**. On a phone-sized screen the initials only and a sheet from the bottom. A standard menu button for the keyboard and screen readers. Drawn with the `--bridge-*` tokens, so it follows the app's theme, dark ones too. Each row opens the package's own page unless the app gives its address (`profileHref`, `securityHref`, `teamHref`, `subscriptionHref`, `signInHref`, `signUpHref`; `null` or `false` hides the row); `teamFlag`, `subscriptionFlag` name other flags; `workspaces`, `redirectTo`, `silent`, `onSignOut` (passed to `<SignOutButton>`), `sheet`, `bind:open`, snippets `items` and `header`, `messages`. Type `MenuHref`. In 12 languages (`profileMenu.*`). The guide's new section "Customise the profile menu" shows how to hide, reorder, add and rename rows, change the look, or build a menu of your own from the same pieces.
+- **`/auth/security` and `/auth/team`** in `<BridgeAuthRoutes>` (`AUTH_PAGES` has `security`, `team`): the person's security settings and the team panel, signed in only, the profile menu's Security and Team rows.
+- New public names in the naming table's "To add" (TBP-840): `ProfileMenu` and its props, `MenuHref`, the auth pages `security` and `team`.
+
+### Changed
+
+- **The demo's header is `<ProfileMenu>`** (TBP-1242): its Profile, Security and Subscription links moved into the menu, and the workspace switch with them.
+
 ## [1.0.0-alpha.30] - 2026-12-08
 
 1.0.0-alpha.29 was never published: its release build failed the SvelteKit 3 check (`require()`'s refusal and an app's own `App.Error`), fixed here. alpha.30 is what alpha.29 would have been, with that fix.

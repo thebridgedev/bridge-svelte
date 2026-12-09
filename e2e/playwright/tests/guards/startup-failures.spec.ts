@@ -27,7 +27,7 @@ test.describe('sign-in problems never break a page', () => {
 		});
 		await page.goto('/');
 		await expect(page.getByTestId('home-visitor')).toBeVisible();
-		await page.getByRole('link', { name: 'sign up' }).click();
+		await page.locator('main').getByRole('link', { name: 'sign up' }).click();
 		await expect(page.locator('[data-bridge-sign-up-step="form"]')).toBeVisible();
 	});
 

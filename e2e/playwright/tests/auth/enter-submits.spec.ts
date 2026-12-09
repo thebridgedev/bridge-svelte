@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, PASSWORD, signIn, test, uniqueEmail } from '../../support/fixtures';
+import { expect, navName, PASSWORD, signedInMark, signIn, test, uniqueEmail } from '../../support/fixtures';
 
 /**
  * Enter submits every end-user sign-in form, once, and nothing submits by itself (TBP-828): pressed in a real
@@ -24,7 +24,7 @@ test.describe('Enter submits every sign-in form', () => {
 		await page.locator('#login-email').fill(person.email);
 		await page.locator('#login-password').fill(person.password);
 		await page.locator('#login-password').press('Enter');
-		await expect(page.getByTestId('sign-out')).toBeVisible();
+		await expect(signedInMark(page)).toBeVisible();
 	});
 
 	test('sign-in: Enter pressed twice sends one request, and the button shows it is busy', async ({ page, person }) => {
@@ -35,7 +35,7 @@ test.describe('Enter submits every sign-in form', () => {
 		await page.locator('#login-password').press('Enter');
 		await page.locator('#login-password').press('Enter').catch(() => undefined);
 		await expect(page.locator('[data-bridge-sign-in-step="credentials"] button[type="submit"]')).toBeDisabled();
-		await expect(page.getByTestId('sign-out')).toBeVisible();
+		await expect(signedInMark(page)).toBeVisible();
 		expect(posts).toHaveLength(1);
 	});
 
@@ -87,7 +87,7 @@ test.describe('Enter submits every sign-in form', () => {
 		await page.waitForTimeout(600);
 		await expect(page.locator('[data-bridge-second-step="second_step"]')).toBeVisible();
 		await page.locator('#second-step-code').press('Enter');
-		await expect(page.getByTestId('sign-out')).toBeVisible();
+		await expect(signedInMark(page)).toBeVisible();
 	});
 
 	test('the profile form: Enter saves it, and its phone field (the country picker) catches an impossible number first', async ({ page, person }) => {
@@ -101,7 +101,7 @@ test.describe('Enter submits every sign-in form', () => {
 		await profile.locator('#bridge-profile-phone').fill('+44 7700 900123');
 		await profile.locator('#bridge-profile-first-name').fill('Alicia');
 		await profile.locator('#bridge-profile-first-name').press('Enter');
-		await expect(page.getByTestId('nav-user')).toContainText('Alicia');
+		await expect(navName(page)).toContainText('Alicia');
 	});
 
 	test('the second step: an impossible number is caught before any code is sent', async ({ page, issuer }) => {

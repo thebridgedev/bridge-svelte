@@ -52,6 +52,7 @@ export type { HandoffState } from './core/handoff.js';
 // Copy
 export { errorMessage, setUserLocale, translator } from './core/i18n.js';
 export { PROFILE_LANGUAGES, providerName } from './core/profile.js';
+export type { MenuHref } from './core/profile-menu.js';
 export type { BridgeMessageKey, BridgeTranslator } from './core/i18n.js';
 export type { PluginMessageKey } from './core/messages.js';
 
@@ -98,6 +99,7 @@ export { default as HostedSignIn } from './components/auth/HostedSignIn.svelte';
 export { default as HostedCallback } from './components/auth/HostedCallback.svelte';
 export { default as SignOutButton } from './components/auth/SignOutButton.svelte';
 export { default as ProfileName } from './components/auth/ProfileName.svelte';
+export { default as ProfileMenu } from './components/profile/ProfileMenu.svelte';
 export { default as MyProfile } from './components/profile/MyProfile.svelte';
 export { default as EmailSettings } from './components/profile/EmailSettings.svelte';
 export { default as ProfileSecuritySettings } from './components/profile/SecuritySettings.svelte';

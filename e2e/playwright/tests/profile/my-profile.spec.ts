@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectTokenGone, PASSWORD, recordRequests, signIn, test, uniqueEmail } from '../../support/fixtures';
+import { expect, expectTokenGone, navName, PASSWORD, recordRequests, signIn, test, uniqueEmail } from '../../support/fixtures';
 import type { Person, TestIssuer } from '../../support/issuer';
 
 /**
@@ -42,7 +42,7 @@ test.describe('My profile', () => {
 
 	test('Details: the names and the app\'s field are there; a change shows at once, in the header too', async ({ page, issuer }) => {
 		await anna(page, issuer);
-		await expect(page.getByTestId('nav-user')).toHaveText('Anna Berg');
+		await expect(navName(page)).toHaveText('Anna Berg');
 		await expect(page.getByLabel('Job title')).toHaveValue('Engineer');
 		await expect(page.locator('[data-bridge-profile-save]')).toBeDisabled();
 
@@ -50,7 +50,7 @@ test.describe('My profile', () => {
 		await page.getByLabel('Job title').fill('Lead engineer');
 		await page.locator('[data-bridge-profile-save]').click();
 		await expect(page.locator('[data-bridge-profile-saved]')).toHaveText('Your details are saved.');
-		await expect(page.getByTestId('nav-user')).toHaveText('Annie Berg');
+		await expect(navName(page)).toHaveText('Annie Berg');
 
 		await page.reload();
 		await expect(page.getByLabel('Job title')).toHaveValue('Lead engineer');
@@ -170,7 +170,7 @@ test.describe('My profile', () => {
 		await expect(page.getByRole('heading', { name: "This wasn't me" })).toBeVisible();
 		await page.locator('[data-bridge-email-link-confirm]').click();
 		await expect(page.locator('[data-bridge-email-link-result]')).toHaveText("Your old address is back, and every device is signed out. We've sent a link to set a new password.");
-		await expect(page.getByTestId('nav-sign-in')).toBeVisible();
+		await expect(page.locator('[data-bridge-profile-menu-sign-in]')).toBeVisible();
 		expect(await issuer.lastLink(person.email, 'reset-password')).toBeTruthy();
 	});
 

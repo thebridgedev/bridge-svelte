@@ -8,7 +8,7 @@ You are making Bridge's pages look like part of a SvelteKit app that uses `@nebu
 - `import '@nebulr-group/bridge-svelte/styles'` in the root layout gives Bridge's components their structure and a default look. Keep it.
 - Every Bridge style is in a CSS cascade layer named **`bridge`**, so **the app's CSS wins** over it, whatever the specificity or load order, with no `!important`. The one exception is CSS the app put in a layer of its own declared before `bridge`.
 - You restyle Bridge with the **`--bridge-*` tokens** (CSS custom properties) below, set in the app's own stylesheet. They are the supported, stable way.
-- The controls you place in the app's own header or menus (`<SignOutButton>`, `<ProfileName>`) carry **no Bridge look**: they are plain elements that take `class` and `style`. Give them the class the app's own header links or buttons use, or an app with no global button styles shows a bare browser button.
+- `<ProfileMenu>` (the top-right menu) is drawn with the `--bridge-*` tokens like the pages, so it follows the values you set. The controls you place in the app's own header or menus by hand (`<SignOutButton>`, `<ProfileName>`) carry **no Bridge look**: they are plain elements that take `class` and `style`. Give them the class the app's own header links or buttons use, or an app with no global button styles shows a bare browser button.
 
 This is separate from the hosted page's branding in the Bridge dashboard (`bridge branding get`, MCP `get_branding`), which styles Bridge's own hosted page and emails, not the app's pages.
 

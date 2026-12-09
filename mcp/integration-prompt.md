@@ -124,16 +124,12 @@ That is the integration. What each piece does:
 
 ```svelte
 <script lang="ts">
-  import { signedIn, user, workspace, ProfileName, SignOutButton } from '@nebulr-group/bridge-svelte';
+  import { ProfileMenu } from '@nebulr-group/bridge-svelte';
 </script>
 
-{#if $signedIn}
-  <a href="/auth/workspaces">{$workspace?.name}</a>
-  <ProfileName />
-  <SignOutButton />
-{:else}
-  <a href="/auth/sign-in">Sign in</a>
-{/if}
+<!-- In the header, top right: Sign in and Sign up signed out; signed in, the person's menu with Profile,
+     Security, Team, Subscription and Sign out on the package's own pages (customise: guide "Customise the profile menu"). -->
+<ProfileMenu />
 ```
 
 | You need | Use |
@@ -168,7 +164,7 @@ Reach for these before writing an equivalent; each is imported from `@nebulr-gro
 
 | Component | Does | Guide |
 |---|---|---|
-| `BridgeAuthRoutes`, `SignInForm`, `SignUpForm`, `VerifyEmail`, `ForgotPassword`, `SetPassword`, `InviteLanding`, `WorkspaceChooser`, `MagicLinkLanding`, `PasskeySetupLanding`, `PasskeyManager`, `SocialButtons`, `SecondStepForm`, `SignOutButton`, `ProfileName` | Sign-in pages and their parts | `bridge guide svelte sdk-auth` |
+| `BridgeAuthRoutes`, `SignInForm`, `SignUpForm`, `VerifyEmail`, `ForgotPassword`, `SetPassword`, `InviteLanding`, `WorkspaceChooser`, `MagicLinkLanding`, `PasskeySetupLanding`, `PasskeyManager`, `SocialButtons`, `SecondStepForm`, `ProfileMenu`, `SignOutButton`, `ProfileName` | Sign-in pages and their parts; `ProfileMenu` is the top-right menu | `bridge guide svelte sdk-auth` |
 | `BridgeBillingRoutes`, `PlanPicker`, `CurrentPlan`, `CurrentUsage`, `NextInvoice`, `BillingPortalButton`, `SubscriptionStatus`, `BillingNotice`, `CheckoutNotice`, `QuotaBanner`, `QuotaGate`, `UpgradeDialog` | Plans, checkout, the portal, notices and plan limits | `bridge guide svelte billing` |
 | `TeamPanel`, `MemberList`, `InviteList`, `InviteDialog`, `EditMemberDialog`, `ConfirmDialog`, `WorkspaceForm`, `ProfileForm` | Members, invites, roles, the workspace and the profile | `bridge guide svelte team` |
 | `FeatureFlag` | Markup behind a flag | `bridge guide svelte feature-flags` |
@@ -201,7 +197,7 @@ Run the terminal checks. If you have a browser tool, run the browser checks too.
 
 1. Signed out, a protected page sends you to `/auth/sign-in` in the app; after signing in you land back on that page.
 2. Sign up once at `/auth/sign-up` with a real address and open the email's link: it lands on the app's `/auth` page and signs you in. Do not create test users.
-3. Sign out with `<SignOutButton>`: you land on the sign-in page. `/auth/not-a-page` shows the app's 404.
+3. Sign out from `<ProfileMenu>` (its Sign out row is `<SignOutButton>`): you land on the sign-in page. `/auth/not-a-page` shows the app's 404.
 4. Bridge's pages render styled and look like the rest of the app.
 
 If a sign-in step fails, `bridge event auth-attempts --user <their email>` (MCP: `debug_auth_issue`) names the reason. When a check was not run, the summary starts with "Heads up: not verified in a browser" and lists them.

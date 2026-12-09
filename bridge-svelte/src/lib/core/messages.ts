@@ -5,6 +5,15 @@
  * placeholders positioned in the sentence.
  */
 export type PluginMessageKey =
+	| 'profileMenu.open'
+	| 'profileMenu.profile'
+	| 'profileMenu.security'
+	| 'profileMenu.team'
+	| 'profileMenu.subscription'
+	| 'profileMenu.switch'
+	| 'profileMenu.switchWorkspace'
+	| 'profileMenu.signIn'
+	| 'profileMenu.signUp'
 	| 'social.continueWith'
 	| 'secondStep.heading'
 	| 'secondStep.codeSent'
@@ -430,6 +439,15 @@ export type PluginMessageKey =
 export type PluginMessages = Record<PluginMessageKey, string>;
 
 const en: PluginMessages = {
+	'profileMenu.open': '{name}, account menu',
+	'profileMenu.profile': 'Profile',
+	'profileMenu.security': 'Security',
+	'profileMenu.team': 'Team',
+	'profileMenu.subscription': 'Subscription',
+	'profileMenu.switch': 'Switch',
+	'profileMenu.switchWorkspace': 'Switch workspace',
+	'profileMenu.signIn': 'Sign in',
+	'profileMenu.signUp': 'Sign up',
 	'signup.closed': 'Sign-up is closed for this app.',
 	'field.workspaceName': 'Workspace name',
 	'verify.missingLink': 'Open this page from the link in your email.',
@@ -853,6 +871,15 @@ const en: PluginMessages = {
 };
 
 const sv: PluginMessages = {
+	'profileMenu.open': '{name}, kontomeny',
+	'profileMenu.profile': 'Profil',
+	'profileMenu.security': 'Säkerhet',
+	'profileMenu.team': 'Team',
+	'profileMenu.subscription': 'Prenumeration',
+	'profileMenu.switch': 'Byt',
+	'profileMenu.switchWorkspace': 'Byt arbetsyta',
+	'profileMenu.signIn': 'Logga in',
+	'profileMenu.signUp': 'Skapa konto',
 	'signup.closed': 'Registrering är stängd för den här appen.',
 	'field.workspaceName': 'Arbetsytans namn',
 	'verify.missingLink': 'Öppna den här sidan från länken i ditt mejl.',
@@ -1276,6 +1303,15 @@ const sv: PluginMessages = {
 };
 
 const da: PluginMessages = {
+	'profileMenu.open': '{name}, kontomenu',
+	'profileMenu.profile': 'Profil',
+	'profileMenu.security': 'Sikkerhed',
+	'profileMenu.team': 'Team',
+	'profileMenu.subscription': 'Abonnement',
+	'profileMenu.switch': 'Skift',
+	'profileMenu.switchWorkspace': 'Skift arbejdsområde',
+	'profileMenu.signIn': 'Log ind',
+	'profileMenu.signUp': 'Opret konto',
 	'signup.closed': 'Tilmelding er lukket for denne app.',
 	'field.workspaceName': 'Arbejdsområdets navn',
 	'verify.missingLink': 'Åbn denne side fra linket i din e-mail.',
@@ -1699,6 +1735,15 @@ const da: PluginMessages = {
 };
 
 const nb: PluginMessages = {
+	'profileMenu.open': '{name}, kontomeny',
+	'profileMenu.profile': 'Profil',
+	'profileMenu.security': 'Sikkerhet',
+	'profileMenu.team': 'Team',
+	'profileMenu.subscription': 'Abonnement',
+	'profileMenu.switch': 'Bytt',
+	'profileMenu.switchWorkspace': 'Bytt arbeidsområde',
+	'profileMenu.signIn': 'Logg inn',
+	'profileMenu.signUp': 'Opprett konto',
 	'signup.closed': 'Registrering er stengt for denne appen.',
 	'field.workspaceName': 'Navn på arbeidsområdet',
 	'verify.missingLink': 'Åpne denne siden fra lenken i e-posten din.',
@@ -2122,6 +2167,15 @@ const nb: PluginMessages = {
 };
 
 const nl: PluginMessages = {
+	'profileMenu.open': '{name}, accountmenu',
+	'profileMenu.profile': 'Profiel',
+	'profileMenu.security': 'Beveiliging',
+	'profileMenu.team': 'Team',
+	'profileMenu.subscription': 'Abonnement',
+	'profileMenu.switch': 'Wisselen',
+	'profileMenu.switchWorkspace': 'Werkruimte wisselen',
+	'profileMenu.signIn': 'Inloggen',
+	'profileMenu.signUp': 'Registreren',
 	'signup.closed': 'Registreren is gesloten voor deze app.',
 	'field.workspaceName': 'Naam van de werkruimte',
 	'verify.missingLink': 'Open deze pagina via de link in je e-mail.',
@@ -2545,6 +2599,15 @@ const nl: PluginMessages = {
 };
 
 const de: PluginMessages = {
+	'profileMenu.open': '{name}, Kontomenü',
+	'profileMenu.profile': 'Profil',
+	'profileMenu.security': 'Sicherheit',
+	'profileMenu.team': 'Team',
+	'profileMenu.subscription': 'Abonnement',
+	'profileMenu.switch': 'Wechseln',
+	'profileMenu.switchWorkspace': 'Arbeitsbereich wechseln',
+	'profileMenu.signIn': 'Anmelden',
+	'profileMenu.signUp': 'Registrieren',
 	'signup.closed': 'Die Registrierung ist für diese App geschlossen.',
 	'field.workspaceName': 'Name des Arbeitsbereichs',
 	'verify.missingLink': 'Öffne diese Seite über den Link in deiner E-Mail.',
@@ -2968,6 +3031,15 @@ const de: PluginMessages = {
 };
 
 const fi: PluginMessages = {
+	'profileMenu.open': '{name}, tilivalikko',
+	'profileMenu.profile': 'Profiili',
+	'profileMenu.security': 'Tietoturva',
+	'profileMenu.team': 'Tiimi',
+	'profileMenu.subscription': 'Tilaus',
+	'profileMenu.switch': 'Vaihda',
+	'profileMenu.switchWorkspace': 'Vaihda työtilaa',
+	'profileMenu.signIn': 'Kirjaudu sisään',
+	'profileMenu.signUp': 'Luo tili',
 	'signup.closed': 'Rekisteröityminen on suljettu tässä sovelluksessa.',
 	'field.workspaceName': 'Työtilan nimi',
 	'verify.missingLink': 'Avaa tämä sivu sähköpostisi linkistä.',
@@ -3391,6 +3463,15 @@ const fi: PluginMessages = {
 };
 
 const fr: PluginMessages = {
+	'profileMenu.open': '{name}, menu du compte',
+	'profileMenu.profile': 'Profil',
+	'profileMenu.security': 'Sécurité',
+	'profileMenu.team': 'Équipe',
+	'profileMenu.subscription': 'Abonnement',
+	'profileMenu.switch': 'Changer',
+	'profileMenu.switchWorkspace': "Changer d'espace de travail",
+	'profileMenu.signIn': 'Se connecter',
+	'profileMenu.signUp': "S'inscrire",
 	'signup.closed': 'Les inscriptions sont fermées pour cette application.',
 	'field.workspaceName': 'Nom de l\'espace de travail',
 	'verify.missingLink': 'Ouvre cette page depuis le lien de ton e-mail.',
@@ -3814,6 +3895,15 @@ const fr: PluginMessages = {
 };
 
 const es: PluginMessages = {
+	'profileMenu.open': '{name}, menú de la cuenta',
+	'profileMenu.profile': 'Perfil',
+	'profileMenu.security': 'Seguridad',
+	'profileMenu.team': 'Equipo',
+	'profileMenu.subscription': 'Suscripción',
+	'profileMenu.switch': 'Cambiar',
+	'profileMenu.switchWorkspace': 'Cambiar de espacio de trabajo',
+	'profileMenu.signIn': 'Iniciar sesión',
+	'profileMenu.signUp': 'Registrarse',
 	'signup.closed': 'El registro está cerrado para esta aplicación.',
 	'field.workspaceName': 'Nombre del espacio de trabajo',
 	'verify.missingLink': 'Abre esta página desde el enlace de tu correo.',
@@ -4237,6 +4327,15 @@ const es: PluginMessages = {
 };
 
 const it: PluginMessages = {
+	'profileMenu.open': '{name}, menu account',
+	'profileMenu.profile': 'Profilo',
+	'profileMenu.security': 'Sicurezza',
+	'profileMenu.team': 'Team',
+	'profileMenu.subscription': 'Abbonamento',
+	'profileMenu.switch': 'Cambia',
+	'profileMenu.switchWorkspace': 'Cambia spazio di lavoro',
+	'profileMenu.signIn': 'Accedi',
+	'profileMenu.signUp': 'Registrati',
 	'signup.closed': 'La registrazione è chiusa per questa app.',
 	'field.workspaceName': 'Nome dello spazio di lavoro',
 	'verify.missingLink': 'Apri questa pagina dal link nella tua email.',
@@ -4660,6 +4759,15 @@ const it: PluginMessages = {
 };
 
 const pt: PluginMessages = {
+	'profileMenu.open': '{name}, menu da conta',
+	'profileMenu.profile': 'Perfil',
+	'profileMenu.security': 'Segurança',
+	'profileMenu.team': 'Equipa',
+	'profileMenu.subscription': 'Subscrição',
+	'profileMenu.switch': 'Mudar',
+	'profileMenu.switchWorkspace': 'Mudar de espaço de trabalho',
+	'profileMenu.signIn': 'Iniciar sessão',
+	'profileMenu.signUp': 'Registar',
 	'signup.closed': 'O registo está fechado para esta aplicação.',
 	'field.workspaceName': 'Nome do espaço de trabalho',
 	'verify.missingLink': 'Abre esta página a partir do link no teu email.',
@@ -5083,6 +5191,15 @@ const pt: PluginMessages = {
 };
 
 const pl: PluginMessages = {
+	'profileMenu.open': '{name}, menu konta',
+	'profileMenu.profile': 'Profil',
+	'profileMenu.security': 'Bezpieczeństwo',
+	'profileMenu.team': 'Zespół',
+	'profileMenu.subscription': 'Subskrypcja',
+	'profileMenu.switch': 'Zmień',
+	'profileMenu.switchWorkspace': 'Zmień obszar roboczy',
+	'profileMenu.signIn': 'Zaloguj się',
+	'profileMenu.signUp': 'Zarejestruj się',
 	'signup.closed': 'Rejestracja w tej aplikacji jest zamknięta.',
 	'field.workspaceName': 'Nazwa przestrzeni roboczej',
 	'verify.missingLink': 'Otwórz tę stronę z linku w Twoim e-mailu.',

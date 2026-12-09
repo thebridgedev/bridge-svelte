@@ -29,7 +29,7 @@ test.describe('storage: memory', () => {
 		expect(await storageOf(page)).toEqual({});
 		expect(await page.evaluate(() => document.cookie)).toBe('');
 		await page.reload();
-		await expect(page.getByTestId('nav-sign-in')).toBeVisible();
+		await expect(page.locator('[data-bridge-profile-menu-sign-in]')).toBeVisible();
 		expect(await storageOf(page)).toEqual({});
 	});
 

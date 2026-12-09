@@ -1532,6 +1532,7 @@
     top: 100%;
     z-index: 10;
     min-width: 160px;
+    max-width: 260px;
   }
 
   :where(.bridge-team-actions-menu) {

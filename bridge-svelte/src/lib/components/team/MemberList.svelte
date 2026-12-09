@@ -15,6 +15,7 @@
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
   import { rowActions } from './actions.js';
+  import { assignRefusal } from './refusal.js';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import EditMemberDialog from './EditMemberDialog.svelte';
   import InviteDialog from './InviteDialog.svelte';
@@ -96,7 +97,9 @@
 
   function fail(error: unknown): string {
     onError?.(error);
-    return errorMessage(error, t);
+    // A refusal Bridge words for people (a member not theirs to act on): its heading and plain reason, not the keys.
+    const refused = assignRefusal(error);
+    return refused === null ? errorMessage(error, t) : `${refused.heading}. ${refused.reason}`;
   }
 
   // What the person may do to the member whose menu is open: Bridge's answer, asked each time a menu opens.
@@ -113,9 +116,14 @@
     }
   }
 
+  // Where the open menu sits on the screen: fixed under its button, so the table's scrolling box never cuts it off.
+  let menuAt = $state<{ top: number; right: number } | null>(null);
+
   function toggleMenu(event: MouseEvent, member: Member) {
     event.stopPropagation();
     openMenu = openMenu === member.id ? null : member.id;
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    menuAt = { top: box.bottom + 4, right: Math.max(0, window.innerWidth - box.right) };
     if (openMenu !== null) void loadActions(member);
   }
 
@@ -169,6 +177,7 @@
 </script>
 
 <svelte:document onclick={() => (openMenu = null)} />
+<svelte:window onresize={() => (openMenu = null)} onscroll={() => (openMenu = null)} />
 
 {#snippet addButton(label: string)}
   <button type="button" class="bridge-btn bridge-btn-primary" onclick={() => (inviting = true)}>{label}</button>
@@ -261,7 +270,7 @@
                       </svg>
                     </button>
                     {#if openMenu === member.id}
-                      <div class="bridge-team-actions-menu">
+                      <div class="bridge-team-actions-menu" data-fixed={menuAt !== null} style={menuAt ? `position: fixed; top: ${menuAt.top}px; right: ${menuAt.right}px;` : undefined}>
                         <button type="button" class="bridge-team-actions-item" data-bridge-action="edit" disabled={!row.edit.allowed} onclick={() => openEdit(member)}>
                           {t('team.members.edit')}
                           {#if row.edit.reason}<span class="bridge-team-actions-reason" data-bridge-action-reason>{row.edit.reason}</span>{/if}

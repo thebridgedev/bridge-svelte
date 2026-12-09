@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.36] - 2026-12-09
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.31.
+
+### Changed
+
+- **The server follows the revocation list by Bridge's Live notices (TBP-1255, through auth-core).** The app's SvelteKit server holds one connection to Bridge's Live and fetches the list when it changes (a signed-out session is refused within about a second), with a slow safety fetch, instead of asking every few seconds. It polls as before where it cannot hold a connection (edge and serverless), without an app key, or while Live cannot be reached. No change to the package's own API.
+
 ## [1.0.0-alpha.35] - 2026-12-09
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.30 (`server.passkeyFiles()`, TBP-1247). With an older auth-core the two paths are left to the app, as before.

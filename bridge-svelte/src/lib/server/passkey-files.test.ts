@@ -1,10 +1,11 @@
 /**
  * The passkey association files on the developer's own site (TBP-1247): the exact paths, as application/json with a 200
- * (never a redirect), read from Bridge at most once every five minutes, the app's own routes for everything else, and off
- * with `passkeyFiles: false`.
+ * (never a redirect), where the app itself would answer 404; read from Bridge at most once every five minutes; the app's
+ * own answer first; off with `passkeyFiles: false`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridgeHandle } from './index.js';
+import { forgetPasskeyFileWarnings } from './passkey-files.js';
 
 const ORIGIN = 'https://bridge.test';
 const APP = 'app-passkey-files';
@@ -19,15 +20,14 @@ let asked: Request[];
 let issuerCount = 0;
 
 /** A Bridge for one issuer of its own (so no read is shared between tests), answering the files with `answer`. */
-function setUp(options: { passkeyFiles?: boolean } = {}) {
+function setUp(options: { passkeyFiles?: boolean; own?: (path: string) => Response | undefined } = {}) {
 	issuerCount += 1;
-	const n = String(issuerCount);
-	const issuer = `${ISSUER}-${n}`;
-	const filesUrl = FILES_URL.replace(APP, `${APP}-${n}`);
+	const issuer = `${ISSUER}-${String(issuerCount)}`;
+	const filesUrl = FILES_URL.replace(APP, `${APP}-${String(issuerCount)}`);
 	const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
 		const request = new Request(input, init);
 		if (request.url === `${issuer}/.well-known/openid-configuration`) {
-			const app = `${APP}-${n}`;
+			const app = `${APP}-${String(issuerCount)}`;
 			return Response.json({
 				issuer,
 				bridge_app: app,
@@ -40,10 +40,10 @@ function setUp(options: { passkeyFiles?: boolean } = {}) {
 		}
 		return new Response(null, { status: 404 });
 	}) as typeof fetch;
-	const handle = bridgeHandle({ issuer, fetch: fetchFn, ...options });
-	const resolve = vi.fn(async () => new Response('app', { status: 404 }));
-	const get = (path: string, method = 'GET') => {
-		const url = new URL(`https://acme.io${path}`);
+	const handle = bridgeHandle({ issuer, fetch: fetchFn, ...(options.passkeyFiles === undefined ? {} : { passkeyFiles: options.passkeyFiles }) });
+	const resolve = vi.fn(async (event: { url: URL }) => options.own?.(event.url.pathname) ?? new Response('app', { status: 404 }));
+	const get = (path: string, method = 'GET', host = 'acme.io') => {
+		const url = new URL(`https://${host}${path}`);
 		const event = { request: new Request(url, { method }), url, locals: {} } as unknown as Parameters<typeof handle>[0]['event'];
 		return handle({ event, resolve });
 	};
@@ -53,9 +53,11 @@ function setUp(options: { passkeyFiles?: boolean } = {}) {
 beforeEach(() => {
 	answer = () => Response.json(FILES);
 	asked = [];
+	forgetPasskeyFileWarnings();
 });
 afterEach(() => {
 	vi.useRealTimers();
+	vi.restoreAllMocks();
 });
 
 describe('bridgeHandle serves the passkey association files', () => {
@@ -70,7 +72,8 @@ describe('bridgeHandle serves the passkey association files', () => {
 		expect(android.status).toBe(200);
 		expect(android.headers.get('content-type')).toBe('application/json');
 		expect(await android.json()).toEqual(LINKS);
-		expect(resolve).not.toHaveBeenCalled();
+		// The app was asked first, and had nothing there.
+		expect(resolve).toHaveBeenCalledTimes(2);
 		// Read from Bridge's public route, without the app key.
 		expect(asked[0]?.headers.get('x-api-key')).toBeNull();
 	});
@@ -93,6 +96,29 @@ describe('bridgeHandle serves the passkey association files', () => {
 		expect(asked).toHaveLength(0);
 	});
 
+	it("the app's own file comes first: Bridge's is not served over it, and a warning says so once", async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		const own = Response.json({ applinks: {}, webcredentials: { apps: ['OTHER.app'] } });
+		const { get } = setUp({ own: (path) => (path === '/.well-known/apple-app-site-association' ? own.clone() : undefined) });
+		expect(await (await get('/.well-known/apple-app-site-association')).json()).toEqual({ applinks: {}, webcredentials: { apps: ['OTHER.app'] } });
+		await get('/.well-known/apple-app-site-association');
+		await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+		expect(String(warn.mock.calls[0]?.[0])).toContain('answers /.well-known/apple-app-site-association itself');
+		// The other file, which the app does not have, is still Bridge's.
+		expect(await (await get('/.well-known/assetlinks.json')).json()).toEqual(LINKS);
+	});
+
+	it('says once when the site is not the passkey domain, where the phones look', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		const { get } = setUp();
+		expect((await get('/.well-known/apple-app-site-association', 'GET', 'app.acme.io')).status).toBe(200);
+		await get('/.well-known/assetlinks.json', 'GET', 'app.acme.io');
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(String(warn.mock.calls[0]?.[0])).toContain('https://acme.io/.well-known/');
+		await get('/.well-known/apple-app-site-association');
+		expect(warn).toHaveBeenCalledTimes(1);
+	});
+
 	it('asks Bridge at most once every five minutes, and says so to whoever keeps it', async () => {
 		vi.useFakeTimers({ toFake: ['Date'] });
 		const { get } = setUp();
@@ -103,7 +129,20 @@ describe('bridgeHandle serves the passkey association files', () => {
 		expect(asked).toHaveLength(1);
 		vi.setSystemTime(Date.now() + 5 * 60_000 + 1);
 		await get('/.well-known/apple-app-site-association');
-		expect(asked).toHaveLength(2);
+		await vi.waitFor(() => expect(asked).toHaveLength(2));
+	});
+
+	it('serves the copy in hand at once while it refreshes behind it: a slow Bridge never holds up the phones', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const { get } = setUp();
+		await get('/.well-known/apple-app-site-association');
+		let release: () => void = () => undefined;
+		const newer = { ...FILES, appleAppSiteAssociation: { webcredentials: { apps: ['ABCDE12345.io.acme.newer'] } } };
+		answer = () => new Promise<Response>((done) => (release = () => done(Response.json(newer)))) as unknown as Response;
+		vi.setSystemTime(Date.now() + 6 * 60_000);
+		expect(await (await get('/.well-known/apple-app-site-association')).json()).toEqual(AASA);
+		release();
+		await vi.waitFor(async () => expect(await (await get('/.well-known/apple-app-site-association')).json()).toEqual(newer.appleAppSiteAssociation));
 	});
 
 	it('asks once for requests that come together', async () => {
@@ -117,7 +156,7 @@ describe('bridgeHandle serves the passkey association files', () => {
 		const { get, resolve } = setUp();
 		expect((await get('/.well-known/apple-app-site-association')).status).toBe(200);
 		expect((await get('/.well-known/assetlinks.json')).status).toBe(404);
-		expect(resolve).toHaveBeenCalledTimes(1);
+		expect(resolve).toHaveBeenCalledTimes(2);
 	});
 
 	it('fails quietly while Bridge cannot be reached: the app answers (404), and a file read before is kept', async () => {
@@ -134,7 +173,7 @@ describe('bridgeHandle serves the passkey association files', () => {
 		vi.setSystemTime(Date.now() + 6 * 60_000);
 		expect(await (await get('/.well-known/apple-app-site-association')).json()).toEqual(AASA);
 		vi.setSystemTime(Date.now() + 25 * 60 * 60_000);
-		expect((await get('/.well-known/apple-app-site-association')).status).toBe(404);
+		await vi.waitFor(async () => expect((await get('/.well-known/apple-app-site-association')).status).toBe(404));
 	});
 
 	it('passkeyFiles: false leaves both paths to the app, and Bridge is never asked', async () => {

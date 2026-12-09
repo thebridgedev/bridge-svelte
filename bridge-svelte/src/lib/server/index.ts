@@ -42,7 +42,7 @@ import {
 import { readCredentials } from '@nebulr-group/bridge-auth-core/verifier';
 import type { FlagRequirement } from '../core/config.js';
 import { deprecated } from './deprecated.js';
-import { passkeyFileServer, type PasskeyFilesAnswer } from './passkey-files.js';
+import { isPasskeyFileRequest, passkeyFileServer, type PasskeyFileServer, type PasskeyFilesAnswer } from './passkey-files.js';
 
 export type { Actor, BridgeServerOptions };
 export { FlagSet };
@@ -91,10 +91,10 @@ export interface BridgeHandleOptions extends BridgeServerOptions {
 	/**
 	 * Serve the passkey association files for the app's own iPhone and Android apps on this site: `GET` and `HEAD`
 	 * `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, with the contents Bridge builds from
-	 * the native apps registered in the dashboard (`application/json`, no redirect, kept five minutes). A path Bridge has no
-	 * file for goes on to the app's own routes. Serve them only from the site at the app's passkey domain (its main
-	 * address's domain); that is where the phones look. `false` leaves both paths to the app, such as one that serves its
-	 * own file with more in it (universal links): add Bridge's `webcredentials` entry to that file instead.
+	 * the native apps registered in the dashboard (`application/json`, no redirect, kept five minutes), wherever the app
+	 * itself would answer 404: a route or static file of the app's own wins (add Bridge's entries to it; a warning says
+	 * so once). Serve them from the site at the app's passkey domain (its main address's domain); that is where the phones
+	 * look. `false` leaves both paths to the app entirely.
 	 * @default true
 	 */
 	readonly passkeyFiles?: boolean;
@@ -188,10 +188,7 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 	const { strictWrites = true, skip, passkeyFiles = true, ...serverOptions } = options;
 	const server = serverFor(serverOptions);
 	const files = passkeyFiles ? passkeyFilesOf(server) : null;
-	return async ({ event, resolve }) => {
-		// Before any credential check: Apple's and Google's fetchers carry none, and the files are public by design.
-		const served = files === null ? null : await files(event.request.method, event.url.pathname);
-		if (served !== null) return served;
+	const handle: Handle = async ({ event, resolve }) => {
 		let actor: Actor | null = null;
 		// Read for the workspace check on a person's write: a gate on this request uses it, not a second call.
 		let checkedFlags: FlagSet | null = null;
@@ -234,11 +231,23 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 		(event.locals as { bridge?: BridgeLocals }).bridge = locals;
 		return resolve(event);
 	};
+	if (files === null) return handle;
+	// The passkey files: the app's own answer first (a route or a static file of its own wins), Bridge's file where it has none.
+	return async (input) => {
+		const answered = await handle(input);
+		const { request, url } = input.event;
+		if (!isPasskeyFileRequest(request.method, url.pathname)) return answered;
+		if (answered.status !== 404) {
+			if (answered.status >= 200 && answered.status < 300) files.appAnswered(url);
+			return answered;
+		}
+		return (await files.serve(request.method, url)) ?? answered;
+	};
 }
 
 /** The passkey files from Bridge, one reader per server client; none with an auth-core that cannot read them. */
-const fileServers = new WeakMap<BridgeServer, ReturnType<typeof passkeyFileServer>>();
-function passkeyFilesOf(server: BridgeServer): ReturnType<typeof passkeyFileServer> | null {
+const fileServers = new WeakMap<BridgeServer, PasskeyFileServer>();
+function passkeyFilesOf(server: BridgeServer): PasskeyFileServer | null {
 	const read = (server as { passkeyFiles?: () => Promise<PasskeyFilesAnswer> }).passkeyFiles;
 	if (typeof read !== 'function') return null;
 	let files = fileServers.get(server);

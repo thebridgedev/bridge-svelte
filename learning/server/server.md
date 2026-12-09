@@ -71,11 +71,11 @@ Any other endpoint that asks for the caller (`require(event)`, `meter(event, ...
 Passkeys belong to your app's main domain, in your own iPhone and Android apps as on the web. The phones let an app use them only when that domain serves two files that name the app: Apple's `/.well-known/apple-app-site-association` and Android's `/.well-known/assetlinks.json`. Register the apps in Bridge's dashboard (Authentication › Your app › Native apps); `bridgeHandle` then serves both files with the contents Bridge builds, so you host nothing:
 
 - `GET` and `HEAD` on exactly those two paths, `200` with `application/json`, never a redirect, as Apple and Google ask.
-- Bridge is asked at most once every five minutes. A path Bridge has no file for (no app of that platform yet) goes on to your own routes, and so does every request while Bridge cannot be reached and nothing was read before.
-- It helps only on the site at your passkey domain (the main address's domain, `acme.io` for `https://acme.io` and for `https://www.acme.io`): that is where the phones look.
-- A file in `static/` with the same name wins, since SvelteKit serves those first.
+- Your app comes first: a route or a file in `static/` of your own answers, and Bridge's file is served only where your app would answer 404.
+- Bridge is asked at most once every five minutes, in the background once a copy is held; a copy is served for up to a day while Bridge cannot be reached. With no file (no app of that platform yet, or Bridge unreachable and nothing read before), your app's 404 stays.
+- It helps only on the site at your passkey domain (the main address's domain, `acme.io` for `https://acme.io` and for `https://www.acme.io`): that is where the phones look. A warning says so once when the plugin serves the files on another host.
 
-Already serve your own `apple-app-site-association` (for universal links, say)? Add Bridge's `webcredentials` entry to it (the dashboard and `bridge app native-apps files` show it) and turn this off:
+Already serve your own `apple-app-site-association` (for universal links, say)? It keeps answering: add Bridge's `webcredentials` entry to it (the dashboard's Native apps section shows it; a warning says so once while Bridge has a file you are not serving). To leave both paths to your app entirely:
 
 ```ts
 export const handle = bridgeHandle({ issuer: pub.PUBLIC_BRIDGE_ISSUER, passkeyFiles: false });

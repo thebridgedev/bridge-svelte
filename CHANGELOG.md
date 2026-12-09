@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.38] - 2026-12-09
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (a refusal's `reason` from problem details, TBP-1274). The screens read the problem's `reason` themselves, so an older auth-core works too.
+
+### Fixed
+
+- **Billing's refusals show the plugin's own sentence again (TBP-1274).** Bridge now says a billing refusal in plain words (`detail`) and names its cause in the problem's `reason` (`no_payment_provider`, `no_provider_subscription`, `trial_used`…), instead of a code in front of the words. The plan and add-on screens pick their friendly, translated sentence from that `reason` first ("This add-on can't be added here. Ask the app's team to add it."), and still from the old "code: " prefix while an older Bridge answers. Billing's own refusals for its dashboard (`plan_in_use`, `provider_refused`, `discount`…) show the screen's fallback, as before. The developer reads Billing's words in the console. No new public name.
+
 ## [1.0.0-alpha.37] - 2026-12-09
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.32 (`team.members.actions`, TBP-1253). With an older one the menu and the dialog show every action, as before.

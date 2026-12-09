@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { takeMagicLinkToken } from '@nebulr-group/bridge-auth-core';
   import { onMount } from 'svelte';
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
@@ -83,15 +84,9 @@
   onMount(async () => {
     if (typeof window === 'undefined') return;
 
-    const params = new URLSearchParams(window.location.search);
-    const magicToken = params.get('bridge_magic_link_token');
+    // TBP-918: today's ?bridge_magic_link_token or Bridge 2027's #bridge=magic-link&token=, taken off the URL.
+    const magicToken = takeMagicLinkToken();
     if (!magicToken) return;
-
-    // Drop the token from the URL before redeeming, so a reload or a shared
-    // link cannot replay it.
-    params.delete('bridge_magic_link_token');
-    const newSearch = params.toString();
-    window.history.replaceState({}, '', window.location.pathname + (newSearch ? `?${newSearch}` : ''));
 
     loading = true;
     error = null;

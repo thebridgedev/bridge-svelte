@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { takeMagicLinkToken } from '@nebulr-group/bridge-auth-core';
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import type { AppConfig, FederationConnection, MessageOverrides } from '@nebulr-group/bridge-auth-core';
@@ -232,15 +233,9 @@
     // render when it resolves.
     void ensureAppConfig();
 
-    const params = new URLSearchParams(window.location.search);
-    const magicToken = params.get('bridge_magic_link_token');
+    // TBP-918: today's ?bridge_magic_link_token or Bridge 2027's #bridge=magic-link&token=, taken off the URL.
+    const magicToken = takeMagicLinkToken();
     if (!magicToken) return;
-
-    // Remove token from URL without reloading
-    params.delete('bridge_magic_link_token');
-    const newSearch = params.toString();
-    const newUrl = window.location.pathname + (newSearch ? `?${newSearch}` : '');
-    window.history.replaceState({}, '', newUrl);
 
     loading = true;
     error = null;

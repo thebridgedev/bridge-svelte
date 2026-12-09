@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isCurrentWorkspace } from '@nebulr-group/bridge-auth-core';
   import type { HTMLAttributes } from 'svelte/elements';
   import type { Snippet } from 'svelte';
   import type { MessageOverrides, Workspace } from '@nebulr-group/bridge-auth-core';
@@ -35,7 +36,6 @@
   let switchingId = $state<string | null>(null);
   let switchError = $state<string | null>(null);
 
-  const currentWorkspaceId = $derived($profileStore?.id ?? null);
 
   onMount(async () => {
     try {
@@ -82,13 +82,13 @@
     <div data-bridge-workspace-list>
       {#each workspaces as ws (ws.id)}
         {#if workspaceItem}
-          {@render workspaceItem({ workspace: ws, isActive: ws.id === currentWorkspaceId, isLoading: switchingId === ws.id, onSelect: () => handleSelect(ws) })}
+          {@render workspaceItem({ workspace: ws, isActive: isCurrentWorkspace(ws, $profileStore), isLoading: switchingId === ws.id, onSelect: () => handleSelect(ws) })}
         {:else}
           <button
             type="button"
             data-bridge-workspace-item
             data-tenant-id={ws.tenant.id}
-            data-active={ws.id === currentWorkspaceId}
+            data-active={isCurrentWorkspace(ws, $profileStore)}
             data-loading={switchingId === ws.id}
             disabled={!!switchingId}
             onclick={() => handleSelect(ws)}

@@ -13,7 +13,19 @@ import { isCredentialFreeBridgeRoute, wrapFetchWithBridgeAuth } from './bridge-f
 const API = 'https://api.example.test';
 
 describe('bridge fetch wrapper — credential-free Bridge 2027 routes', () => {
-  it('knows only the forgot-password step', () => {
+  it('also knows discovery, key sets, Live config and today\'s sign-in steps (TBP-918)', () => {
+    expect(isCredentialFreeBridgeRoute(`${API}/identity-access/apps/app1/.well-known/openid-configuration`)).toBe(true);
+    expect(isCredentialFreeBridgeRoute(`${API}/v2/identity-access/apps/app1/jwks.json`)).toBe(true);
+    expect(isCredentialFreeBridgeRoute(`${API}/auth/token`, API)).toBe(true);
+    expect(isCredentialFreeBridgeRoute(`${API}/auth/authenticate`, API)).toBe(true);
+    expect(isCredentialFreeBridgeRoute(`${API}/realtime/config`, API)).toBe(true);
+    expect(isCredentialFreeBridgeRoute('https://host.test/base/auth/token', 'https://host.test/base')).toBe(true);
+    expect(isCredentialFreeBridgeRoute(`${API}/billing/state`, API)).toBe(false);
+    expect(isCredentialFreeBridgeRoute(`${API}/account/auth/app-config`, API)).toBe(false);
+    expect(isCredentialFreeBridgeRoute(`${API}/v2/accounts/authors`, API)).toBe(false);
+  });
+
+  it('knows the forgot-password step', () => {
     expect(isCredentialFreeBridgeRoute(`${API}/v2/identity-access/apps/app1/password/forgot`)).toBe(true);
     expect(isCredentialFreeBridgeRoute(`${API}/identity-access/apps/app1/password/forgot`)).toBe(true);
     expect(isCredentialFreeBridgeRoute(`${API}/v2/accounts/members`)).toBe(false);
@@ -30,6 +42,8 @@ describe('bridge fetch wrapper — credential-free Bridge 2027 routes', () => {
     const wrapped = wrapFetchWithBridgeAuth(base as unknown as typeof fetch, API);
     await wrapped(`${API}/v2/identity-access/apps/app1/password/forgot`, { method: 'POST', body: '{}' });
     await wrapped(`${API}/v2/accounts/members`);
-    expect(sent).toEqual([null, 'Bearer tok']);
+    await wrapped(`${API}/identity-access/apps/app1/.well-known/openid-configuration`);
+    await wrapped(`${API}/auth/token`, { method: 'POST', body: '{}' });
+    expect(sent).toEqual([null, 'Bearer tok', null, null]);
   });
 });

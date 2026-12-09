@@ -45,9 +45,23 @@ function observeIfWatched(response: Response, url: string, apiBaseUrl: string): 
  * a sign-in, takes no credential and refuses one in its CORS answer. auth-core 0.8.1's team panel calls it to email a
  * member a password link, so the token is never added there.
  */
-export function isCredentialFreeBridgeRoute(url: string): boolean {
+export function isCredentialFreeBridgeRoute(url: string, apiBaseUrl?: string): boolean {
   try {
-    return /\/identity-access\/apps\/[^/]+\/password\/forgot$/.test(new URL(url).pathname);
+    const path = new URL(url).pathname;
+    if (/\/identity-access\/apps\/[^/]+\/password\/forgot$/.test(path)) return true;
+    // TBP-918 — Bridge 2027 answers these without a credential, and its CORS answer
+    // allows none: the app's discovery document and key set, Live's config, and
+    // today's sign-in steps under `/auth/` (the token, when one is needed, travels
+    // in the body there). Sent with Authorization, the browser's preflight fails.
+    if (path.includes('/.well-known/') || path.endsWith('/jwks.json')) return true;
+    let base = '';
+    try {
+      base = apiBaseUrl ? new URL(apiBaseUrl).pathname.replace(/\/+$/, '') : '';
+    } catch {
+      base = '';
+    }
+    const rest = base && path.startsWith(base) ? path.slice(base.length) : path;
+    return rest === '/realtime/config' || rest.startsWith('/auth/');
   } catch {
     return false;
   }
@@ -86,7 +100,7 @@ export function wrapFetchWithBridgeAuth(baseFetch: typeof fetch, apiBaseUrl: str
     }
 
     // TBP-1229 — a Bridge 2027 route that takes no credential gets none.
-    if (isCredentialFreeBridgeRoute(url)) return baseFetch(input, init);
+    if (isCredentialFreeBridgeRoute(url, apiBaseUrl)) return baseFetch(input, init);
 
     // 1. Inject current access token.
     const token = getBridgeAuth().getTokens()?.accessToken;

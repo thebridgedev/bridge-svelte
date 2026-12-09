@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.6] - Unreleased
+
+### Changed
+
+- **Team management keeps working on Bridge 2027.** Needs `@nebulr-group/bridge-auth-core` 0.8.1 or later, whose team panel calls use Bridge's REST API when the signed-in person comes from Bridge 2027, which has no GraphQL. On today's Bridge nothing changes. Update before the old Bridge is switched off; no code or setting changes.
+
 ## [0.9.5] - 2026-11-10
 
 ### Fixed

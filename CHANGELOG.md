@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-Needs `@nebulr-group/bridge-auth-core` with `team.members.actions` (TBP-1253; the next alpha after 1.0.0-alpha.30). With an older one the menu and the dialog show every action, as before.
+## [1.0.0-alpha.37] - 2026-12-09
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.32 (`team.members.actions`, TBP-1253). With an older one the menu and the dialog show every action, as before.
 
 ### Changed
 

@@ -12,6 +12,7 @@ bridge auth methods enable <method>
 bridge auth methods disable <method>	
 bridge auth methods passkey-offer	--after-sign-in --automatic
 bridge auth config	
+bridge auth terms-line [state]	
 bridge auth password-policy	--preset --min-length --require-upper --require-lower --require-digit --require-symbol --block-email --block-common --block-app-name --expiry-days --history --access-token-ttl --refresh-token-ttl
 bridge auth token-lifetime	--access-token-ttl --refresh-token-ttl --session-idle-ttl
 bridge auth email-confirmation [choice]	
@@ -21,7 +22,7 @@ bridge auth mfa set	--on --off --required-in --methods --remember-days --yes
 bridge auth mfa dry-run	--all --workspace --users --methods
 bridge auth providers	
 bridge auth providers list	
-bridge auth providers set <provider>	--client-id --client-secret --team-id --key-id --private-key-file --who-can-sign-in --directory --secret-expires-at --enable
+bridge auth providers set <provider>	--client-id --client-secret --team-id --key-id --private-key-file --bundle-id --who-can-sign-in --directory --secret-expires-at --enable
 bridge auth sign-up-protection [mode]	
 bridge auth flagged-sign-ups	--limit --min-score --after
 bridge auth sign-up-counts	--days
@@ -50,6 +51,12 @@ bridge app main [origin]	--confirm-passkeys
 bridge app related-origins	--add --remove --hosted --none --check
 bridge app sign-in	--location --path --return-path --email-links
 bridge app mode [mode]	--yes
+bridge app native-apps	
+bridge app native-apps files	--out
+bridge app traffic-limit	
+bridge app traffic-limit set <appId> <perMinute>	
+bridge app traffic-limit clear <appId>	
+bridge app traffic-limit list	--workspace
 bridge app tools	
 bridge app tools set	--any-assistant --assistant --short-code
 bridge app mcp	
@@ -59,6 +66,7 @@ bridge app mcp remove <url>
 bridge key	
 bridge key list	
 bridge key create	--name --privilege --expires-in-days
+bridge key privileges	
 bridge key revoke <id>	
 bridge plan	
 bridge plan list	--archived
@@ -78,7 +86,7 @@ bridge plan feature
 bridge plan feature add <plan> <feature>	
 bridge plan feature remove <plan> <feature>	
 bridge plan limit	
-bridge plan limit set <plan> <limit>	
+bridge plan limit set <plan> <limit>	--metered --hard
 bridge plan limit remove <plan> <metric>	
 bridge product	
 bridge product list	--archived
@@ -87,6 +95,9 @@ bridge product create <key>	--name --kind --description --price --feature --adds
 bridge product update <key>	--name --description --price --feature --adds
 bridge product archive <key>	--undo
 bridge product delete <key>	
+bridge product usage-price	
+bridge product usage-price set <product> <usage>	
+bridge product usage-price remove <product> <metric>	
 bridge metric	
 bridge metric list	
 bridge metric set <key>	--kind --name
@@ -96,7 +107,7 @@ bridge tax list
 bridge tax set <country>	--name --rate
 bridge tax remove <country>	
 bridge billing	
-bridge billing settings	--currency --return-url --auto-redirect --no-auto-redirect
+bridge billing settings	--currency --return-url --auto-redirect --no-auto-redirect --free-per-person
 bridge stripe	
 bridge stripe status	
 bridge stripe connect	--secret-key-stdin --publishable-key --live
@@ -137,7 +148,18 @@ bridge privilege update <privilege>	--new-key --description
 bridge privilege delete <privilege>	
 bridge workspace	
 bridge workspace list	--search --limit --after
+bridge workspace deal	
+bridge workspace deal get <workspace>	
+bridge workspace deal set <workspace>	--file
+bridge workspace deal remove <workspace>	
+bridge workspace billing-details	
+bridge workspace billing-details get <workspace>	
+bridge workspace billing-details set <workspace>	--name --address --tax-id --invoice-email
 bridge workspace limit [number]	
+bridge invoices	
+bridge invoices list <workspace>	--status
+bridge invoices issued <workspace> <basis>	--number --url --due
+bridge invoices paid <workspace> <basis>	
 bridge member	
 bridge member list	--workspace --search --limit --after
 bridge member get <member>	--workspace
@@ -150,7 +172,7 @@ bridge invite revoke <invite>	--workspace
 bridge tenant	
 bridge tenant list	
 bridge tenant get	--name --id
-bridge tenant create	--owner-email --name --plan --locale
+bridge tenant create	--owner-email --name --plan --no-plan --locale
 bridge tenant update	--name --id --new-name --locale --logo
 bridge tenant set-plan	--name --id --plan --interval --currency
 bridge tenant delete	--name --id --dry-run --yes

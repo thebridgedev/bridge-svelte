@@ -2,10 +2,15 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.42] - 2026-12-10
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.34 (the revocation list read with the app key, and the `Bridge-Client` header, TBP-1257).
+
 ### Changed
 
-- **Package versions come with each request (TBP-1257).** The page's client and `bridgeHandle`'s server name `bridge-svelte` (then auth-core) in the `Bridge-Client` header that auth-core sends with every request carrying a credential; Bridge removed the separate packages report. Takes effect with the auth-core release that sends the header (1.0.0-alpha.34, not yet published); the old report's test is a `todo` until then.
+- **Package versions come with each request (TBP-1257).** The page's client and `bridgeHandle`'s server name `bridge-svelte` (then auth-core) in the `Bridge-Client` header that auth-core sends with every request carrying a credential; Bridge removed the separate packages report. Takes effect with auth-core 1.0.0-alpha.34, which this release depends on.
 - **`bridgeHandle` needs `appKey` to check tokens** once on that auth-core: Bridge serves an app's revocation list to its own key only. The server guide says so.
+
 ### Fixed
 
 - **"Email me a code" (or "Email me a sign-in link") under the password form is no longer greyed out (TBP-1284).** It waited greyed for an email address, so it looked switched off on an empty page and stayed so when the browser filled the address in by itself. It is always pressable now; with no address, or one that is not an email, it says so under the email field and puts the cursor there, as the "Sign in" button does (TBP-1103). No public name changed.

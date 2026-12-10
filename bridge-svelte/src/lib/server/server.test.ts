@@ -89,7 +89,7 @@ async function run(handle: ReturnType<typeof bridgeHandle>, event: ReturnType<ty
 describe('bridgeHandle', () => {
 	it('gives the route the caller of a good token', async () => {
 		const { ring, fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		const event = eventFor({ authorization: `Bearer ${await personToken(ring)}` });
 		const { response, resolve } = await run(handle, event);
 		expect(await response.text()).toBe('ok');
@@ -99,7 +99,7 @@ describe('bridgeHandle', () => {
 
 	it('answers a bad signature 401 with WWW-Authenticate, and the route never runs', async () => {
 		const { ring, fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		const forged = tamper(await personToken(ring), (payload) => (payload['sub'] = 'usr-mallory'));
 		const { response, resolve } = await run(handle, eventFor({ authorization: `Bearer ${forged}` }));
 		expect(response.status).toBe(401);
@@ -109,7 +109,7 @@ describe('bridgeHandle', () => {
 
 	it('answers 401 once the session has ended', async () => {
 		const { ring, list, fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn, revocationIntervalMs: 20 });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn, revocationIntervalMs: 20 });
 		const token = await personToken(ring);
 		expect((await run(handle, eventFor({ authorization: `Bearer ${token}` }))).response.status).toBe(200);
 		await list.revoke('identity-access', { kind: 'session', id: 'ses-1' });
@@ -123,7 +123,7 @@ describe('bridgeHandle', () => {
 
 	it('answers a write in a workspace waiting to be deleted 403 with the workspace-not-active problem, and lets the read through (TBP-1165)', async () => {
 		const { ring, fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		const token = await personToken(ring, { wst: 'deletion_scheduled' });
 		expect((await run(handle, eventFor({ authorization: `Bearer ${token}` }, 'GET'))).response.status).toBe(200);
 		const write = await run(handle, eventFor({ authorization: `Bearer ${token}` }, 'POST'));
@@ -136,7 +136,7 @@ describe('bridgeHandle', () => {
 	it('answers a write 503 while the revocation list is behind, and lets the read through', async () => {
 		// The lanes vouch for a minute ago: fine for a read, too old for a write.
 		const { ring, fetchFn } = await issuer({ listNow: () => Date.now() - 60_000 });
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		const token = await personToken(ring);
 		expect((await run(handle, eventFor({ authorization: `Bearer ${token}` }, 'GET'))).response.status).toBe(200);
 		const write = await run(handle, eventFor({ authorization: `Bearer ${token}` }, 'POST'));
@@ -146,7 +146,7 @@ describe('bridgeHandle', () => {
 
 	it('leaves Authorization that is not Bridge\'s to the app: basic auth, a route\'s own bearer secret', async () => {
 		const { fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		for (const authorization of ['Basic dXNlcjpwYXNz', 'Bearer cron-secret-123', `Bearer ${'x'.repeat(10)}.${btoa(JSON.stringify({ iss: 'https://elsewhere.test' }))}.sig`]) {
 			const event = eventFor({ authorization });
 			const { response, resolve } = await run(handle, event);
@@ -158,7 +158,7 @@ describe('bridgeHandle', () => {
 
 	it('skips the routes it is told to, whatever they carry', async () => {
 		const { ring, fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn, skip: (event) => event.url.pathname.startsWith('/api/cron') });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn, skip: (event) => event.url.pathname.startsWith('/api/cron') });
 		const forged = tamper(await personToken(ring), (payload) => (payload['sub'] = 'usr-mallory'));
 		const { response, resolve } = await run(handle, eventFor({ authorization: `Bearer ${forged}` }, 'POST', '/api/cron/nightly'));
 		expect(response.status).toBe(200);
@@ -167,7 +167,7 @@ describe('bridgeHandle', () => {
 	});
 
 	it('lets a request without a credential through with no actor', async () => {
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: offline, discoveryRetryMs: 60000 });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: offline, discoveryRetryMs: 60000 });
 		const event = eventFor();
 		const { response } = await run(handle, event);
 		expect(await response.text()).toBe('ok');
@@ -178,7 +178,7 @@ describe('bridgeHandle', () => {
 
 	it('answers 503, never yes, while Bridge cannot check a token', async () => {
 		const { ring } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: offline, discoveryRetryMs: 60000 });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: offline, discoveryRetryMs: 60000 });
 		const { response, resolve } = await run(handle, eventFor({ authorization: `Bearer ${await personToken(ring)}` }));
 		expect(response.status).toBe(503);
 		expect(response.headers.get('content-type')).toBe('application/problem+json');
@@ -211,7 +211,7 @@ describe('keys on server endpoints', () => {
 	const open = (event: never) => requireActor(event, { openToKeys: true });
 	const setUp = async () => {
 		const { fetchFn } = await issuer();
-		return bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		return bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 	};
 
 	it('lets a key through an endpoint gated by a flag when its privileges match the flag\'s rule', async () => {
@@ -223,7 +223,7 @@ describe('keys on server endpoints', () => {
 
 	it('passes the workspace a key names (Bridge-Workspace, or x-tenant-id) when it reads flags, and only a valid one', async () => {
 		const { fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		workspacesSent.length = 0;
 		for (const named of [{ 'bridge-workspace': 'ws-1' }, { 'x-tenant-id': 'ws-2' }, { 'bridge-workspace': 'not a valid id!' }, {}] as Record<string, string>[]) {
 			const event = eventFor({ 'x-api-key': 'key-holder', ...named });
@@ -276,14 +276,14 @@ describe('keys on server endpoints', () => {
 
 	it('leaves a route in `skip` alone: no check, no actor, whatever it carries', async () => {
 		const { fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn, skip: (event) => event.url.pathname.startsWith('/api/cron') });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn, skip: (event) => event.url.pathname.startsWith('/api/cron') });
 		const { status } = await endpoint(handle, eventFor({ 'x-api-key': 'key-bare' }, 'POST', '/api/cron/nightly'), () => undefined);
 		expect(status).toBe(200);
 	});
 
 	it('gives a `skip` route an empty flag set when the request carries a key or token nothing checked', async () => {
 		const { ring, fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn, skip: (event) => event.url.pathname.startsWith('/api/cron') });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn, skip: (event) => event.url.pathname.startsWith('/api/cron') });
 		const foreignKey = eventFor({ 'x-api-key': 'key-holder' }, 'GET', '/api/cron/nightly');
 		const token = eventFor({ authorization: `Bearer ${await personToken(ring)}` }, 'GET', '/api/cron/nightly');
 		for (const event of [foreignKey, token]) {
@@ -305,7 +305,7 @@ describe('keys on server endpoints', () => {
 
 	it('asks Bridge for flags once on a person\'s write behind requireFlag: the workspace check\'s results serve the gate (TBP-1040)', async () => {
 		const { ring, fetchFn } = await issuer({ workspaceFlags: true });
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		const token = await personToken(ring);
 		// Warm up: the token check reads the issuer's keys and the revocation list first.
 		await endpoint(handle, eventFor({ authorization: `Bearer ${token}` }), unmarked);
@@ -318,7 +318,7 @@ describe('keys on server endpoints', () => {
 
 	it('still asks Bridge with the hints a gate on a write passes', async () => {
 		const { ring, fetchFn } = await issuer({ workspaceFlags: true });
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		const token = await personToken(ring);
 		await endpoint(handle, eventFor({ authorization: `Bearer ${token}` }), unmarked);
 		const before = workspacesSent.length;
@@ -328,7 +328,7 @@ describe('keys on server endpoints', () => {
 
 	it('lets a person through requireFlag when the flag is on for them', async () => {
 		const { ring, fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		const token = await personToken(ring);
 		expect((await endpoint(handle, eventFor({ authorization: `Bearer ${token}` }), gated)).status).toBe(200);
 	});
@@ -342,7 +342,7 @@ describe('require (naming table D3): the one server sign-in check, deciding as e
 		({ fetchFn, ring } = await issuer());
 	});
 	async function call(headers: Record<string, string>, options: RequireOptions = {}, method = 'GET') {
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		const event = eventFor(headers, method);
 		let answer: { status: number; body: Record<string, unknown> } = { status: 0, body: {} };
 		await handle({
@@ -396,7 +396,7 @@ describe('require (naming table D3): the one server sign-in check, deciding as e
 	it('requireActor still works the same, and says once that it is deprecated', async () => {
 		forgetDeprecations();
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-		const handle = bridgeHandle({ issuer: ISSUER, fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
 		for (let i = 0; i < 2; i += 1) {
 			const event = eventFor(await person());
 			await run(handle, event);

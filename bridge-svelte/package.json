@@ -1,6 +1,6 @@
 {
   "name": "@nebulr-group/bridge-svelte",
-  "version": "0.9.6",
+  "version": "0.9.6-legacy-alpha.0",
   "description": "The Bridge for SvelteKit: sign-in, workspaces and roles, feature flags, Stripe subscriptions and plan limits in one .env line and three files.",
   "author": "Iman Pouya",
   "license": "MIT",
@@ -65,7 +65,7 @@
     }
   },
   "dependencies": {
-    "@nebulr-group/bridge-auth-core": "^0.8.1",
+    "@nebulr-group/bridge-auth-core": "^0.8.1-legacy-alpha.0",
     "@simplewebauthn/browser": "^13.0.0"
   },
   "devDependencies": {

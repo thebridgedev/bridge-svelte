@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.40] - 2026-12-10
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (unchanged).
+
+### Changed
+
+- **"Sign in with a passkey" shows FIDO's passkey icon (TBP-1284).** FIDO Alliance's passkey mark, unchanged: the colour mark where the button's text is dark, FIDO's reverse mark where it is light (a dark scheme, or the primary button with light text). It replaces the drawn key. The passkey icon is a trademark of FIDO Alliance, Inc.
+- **A NOTICE file ships with the package,** naming each logo on the sign-in buttons, its owner and its terms (full sources in `provider-logos/SOURCES.md`).
+
 ## [1.0.0-alpha.39] - 2026-12-10
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (unchanged).

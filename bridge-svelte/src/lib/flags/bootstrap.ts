@@ -14,6 +14,7 @@
 // + standalone-SDK use, but its `apiBaseUrl` / `apiKey` args are now optional
 // and default to the values stored by `bridgeConfig.initConfig({...})`.
 
+import { PRODUCTION_API_BASE_URL } from '../shared/api-address.js';
 import {
   BridgeFlags,
   type BridgeFlagsMode,
@@ -179,12 +180,12 @@ export function createBridgeFlags(config: CreateBridgeFlagsConfig = {}): BridgeF
   let resolvedApiKey = config.apiKey;
   try {
     const stored = getConfig();
-    resolvedApiBaseUrl ??= stored.apiBaseUrl ?? 'https://api.thebridge.dev';
+    resolvedApiBaseUrl ??= stored.apiBaseUrl ?? PRODUCTION_API_BASE_URL;
     resolvedApiKey ??= stored.appId;
   } catch {
     // No initConfig call — only OK when the caller passed everything.
   }
-  if (!resolvedApiBaseUrl) resolvedApiBaseUrl = 'https://api.thebridge.dev';
+  if (!resolvedApiBaseUrl) resolvedApiBaseUrl = PRODUCTION_API_BASE_URL;
   if (!resolvedApiKey) {
     throw new Error(
       'createBridgeFlags: apiKey/appId could not be resolved. Call bridgeConfig.initConfig({ appId }) first or pass apiKey explicitly.',

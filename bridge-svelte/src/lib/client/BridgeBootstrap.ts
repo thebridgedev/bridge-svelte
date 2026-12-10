@@ -1,5 +1,6 @@
 // src/lib/bridge/bootstrap.ts
 
+import { PRODUCTION_API_BASE_URL } from '../shared/api-address.js';
 import { error, redirect, isRedirect } from '@sveltejs/kit';
 import { openFeatureUpgrade } from '../core/feature-upgrade.js';
 import { get } from 'svelte/store';
@@ -363,7 +364,7 @@ function startFlagDefinitions(): Promise<unknown> {
   try {
     const cfg = getConfig();
     if (!cfg.appId) return Promise.resolve();
-    return prefetchFlagDefinitions(cfg.apiBaseUrl ?? 'https://api.thebridge.dev', cfg.appId);
+    return prefetchFlagDefinitions(cfg.apiBaseUrl ?? PRODUCTION_API_BASE_URL, cfg.appId);
   } catch {
     return Promise.resolve();
   }

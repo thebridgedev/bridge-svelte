@@ -1,4 +1,5 @@
 // src/lib/config/bridgeConfig.ts
+import { PRODUCTION_API_BASE_URL } from '../../shared/api-address.js';
 import { derived, writable } from 'svelte/store';
 import type { RouteGuardConfig } from '../../auth/route-guard.js';
 import { initBridge } from '../../core/bridge-instance.js';
@@ -12,7 +13,7 @@ interface ConfigStoreState {
 }
 
 const DEFAULT_CONFIG: Partial<BridgeConfig> = {
-  apiBaseUrl: 'https://api.thebridge.dev',
+  apiBaseUrl: PRODUCTION_API_BASE_URL,
   defaultRedirectRoute: '/',
   signupRoute: '/auth/signup',
   debug: false

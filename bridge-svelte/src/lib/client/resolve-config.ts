@@ -7,11 +7,12 @@
 // standard variables here removes the boilerplate AND the trap; the no-guess
 // rule below is what keeps the second half true.
 
+import { PRODUCTION_API_BASE_URL } from '../shared/api-address.js';
 import type { BridgeConfig } from '../shared/types/config.js';
 import { logger } from '../shared/logger.js';
 
 /** Where Bridge's production API lives — the default when no address is set. */
-export const PRODUCTION_API_BASE_URL = 'https://api.thebridge.dev';
+export { PRODUCTION_API_BASE_URL };
 
 /** The standard Vite variables Bridge reads, already mapped to config fields. */
 export interface BridgeEnv {

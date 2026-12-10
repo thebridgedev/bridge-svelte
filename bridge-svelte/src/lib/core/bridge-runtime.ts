@@ -41,6 +41,7 @@
  * instance. Call `stopBridgeRuntime()` (e.g. on `<BridgeBootstrap />` destroy)
  * to flush the realtime client and unsubscribe from the token store.
  */
+import { PRODUCTION_API_BASE_URL } from '../shared/api-address.js';
 import {
   RealtimeClient,
   type FlagChange,
@@ -190,7 +191,7 @@ export function installBridgeAuthFetch(): void {
   if (typeof globalThis === 'undefined' || typeof globalThis.fetch === 'undefined') return;
   const config = getConfig();
   _originalFetch = globalThis.fetch;
-  globalThis.fetch = wrapFetchWithBridgeAuth(_originalFetch, config.apiBaseUrl ?? 'https://api.thebridge.dev');
+  globalThis.fetch = wrapFetchWithBridgeAuth(_originalFetch, config.apiBaseUrl ?? PRODUCTION_API_BASE_URL);
 }
 
 export function startBridgeRuntime(options: StartBridgeRuntimeOptions = {}): void {
@@ -212,7 +213,7 @@ export function startBridgeRuntime(options: StartBridgeRuntimeOptions = {}): voi
 
   _realtime = new RealtimeClient({
     ...(options.realtime ?? {}),
-    apiBaseUrl: config.apiBaseUrl ?? 'https://api.thebridge.dev',
+    apiBaseUrl: config.apiBaseUrl ?? PRODUCTION_API_BASE_URL,
     apiKey: config.appId,
     appId: _bootstrapAppId,
     getAuthToken: () => _currentAuthToken,
@@ -274,7 +275,7 @@ export function startBridgeRuntime(options: StartBridgeRuntimeOptions = {}): voi
       // BridgeAuth not constructed — config.appId it is.
     }
     try {
-      const res = await doFetch(`${config.apiBaseUrl ?? 'https://api.thebridge.dev'}/session/init`, {
+      const res = await doFetch(`${config.apiBaseUrl ?? PRODUCTION_API_BASE_URL}/session/init`, {
         method: 'GET',
         headers: { Authorization: `Bearer ${token}`, 'x-app-id': appId ?? '' },
       });
@@ -366,7 +367,7 @@ export function startBridgeRuntime(options: StartBridgeRuntimeOptions = {}): voi
     } catch {
       // BridgeAuth not constructed — config.appId it is.
     }
-    const base = (config.apiBaseUrl ?? 'https://api.thebridge.dev').replace(/\/+$/, '');
+    const base = (config.apiBaseUrl ?? PRODUCTION_API_BASE_URL).replace(/\/+$/, '');
 
     await Promise.all(
       metrics.map(async (metric) => {
@@ -617,7 +618,7 @@ export function startBridgeRuntime(options: StartBridgeRuntimeOptions = {}): voi
   // Token store subscription — owns realtime channel scoping + quotas HTTP
   // options + reauthorize on token-only refresh. Capability-specific subs
   // (e.g. flag eval context) are layered on top by their own bootstrappers.
-  const apiBaseUrl = config.apiBaseUrl ?? 'https://api.thebridge.dev';
+  const apiBaseUrl = config.apiBaseUrl ?? PRODUCTION_API_BASE_URL;
 
   // TBP-644 — the realtime connection must be re-authorized whenever the
   // token VALUE changes: rotation (A → B), but also first sign-in

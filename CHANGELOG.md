@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.41] - 2026-12-10
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (unchanged).
+
 ### Fixed
 
 - **The passkey icon is the size of the other icons (TBP-1284).** 1.0.0-alpha.40 sized FIDO's mark from its SVG's clear space, not the PNG's, so the mark drew about 20% larger than the envelope and building icons. Now 1.12em tall, lined up with them.

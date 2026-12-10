@@ -452,14 +452,14 @@
     width: 1.125em;
     height: 1.125em;
   }
-  /* FIDO's passkey icon (mark A, unchanged, never recoloured): the file keeps FIDO's clear space, the mark itself sits in
-     x 31-172, y 65-186 of its 216 box. At 2em the mark is 1.12em tall like the other icons; the margins give back the
-     clear space so the mark lines up with them. */
+  /* FIDO's passkey icon (mark A, unchanged, never recoloured): FIDO's PNG keeps its clear space, the mark itself fills
+     x 18-101, y 21-110 of 128 (70% of the height). At 1.6em the mark is 1.12em tall like the other icons; the margins give
+     back the clear space so the mark lines up with them. */
   [data-bridge-auth-form] .bridge-way-icon.bridge-passkey-icon {
-    width: 2em;
-    height: 2em;
+    width: 1.6em;
+    height: 1.6em;
     max-width: none;
-    margin: -0.602em -0.404em -0.278em -0.287em;
+    margin: -0.2625em -0.325em -0.2125em -0.225em;
     filter: none;
     opacity: 1;
   }

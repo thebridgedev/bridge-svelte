@@ -40,8 +40,8 @@
   class="bridge-way-icon bridge-passkey-icon"
   src={lightText ? markAReverse : markA}
   alt=""
-  width="32"
-  height="32"
+  width="26"
+  height="26"
   data-bridge-passkey-icon={lightText ? 'reverse' : 'colour'}
   bind:this={img}
 />

@@ -56,6 +56,7 @@
   import WorkspaceChooser from './WorkspaceChooser.svelte';
   import ReturnContinue from './ReturnContinue.svelte';
   import SocialButtons from './SocialButtons.svelte';
+  import ProviderButtons from './ProviderButtons.svelte';
   import SecondStepForm from './SecondStepForm.svelte';
   import CheckYourEmail from './CheckYourEmail.svelte';
   import LeakedPasswordStep from './LeakedPasswordStep.svelte';
@@ -866,7 +867,7 @@
         {/if}
         {#if noAccountWith !== null && options?.signUp !== false && !linkSent}
           <div data-bridge-social-create>
-            <SocialButtons providers={[noAccountWith]} intent="sign-up" disabled={loading} label={(name) => t('social.createAccount', { provider: name })} onError={(message, error) => { failure = message; onError?.(error); }} {messages} />
+            <ProviderButtons providers={[noAccountWith]} intent="sign-up" wording="sign-up" disabled={loading} onError={(message, error) => { failure = message; onError?.(error); }} {messages} />
             <!-- This button makes an account, so it is a sign-up (owner, 2 Dec, TBP-1081): the app's terms line, as on the sign-up form. -->
             <TermsNotice notice={options?.signUpNotice} appName={options?.app.name} {messages} />
           </div>
@@ -874,6 +875,7 @@
         {#if companyButton}
           <div class="bridge-sso-row">
             <button type="button" class="bridge-btn bridge-btn-secondary bridge-sso-btn" data-bridge-sso-sign-in onclick={() => { ssoMode = true; failure = null; notice = null; checks.clear(); }} disabled={loading}>
+              <svg class="bridge-way-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/></svg>
               {t('company.signIn')}
             </button>
           </div>

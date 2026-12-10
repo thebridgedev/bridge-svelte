@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Every provider's button has its logo and follows its brand rules (TBP-1284).** Google, Apple, Microsoft, GitHub, LinkedIn and Facebook each show the provider's own logo file (sources and terms in `provider-logos/SOURCES.md`). Apple is black on a light surface and white on a dark one; Google and Microsoft use their own light and dark fills, borders, text colours and fonts; GitHub, LinkedIn and Facebook sit on the secondary button, GitHub's mark black or white for it. The buttons read the surface they sit on (the card, else the page's colour scheme), so the hosted page's dark scheme gets the dark versions. A theme's tokens change their corner radius only.
+- **The web's order is Google, Apple, Microsoft, GitHub, LinkedIn, Facebook,** whatever order Bridge lists them in; the dashboard's switches still decide which show.
+- **Each provider's own words.** Microsoft's button says "Sign in with Microsoft". The one-click button after a sign-in found no account says "Sign up with Google / Apple / GitHub / LinkedIn" (was "Create an account with …", which no provider allows), "Continue with Facebook" and "Sign in with Microsoft". `social.createAccount` now says "Sign up with {provider}" in all 12 languages; new message `social.signInWith`.
+- **"Sign in with SSO" has a building icon,** like the passkey and email buttons.
+
+### Deprecated
+
+- **`SocialButtons`' `label` is no longer read (TBP-1284):** a provider's button says only the words its provider allows. It stays accepted, with one console warning, and goes in 2.0. Change the words for another language through `messages`.
+
 ## [1.0.0-alpha.38] - 2026-12-09
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (a refusal's `reason` from problem details, TBP-1274). The screens read the problem's `reason` themselves, so an older auth-core works too.

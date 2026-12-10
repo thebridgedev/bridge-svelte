@@ -540,21 +540,75 @@
   [data-bridge-auth-form] .bridge-sign-in-buttons > .bridge-sso-row { margin-bottom: 0; }
   [data-bridge-auth-form] .bridge-sign-in-buttons .bridge-btn { width: 100%; }
 
-  /* Sign in with Apple: Apple's own look, which a theme does not restyle (Human Interface Guidelines). */
-  [data-bridge-auth-form] .bridge-social-apple {
-    display: inline-flex;
+  /* ─── The providers' buttons (TBP-1284) ─────────────────────────────────────
+     Each as its provider's brand rules draw it. A theme's tokens change the corner radius only: Apple's, Google's and
+     Microsoft's fills, borders, text colours and fonts are the providers' own values, never a --bridge-* token, and every
+     logo is the provider's own file, never recoloured. GitHub, LinkedIn and Facebook have no button of their own: they sit
+     on Bridge's secondary button. data-bridge-social-scheme says whether the surface under them is dark. */
+  [data-bridge-social] .bridge-social-btn {
+    display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
+    gap: 0.625rem;
+    width: 100%;
+    min-height: 2.75rem;
+    box-sizing: border-box;
+    border-radius: var(--bridge-border-radius);
+    white-space: nowrap;
+  }
+  [data-bridge-social] .bridge-social-logo {
+    flex: none;
+    width: auto;
+    height: 1.125rem;
+    filter: none;
+    opacity: 1;
+  }
+  [data-bridge-social] .bridge-social-btn:disabled .bridge-social-logo { opacity: 0.6; }
+
+  /* Sign in with Apple (Human Interface Guidelines): black on a light surface, white on a dark one; the logo and the title
+     share one colour, in the system font. */
+  [data-bridge-social] .bridge-social-apple {
     background: #000;
     color: #fff;
     border: 1px solid #000;
-    border-radius: var(--bridge-border-radius);
-    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
     font-weight: 500;
+    gap: 0.375rem;
   }
-  [data-bridge-auth-form] .bridge-social-apple:hover:not(:disabled) { background: #1d1d1f; }
-  [data-bridge-auth-form] .bridge-social-apple-logo { width: 1em; height: 1.15em; margin-top: -0.15em; }
+  [data-bridge-social] .bridge-social-apple:hover:not(:disabled) { background: #1d1d1f; border-color: #1d1d1f; }
+  [data-bridge-social-scheme="dark"] .bridge-social-apple { background: #fff; color: #000; border-color: #fff; }
+  [data-bridge-social-scheme="dark"] .bridge-social-apple:hover:not(:disabled) { background: #f2f2f2; border-color: #f2f2f2; }
+  [data-bridge-social] .bridge-social-apple .bridge-social-logo { margin-top: -0.125rem; }
+
+  /* Sign in with Google (Google Identity branding guidelines): light #FFFFFF / #747775 / #1F1F1F, dark #131314 / #8E918F /
+     #E3E3E3; Google Sans Medium 14/20 with Roboto after it; the standard G. */
+  [data-bridge-social] .bridge-social-google {
+    background: #fff;
+    color: #1f1f1f;
+    border: 1px solid #747775;
+    font-family: "Google Sans", Roboto, Arial, sans-serif;
+    font-weight: 500;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.25px;
+    padding: 0 12px;
+  }
+  [data-bridge-social] .bridge-social-google:hover:not(:disabled) { background: #f2f2f2; }
+  [data-bridge-social-scheme="dark"] .bridge-social-google { background: #131314; color: #e3e3e3; border-color: #8e918f; }
+  [data-bridge-social-scheme="dark"] .bridge-social-google:hover:not(:disabled) { background: #1f1f20; }
+
+  /* Sign in with Microsoft (Microsoft Entra branding): light #FFFFFF / #8C8C8C / #5E5E5E, dark #2F2F2F / #FFFFFF; Segoe UI
+     Semibold; the four squares. */
+  [data-bridge-social] .bridge-social-azure {
+    background: #fff;
+    color: #5e5e5e;
+    border: 1px solid #8c8c8c;
+    font-family: "Segoe UI", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    font-weight: 600;
+  }
+  [data-bridge-social] .bridge-social-azure:hover:not(:disabled) { background: #f3f3f3; }
+  [data-bridge-social-scheme="dark"] .bridge-social-azure { background: #2f2f2f; color: #fff; border-color: #2f2f2f; }
+  [data-bridge-social-scheme="dark"] .bridge-social-azure:hover:not(:disabled) { background: #3a3a3a; border-color: #3a3a3a; }
 
   [data-bridge-auth-form] .bridge-backup-code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

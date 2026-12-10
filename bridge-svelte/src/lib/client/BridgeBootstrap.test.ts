@@ -602,7 +602,7 @@ describe('bridgeBootstrap(options) returns the layout load (TBP-695)', () => {
       h.s.authenticated = true;
       const data = await layoutLoad(event('/anything'));
       expect(data.config.appId).toBe('env-app');
-      expect(data.config.apiBaseUrl).toBe('https://api-stage.thebridge.dev');
+      expect(data.config.apiBaseUrl).toBe('https://api-stage.thebridge.dev/legacy');
       expect(data.routeConfig).toEqual({ rules: [], defaultAccess: 'protected' });
       expect(h.s.calls.initBridge).toBe(1);
     } finally {
@@ -618,7 +618,7 @@ describe('bridgeBootstrap(options) returns the layout load (TBP-695)', () => {
       h.s.authenticated = true;
       const data = await bridgeBootstrap({ appId: 'explicit-app', rules: ROUTES.rules })(event('/'));
       expect(data.config.appId).toBe('explicit-app');
-      expect(data.config.apiBaseUrl).toBe('https://api-stage.thebridge.dev');
+      expect(data.config.apiBaseUrl).toBe('https://api-stage.thebridge.dev/legacy');
     } finally {
       vi.unstubAllEnvs();
     }

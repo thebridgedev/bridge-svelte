@@ -7,7 +7,7 @@
 // standard variables here removes the boilerplate AND the trap; the no-guess
 // rule below is what keeps the second half true.
 
-import { PRODUCTION_API_BASE_URL } from '../shared/api-address.js';
+import { legacyApiBase, PRODUCTION_API_BASE_URL } from '../shared/api-address.js';
 import type { BridgeConfig } from '../shared/types/config.js';
 import { logger } from '../shared/logger.js';
 
@@ -125,7 +125,8 @@ export function resolveBridgeConfig(
   }
 
   const resolved: BridgeConfig = { ...options, appId };
-  if (apiBaseUrl) resolved.apiBaseUrl = apiBaseUrl;
+  // The old API, under /legacy (TBP-1279), also when the app names the API's root.
+  if (apiBaseUrl) resolved.apiBaseUrl = legacyApiBase(apiBaseUrl);
   else delete resolved.apiBaseUrl;
   if (hostedUrl) resolved.hostedUrl = hostedUrl;
   else delete resolved.hostedUrl;

@@ -63,7 +63,7 @@ describe('bridge.usage — TBP-697', () => {
     const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit)?.method === 'PUT');
     expect(put, 'no PUT reached fetch').toBeTruthy();
     const [url, init] = put as [string, RequestInit];
-    expect(url).toBe(`${API}/usage/gauge/projects`);
+    expect(url).toBe(`${API}/legacy/usage/gauge/projects`);
     expect(JSON.parse(init.body as string)).toEqual({ value: 8 });
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer user-tok');
   });

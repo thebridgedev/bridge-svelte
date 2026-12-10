@@ -22,7 +22,7 @@ describe('precedence: explicit option > environment > default', () => {
     );
     expect(config).toMatchObject({
       appId: 'env-app',
-      apiBaseUrl: STAGE_API,
+      apiBaseUrl: `${STAGE_API}/legacy`,
       hostedUrl: STAGE_HOSTED,
       debug: true,
     });
@@ -37,17 +37,17 @@ describe('precedence: explicit option > environment > default', () => {
     expect(config.appId).toBe('explicit-app');
     expect(config.debug).toBe(false);
     // Not passed explicitly → still the environment's.
-    expect(config.apiBaseUrl).toBe(STAGE_API);
+    expect(config.apiBaseUrl).toBe(`${STAGE_API}/legacy`);
     expect(config.hostedUrl).toBe(STAGE_HOSTED);
   });
 
   it('an explicit address wins over an environment address', () => {
     const config = resolveBridgeConfig(
-      { apiBaseUrl: 'http://localhost:3200' },
+      { apiBaseUrl: 'http://localhost:3200/legacy' },
       { appId: 'env-app', apiBaseUrl: STAGE_API },
       false
     );
-    expect(config.apiBaseUrl).toBe('http://localhost:3200');
+    expect(config.apiBaseUrl).toBe('http://localhost:3200/legacy');
   });
 
   it('leaves the address to the SDK default (production) when neither sets it', () => {
@@ -120,7 +120,7 @@ describe('reads the real Vite variables', () => {
 
     const config = resolveBridgeConfig();
     expect(config.appId).toBe('stage-app');
-    expect(config.apiBaseUrl).toBe(STAGE_API);
+    expect(config.apiBaseUrl).toBe(`${STAGE_API}/legacy`);
     expect(config.apiBaseUrl).not.toBe(PRODUCTION_API_BASE_URL);
   });
 });

@@ -81,7 +81,7 @@ describe('useQuota(metric) — TBP-697', () => {
     // The first read asked the server, with the user's token.
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(`${API}/usage/quota/projects`);
+    expect(url).toBe(`${API}/legacy/usage/quota/projects`);
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok');
 
     await settle();
@@ -200,8 +200,8 @@ describe('useQuota(metric) — TBP-697', () => {
     await settle();
     expect(q.used).toBe(3);
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
-      `${API}/usage/quota/projects`,
-      `${API}/usage/quota/users`,
+      `${API}/legacy/usage/quota/projects`,
+      `${API}/legacy/usage/quota/users`,
     ]);
   });
 });

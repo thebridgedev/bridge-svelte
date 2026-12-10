@@ -80,7 +80,8 @@ export function startClient(config: ResolvedConfig, extra?: Partial<BridgeOption
 		...(config.linkAddress === undefined ? {} : { linkAddress: config.linkAddress }),
 		// A payer comes back from checkout and the billing portal to the subscription page, which confirms the payment there.
 		billingReturn: () => (typeof location === 'undefined' ? undefined : `${location.origin}${config.billingBase}`),
-		// Said to Bridge once with auth-core's own, so the app's command center shows which packages it runs.
+		// Named with auth-core's own in Bridge-Client on every request with the person's token, so the app's
+		// command center shows which packages it runs.
 		packages: [{ name: 'bridge-svelte', version: VERSION }],
 		...extra,
 	});

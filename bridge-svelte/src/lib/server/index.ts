@@ -41,6 +41,7 @@ import {
 } from '@nebulr-group/bridge-auth-core/server';
 import { readCredentials } from '@nebulr-group/bridge-auth-core/verifier';
 import type { FlagRequirement } from '../core/config.js';
+import { VERSION } from '../core/version.js';
 import { deprecated } from './deprecated.js';
 import { isPasskeyFileRequest, passkeyFileServer, type PasskeyFileServer, type PasskeyFilesAnswer } from './passkey-files.js';
 
@@ -108,7 +109,8 @@ function serverFor(options: BridgeServerOptions): BridgeServer {
 	const known = servers.get(id);
 	let server = known !== undefined && known.fetch === options.fetch ? known.server : undefined;
 	if (server === undefined) {
-		server = createBridgeServer(options);
+		// Its requests to Bridge with the app key name bridge-svelte in Bridge-Client, as the page's do.
+		server = createBridgeServer({ packages: [{ name: 'bridge-svelte', version: VERSION }], ...options });
 		// A failed first start is retried by the client; never an unhandled rejection.
 		server.ready.catch(() => undefined);
 		servers.set(id, { server, fetch: options.fetch });

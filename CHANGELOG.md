@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Package versions come with each request (TBP-1257).** The page's client and `bridgeHandle`'s server name `bridge-svelte` (then auth-core) in the `Bridge-Client` header that auth-core sends with every request carrying a credential; Bridge removed the separate packages report. Takes effect with the auth-core release that sends the header (1.0.0-alpha.34, not yet published); the old report's test is a `todo` until then.
+- **`bridgeHandle` needs `appKey` to check tokens** once on that auth-core: Bridge serves an app's revocation list to its own key only. The server guide says so.
+
 ## [1.0.0-alpha.38] - 2026-12-09
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (a refusal's `reason` from problem details, TBP-1274). The screens read the problem's `reason` themselves, so an older auth-core works too.

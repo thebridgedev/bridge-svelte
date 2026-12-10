@@ -458,6 +458,8 @@
    * shows while the field still holds what was checked; typing in the field clears it.
    */
   const checks = new FieldChecks();
+  /** The email and password form, whose email field the "Email me a code / link" row under it checks. */
+  let passwordForm = $state<HTMLFormElement | null>(null);
   const emailProblem = $derived(checks.of('email', email));
   const passwordProblem = $derived(checks.of('password', password));
 
@@ -517,8 +519,11 @@
   async function sendLink(event?: Event) {
     event?.preventDefault();
     if (loading) return;
-    // The form's own Enter or button checks its field; the "Email me a link" row under the password form needs an address.
-    if (event?.currentTarget instanceof HTMLFormElement ? !checkFields(event.currentTarget) : !email.trim()) return;
+    // The form's own Enter or button checks its field. The "Email me a code / link" row under the password form checks that
+    // form's email field, and says under it what is missing: the row is never greyed out waiting for an address (TBP-1284,
+    // as TBP-1103 for the submit buttons: a browser that filled the field in may not have told the page yet).
+    const form = event?.currentTarget instanceof HTMLFormElement ? event.currentTarget : passwordForm;
+    if (form ? !checkFields(form) : !email.trim()) return;
     failure = null;
     notice = null;
     loading = true;
@@ -756,7 +761,7 @@
     {:else if linkSent}
       <Alert variant="info">{t('magicLink.sent')}</Alert>
     {:else if passwordOffered}
-      <form novalidate onsubmit={submit}>
+      <form novalidate onsubmit={submit} bind:this={passwordForm}>
         <div class="bridge-form-group">
           {#if byUsername}
             <label for="login-email">{t('field.username')}</label>
@@ -860,7 +865,7 @@
         {/if}
         {#if linkButton}
           <div class="bridge-sso-row">
-            <button type="button" class="bridge-btn bridge-btn-secondary bridge-sso-btn" data-bridge-magic-link-send onclick={sendLink} disabled={loading || !email.trim()}>
+            <button type="button" class="bridge-btn bridge-btn-secondary bridge-sso-btn" data-bridge-magic-link-send onclick={sendLink} disabled={loading}>
               <svg class="bridge-way-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
               {codeOffered ? t('magicLink.sendCode') : t('magicLink.send')}
             </button>

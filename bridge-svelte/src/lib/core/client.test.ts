@@ -280,14 +280,8 @@ describe('bridgeFetch and the upgrade dialog', () => {
 	});
 });
 
-describe('the packages the page runs (TBP-868)', () => {
-	it('tells Bridge bridge-svelte once, when someone is signed in, and not the auth-core it came with (TBP-1047)', async () => {
-		const { fake, client } = setup();
-		await client.ready;
-		await client.signIn.start({ email: 'alice@acme.test', password: PASSWORD });
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		const said = fake.requests.filter((each) => each.method === 'POST' && each.path.endsWith('/packages-seen')).map((each) => (each.body as { package: string }).package);
-		expect(said).toEqual(['bridge-svelte']);
-	});
+describe('the packages the page runs (TBP-868, TBP-1257)', () => {
+	// Bridge no longer takes a packages report: auth-core names bridge-svelte in Bridge-Client on every request with the
+	// person's token. That auth-core is not published yet (no publish in TBP-1257 part D); this turns on with the bump.
+	it.todo("names bridge-svelte, then auth-core, in Bridge-Client on every request with the person's token (auth-core 1.0.0-alpha.34)");
 });

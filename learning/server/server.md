@@ -12,7 +12,7 @@ import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
 
 export const handle = bridgeHandle({
   issuer: publicEnv.PUBLIC_BRIDGE_ISSUER,
-  appKey: env.BRIDGE_APP_KEY, // only for counting usage; keep it on the server
+  appKey: env.BRIDGE_APP_KEY, // token checks read the app's revocation list with it (TBP-1257); keep it on the server
 });
 ```
 

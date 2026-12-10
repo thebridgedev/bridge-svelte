@@ -79,6 +79,23 @@ describe('Enter submits every end-user screen', () => {
     },
   );
 
+  // TBP-1284: the same for a plain button that sends what a field holds, such as "Email me a code" under the password form:
+  // it is never greyed out waiting for the field, and says under the field what is missing when pressed.
+  it.each(['SignInForm', 'SignUpForm', 'ForgotPassword', 'HandoffSignIn', 'EmailCodeScreen', 'SetPassword', 'ChangePassword', 'VerifyEmail'].map((name) => [name, sourceOf(name)]))(
+    '%s: no button waits greyed out for a field',
+    (_, source) => {
+      for (const button of source.match(/<button[^>]*>/g) ?? []) {
+        expect(button).not.toMatch(/disabled=\{[^}]*(\.trim\(\)|!password|!current|!confirm|code\.length|=== '')/);
+      }
+    },
+  );
+
+  it("SignInForm: \"Email me a code\" checks the password form's email field, as the form's own button does", () => {
+    const source = sourceOf('SignInForm');
+    expect(source).toMatch(/<form novalidate onsubmit=\{submit\} bind:this=\{passwordForm\}>/);
+    expect(source).toMatch(/: passwordForm;\s*if \(form \? !checkFields\(form\)/);
+  });
+
   it('the shared password field\'s toggle is a plain button, so Enter never presses it', () => {
     expect(sourceOf('PasswordInput')).toMatch(/<button\s+type="button"/);
   });

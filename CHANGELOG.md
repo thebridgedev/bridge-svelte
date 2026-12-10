@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **"Email me a code" (or "Email me a sign-in link") under the password form is no longer greyed out (TBP-1284).** It waited greyed for an email address, so it looked switched off on an empty page and stayed so when the browser filled the address in by itself. It is always pressable now; with no address, or one that is not an email, it says so under the email field and puts the cursor there, as the "Sign in" button does (TBP-1103). No public name changed.
+
 ## [1.0.0-alpha.41] - 2026-12-10
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (unchanged).

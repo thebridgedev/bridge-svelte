@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.39] - 2026-12-10
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (unchanged).
+
 ### Changed
 
 - **Every provider's button has its logo and follows its brand rules (TBP-1284).** Google, Apple, Microsoft, GitHub, LinkedIn and Facebook each show the provider's own logo file (sources and terms in `provider-logos/SOURCES.md`). Apple is black on a light surface and white on a dark one; Google and Microsoft use their own light and dark fills, borders, text colours and fonts; GitHub, LinkedIn and Facebook sit on the secondary button, GitHub's mark black or white for it. The buttons read the surface they sit on (the card, else the page's colour scheme), so the hosted page's dark scheme gets the dark versions. A theme's tokens change their corner radius only.

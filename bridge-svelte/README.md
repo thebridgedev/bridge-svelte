@@ -87,4 +87,6 @@ All the guides: [the learning docs](https://github.com/thebridgedev/bridge-svelt
 
 ## License
 
-[MIT](https://github.com/thebridgedev/bridge-svelte/blob/main/LICENSE) © Nebulr. Built by [The Bridge](https://thebridge.dev/?utm_source=npm&utm_medium=readme&utm_campaign=bridge-svelte).
+[MIT](https://github.com/thebridgedev/bridge-svelte/blob/main/LICENSE) © Nebulr.
+
+The providers' logos on the sign-in buttons are their owners' artwork, used unchanged under each owner's brand rules; see [NOTICE](NOTICE). The passkey icon is a trademark of FIDO Alliance, Inc. Built by [The Bridge](https://thebridge.dev/?utm_source=npm&utm_medium=readme&utm_campaign=bridge-svelte).

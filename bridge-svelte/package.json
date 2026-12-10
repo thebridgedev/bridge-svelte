@@ -29,7 +29,8 @@
 		"!dist/**/*.test.*",
 		"!dist/**/*.spec.*",
 		"README.md",
-		"LICENSE"
+		"LICENSE",
+		"NOTICE"
 	],
 	"sideEffects": [
 		"**/*.css"

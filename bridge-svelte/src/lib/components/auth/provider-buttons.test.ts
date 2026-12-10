@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 import SocialButtons from './SocialButtons.svelte';
 import ProviderButtons from './ProviderButtons.svelte';
+import PasskeyIcon from './PasskeyIcon.svelte';
 import { inWebOrder, isDarkColour, onDarkSurface, parseColour, providerWording } from '../../core/provider-buttons.js';
 import { translator } from '../../core/i18n.js';
 
@@ -125,5 +126,36 @@ describe('a dark surface', () => {
     expect(onDarkSurface(at([{ bg: 'rgba(0, 0, 0, 0)', scheme: 'light dark' }]), style, () => true)).toBe(true);
     expect(onDarkSurface(at([{ bg: 'rgba(0, 0, 0, 0)', scheme: 'light dark' }]), style, () => false)).toBe(false);
     expect(onDarkSurface(at([{ bg: 'rgba(0, 0, 0, 0)' }]), style, () => true)).toBe(false);
+  });
+});
+
+describe('the passkey button: FIDO\'s passkey icon (TBP-1284)', () => {
+  const icon = files['./PasskeyIcon.svelte'] as string;
+  const form = files['./SignInForm.svelte'] as string;
+
+  it('the passkey button shows FIDO\'s mark A, not a drawn key', () => {
+    const button = /<button[^>]*data-bridge-passkey-sign-in[^>]*>([\s\S]*?)<\/button>/.exec(form)?.[1] ?? '';
+    expect(button).toContain('<PasskeyIcon />');
+    expect(button).not.toMatch(/<svg/);
+  });
+
+  it('uses FIDO\'s own files, the colour mark for dark text and the reverse mark for light text, never recoloured', () => {
+    expect(icon).toMatch(/import markA from '\.\/logos\/fido-passkey-mark-a\.png'/);
+    expect(icon).toMatch(/import markAReverse from '\.\/logos\/fido-passkey-mark-a-reverse\.png'/);
+    expect(icon).toMatch(/src=\{lightText \? markAReverse : markA\}/);
+    expect(icon).not.toMatch(/currentColor|fill=|mask|style=/);
+    const rule = css.slice(css.indexOf('.bridge-way-icon.bridge-passkey-icon {'), css.indexOf('.bridge-form-group {'));
+    expect(rule).toMatch(/filter: none;/);
+    expect(rule).not.toMatch(/var\(--bridge/);
+  });
+
+  it('is the colour mark until the browser says the text is light', () => {
+    const { body } = render(PasskeyIcon);
+    expect(body).toMatch(/data-bridge-passkey-icon="colour"/);
+    expect(body).toMatch(/alt=""/);
+  });
+
+  it('the credit line is in the README and the NOTICE', () => {
+    for (const f of ['../../../../README.md', '../../../../NOTICE']) expect(readFileSync(new URL(f, import.meta.url), 'utf8')).toContain('The passkey icon is a trademark of FIDO Alliance, Inc.');
   });
 });

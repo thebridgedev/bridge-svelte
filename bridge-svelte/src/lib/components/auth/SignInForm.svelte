@@ -64,6 +64,7 @@
   import { holdSignInPage as holdForLeak } from '../../core/sign-in-hold.js';
   import EmailCodeScreen from './EmailCodeScreen.svelte';
   import PasskeyOffer from './PasskeyOffer.svelte';
+  import PasskeyIcon from './PasskeyIcon.svelte';
   import { showNotice } from '../../core/notice.js';
   import TermsNotice from '../shared/TermsNotice.svelte';
   import DeviceSignIn from './DeviceSignIn.svelte';
@@ -852,7 +853,7 @@
         {#if passkeyButton}
           <div class="bridge-sso-row">
             <button type="button" class="bridge-btn {emailFormShown ? 'bridge-btn-secondary' : 'bridge-btn-primary'} bridge-sso-btn" data-bridge-passkey-sign-in onclick={signInWithPasskey} disabled={loading}>
-              <svg class="bridge-way-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14 9l2.5 2.5"/></svg>
+              <PasskeyIcon />
               {t('passkey.signIn')}
             </button>
           </div>

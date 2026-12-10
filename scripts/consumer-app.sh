@@ -48,9 +48,12 @@ if [ "$KIT" = "3" ]; then
   # SvelteKit 3 reads its settings from the sveltekit() plugin, and its TypeScript settings from $app/tsconfig.
   mv vite.config.kit3.ts vite.config.ts
   rm -f svelte.config.js
+  # ...and reads an environment variable only once src/env.ts declares it; the app key comes from $app/env/private.
+  mv src/env.kit3.ts src/env.ts
+  mv src/hooks.server.kit3.ts src/hooks.server.ts
   sed -i.bak 's|"extends": "./.svelte-kit/tsconfig.json"|"extends": "$app/tsconfig"|' tsconfig.json && rm -f tsconfig.json.bak
 else
-  rm -f vite.config.kit3.ts
+  rm -f vite.config.kit3.ts src/env.kit3.ts src/hooks.server.kit3.ts
 fi
 
 echo "==> SvelteKit $KIT: install the packed package (${DEPS[*]})"
@@ -58,8 +61,23 @@ npm install --no-audit --no-fund --save-dev "${DEPS[@]}"
 npm install --no-audit --no-fund "$PACKED" ${BRIDGE_AUTH_CORE:+"@nebulr-group/bridge-auth-core@$BRIDGE_AUTH_CORE"}
 node -e 'const k=require("@sveltejs/kit/package.json").version; if (!k.startsWith(process.argv[1] + ".")) { console.error(`expected SvelteKit ${process.argv[1]}, got ${k}`); process.exit(1); } console.log(`SvelteKit ${k}`)' "$KIT"
 
-echo "==> SvelteKit $KIT: build"
-npm run build
+echo "==> SvelteKit $KIT: build (without the app key: a build needs no secret)"
+env -u BRIDGE_APP_KEY npm run build
+
+# TBP-1288: without the app key, bridgeHandle refuses to start with its own error instead of refusing every token.
+echo "==> SvelteKit $KIT: without BRIDGE_APP_KEY the server refuses to start"
+env -u BRIDGE_APP_KEY ./node_modules/.bin/vite preview > no-key.log 2>&1 & nokey=$!; pids+=($nokey)
+for _ in $(seq 1 120); do kill -0 "$nokey" 2>/dev/null || break; sleep 0.5; done
+if kill -0 "$nokey" 2>/dev/null; then
+  kill "$nokey" 2>/dev/null || true
+  echo "the app started without BRIDGE_APP_KEY; bridgeHandle should refuse to" >&2; tail -20 no-key.log >&2; exit 1
+fi
+if ! grep -q 'bridgeHandle has no app key' no-key.log; then
+  echo "the app stopped without BRIDGE_APP_KEY, but not with bridgeHandle's no-app-key error" >&2; tail -20 no-key.log >&2; exit 1
+fi
+
+# A test key, not a secret: the fake Bridge serves no revocation list, and the smoke test sends no token.
+export BRIDGE_APP_KEY=consumer-app-test-key
 
 echo "==> SvelteKit $KIT: start the app and the fake Bridge"
 node fake-bridge.mjs & pids+=($!)

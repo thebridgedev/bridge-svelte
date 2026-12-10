@@ -30,4 +30,10 @@ test.describe('@TBP-741 the app from the packed package', () => {
 		await expect(page.locator('input[type="email"]')).toBeVisible();
 		expect(errors).toEqual([]);
 	});
+
+	test('the server started with the app key and checks calls to the app\'s API (TBP-1288)', async ({ request }) => {
+		const response = await request.get('/api/caller');
+		// 500 here means bridgeHandle refused to start: the key did not reach it (on SvelteKit 3, src/env.ts).
+		expect(response.status()).toBe(401);
+	});
 });

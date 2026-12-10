@@ -68,7 +68,8 @@ export default defineConfig({
 						command: 'bun run dev',
 						cwd: 'demo',
 						url: baseURL,
-						env: { PUBLIC_BRIDGE_ISSUER: issuer },
+						// The local issuer serves no revocation list; any key lets bridgeHandle start (TBP-1288).
+						env: { PUBLIC_BRIDGE_ISSUER: issuer, BRIDGE_APP_KEY: process.env.BRIDGE_APP_KEY ?? 'local-e2e-app-key' },
 						reuseExistingServer: true,
 						timeout: 120_000,
 					},
@@ -80,7 +81,7 @@ export default defineConfig({
 						command: 'bun run dev -- --port 3002',
 						cwd: 'demo',
 						url: memoryURL,
-						env: { PUBLIC_BRIDGE_ISSUER: issuer, PUBLIC_DEMO_STORAGE: 'memory' },
+						env: { PUBLIC_BRIDGE_ISSUER: issuer, PUBLIC_DEMO_STORAGE: 'memory', BRIDGE_APP_KEY: process.env.BRIDGE_APP_KEY ?? 'local-e2e-app-key' },
 						reuseExistingServer: true,
 						timeout: 120_000,
 					},

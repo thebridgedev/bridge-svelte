@@ -67,6 +67,35 @@ export const load = bridgeBootstrap({ rules: [{ match: '/', public: true }] });
 
 In your app's settings in Bridge, add your app's address as a browser address and `https://<your app>/auth` as its email-links address. See the [Quickstart](https://github.com/thebridgedev/bridge-svelte/blob/v1/learning/quickstart/quickstart.md).
 
+### On your server
+
+`bridgeHandle` in `src/hooks.server.ts` checks the token each call to your API carries. It needs your app's key (`bridge key create`), kept in the server's secrets as `BRIDGE_APP_KEY`, and throws as the server starts when the key is missing or empty.
+
+```ts
+// src/hooks.server.ts, SvelteKit 3
+import { BRIDGE_APP_KEY } from '$app/env/private';
+import { PUBLIC_BRIDGE_ISSUER } from '$app/env/public';
+import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDGE_APP_KEY });
+
+// src/env.ts, SvelteKit 3: a variable is read only once it is declared (`bridge app setup` writes this)
+import { defineEnvVars } from '@sveltejs/kit/env';
+export const variables = defineEnvVars({
+  PUBLIC_BRIDGE_ISSUER: { public: true },
+  BRIDGE_APP_KEY: { schema: (value) => value }, // read when the app starts, so a build needs no secret
+});
+```
+
+```ts
+// src/hooks.server.ts, SvelteKit 2 (unlike SvelteKit 3, no declaration needed)
+import { env } from '$env/dynamic/private';
+import { env as pub } from '$env/dynamic/public';
+import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+export const handle = bridgeHandle({ issuer: pub.PUBLIC_BRIDGE_ISSUER, appKey: env.BRIDGE_APP_KEY });
+```
+
+See [Your server](https://github.com/thebridgedev/bridge-svelte/blob/v1/learning/server/server.md).
+
 ## What it gives you
 
 | Area | Pieces |

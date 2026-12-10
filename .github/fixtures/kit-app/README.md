@@ -8,7 +8,13 @@ over HTTP), so it needs no stage app and no secret.
 - `+layout.ts`: `bridgeBootstrap` with one public page; everything else needs a sign-in.
 - `auth/[...bridge]`: `BridgeAuthRoutes`.
 - `account`: a protected page with `ProfileName`, `SignOutButton` and `FeatureFlag`.
-- `smoke/smoke.spec.ts`: the sign-in page renders its form; the protected page sends a signed-out visitor to sign-in.
+- `hooks.server.ts` and `api/caller`: `bridgeHandle` with the app key, and an endpoint that `require`s a caller. On
+  SvelteKit 3 the key is declared in `src/env.ts` (`env.kit3.ts`) and read from `$app/env/private`
+  (`hooks.server.kit3.ts`); the script swaps both in.
+- `smoke/smoke.spec.ts`: the sign-in page renders its form; the protected page sends a signed-out visitor to sign-in;
+  the API answers a call with no token 401, so the server started with its key.
+- The script also starts the app once without `BRIDGE_APP_KEY` and checks that `bridgeHandle` refuses to start with its
+  `[bridge] bridgeHandle has no app key` error (TBP-1288).
 
 SvelteKit 3 reads its settings from the `sveltekit()` plugin: `vite.config.kit3.ts` replaces `vite.config.ts` and
 `svelte.config.js` is removed (the script does it).

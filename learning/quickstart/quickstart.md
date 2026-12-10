@@ -62,7 +62,7 @@ export const variables = defineEnvVars({
 });
 ```
 
-(or pass `issuer` to `bridgeBootstrap()` yourself). SvelteKit 2 reads `.env` as it is; only SvelteKit 3 needs the declaration.
+(or pass `issuer` to `bridgeBootstrap()` yourself). SvelteKit 2 reads `.env` as it is; only SvelteKit 3 needs the declaration. Your server's key, `BRIDGE_APP_KEY`, is declared there too once you check tokens on your server: see [Your server](../server/server.md#checking-tokens). `bridge app setup` writes `src/env.ts` with both on SvelteKit 3.
 
 In your app's settings in Bridge, also add:
 

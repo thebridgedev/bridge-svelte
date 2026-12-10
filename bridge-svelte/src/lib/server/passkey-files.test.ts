@@ -40,7 +40,7 @@ function setUp(options: { passkeyFiles?: boolean; own?: (path: string) => Respon
 		}
 		return new Response(null, { status: 404 });
 	}) as typeof fetch;
-	const handle = bridgeHandle({ issuer, fetch: fetchFn, ...(options.passkeyFiles === undefined ? {} : { passkeyFiles: options.passkeyFiles }) });
+	const handle = bridgeHandle({ issuer, appKey: 'app-key-1', fetch: fetchFn, ...(options.passkeyFiles === undefined ? {} : { passkeyFiles: options.passkeyFiles }) });
 	const resolve = vi.fn(async (event: { url: URL }) => options.own?.(event.url.pathname) ?? new Response('app', { status: 404 }));
 	const get = (path: string, method = 'GET', host = 'acme.io') => {
 		const url = new URL(`https://${host}${path}`);

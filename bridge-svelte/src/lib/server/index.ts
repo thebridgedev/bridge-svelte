@@ -7,7 +7,20 @@
  * a browser, so the app key never reaches a page.
  *
  * ```ts
- * // src/hooks.server.ts
+ * // src/hooks.server.ts on SvelteKit 3 (declare BRIDGE_APP_KEY in src/env.ts first, below)
+ * import { BRIDGE_APP_KEY } from '$app/env/private';
+ * import { PUBLIC_BRIDGE_ISSUER } from '$app/env/public';
+ * import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+ * export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDGE_APP_KEY });
+ *
+ * // src/env.ts on SvelteKit 3: a variable is read only once the app declares it
+ * import { defineEnvVars } from '@sveltejs/kit/env';
+ * export const variables = defineEnvVars({
+ *   PUBLIC_BRIDGE_ISSUER: { public: true },
+ *   BRIDGE_APP_KEY: { schema: (value) => value }, // read when the app starts, so a build needs no secret
+ * });
+ *
+ * // src/hooks.server.ts on SvelteKit 2 (reads .env as it is)
  * import { env } from '$env/dynamic/private';
  * import { env as pub } from '$env/dynamic/public';
  * import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
@@ -28,8 +41,13 @@
  *
  * Token checks follow the app's revocation list, so a session that ended or
  * a member who was removed is refused within seconds. While Bridge cannot be
- * checked, the answer is 503, never yes.
+ * checked, the answer is 503, never yes. The list is read with the app key,
+ * so `bridgeHandle` refuses to start without one (TBP-1288).
  */
+// `building` is in `$app/environment` on SvelteKit 2 and in `$app/env` on 3, which keeps the old name working (it warns
+// in dev) without types for it, as bootstrap.ts does with `$env/dynamic/public`.
+// @ts-ignore -- typed on SvelteKit 2, untyped on 3
+import { building } from '$app/environment';
 import { error, json, type RequestEvent } from '@sveltejs/kit';
 import {
 	createBridgeServer,
@@ -178,6 +196,14 @@ function refusal(status: number, detail: string): Response {
 	return json({ type: 'about:blank', title: status === 401 ? 'Unauthorized' : 'Service Unavailable', status, detail }, { status, headers });
 }
 
+/** Why `bridgeHandle` will not start without the app key, and the fix for each SvelteKit major (TBP-1288). */
+const NO_APP_KEY =
+	'[bridge] bridgeHandle has no app key (appKey is empty), so every token check would be refused: Bridge gives the ' +
+	"revocation list only to the app's own key. Pass appKey: your app's key (`bridge key create`), kept in the " +
+	"server's secrets as BRIDGE_APP_KEY. On SvelteKit 3 a variable is read only once the app declares it: add " +
+	'`BRIDGE_APP_KEY: { schema: (value) => value }` to defineEnvVars in src/env.ts (`bridge app setup` does it) and ' +
+	"import it from '$app/env/private'. On SvelteKit 2, read it from '$env/dynamic/private'.";
+
 /**
  * The `handle` for `hooks.server.ts`. A request that carries a Bridge
  * credential (a token this issuer issued, or a Bridge key) is checked before
@@ -185,8 +211,14 @@ function refusal(status: number, detail: string): Response {
  * checked right now 503. Any other request goes on with `actor: null`,
  * including one with an `Authorization` header that is not Bridge's; protect
  * a route with `requireActor`, and leave routes out with `skip`.
+ *
+ * Throws when `appKey` is missing or empty (except while SvelteKit builds),
+ * so a server that could check no token never starts quietly.
  */
 export function bridgeHandle(options: BridgeHandleOptions): Handle {
+	// Without the app key the revocation list cannot be read and every token would be refused: say so when the app starts,
+	// not as a 401 on each call. Skipped while SvelteKit builds (prerendering loads the hooks without the server's secrets).
+	if (!building && (typeof options.appKey !== 'string' || options.appKey.trim() === '')) throw new Error(NO_APP_KEY);
 	const { strictWrites = true, skip, passkeyFiles = true, ...serverOptions } = options;
 	const server = serverFor(serverOptions);
 	const files = passkeyFiles ? passkeyFilesOf(server) : null;

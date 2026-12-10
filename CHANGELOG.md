@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.43] - 2026-12-10
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.34 (unchanged).
+
+### Changed
+
+- **`bridgeHandle` refuses to start without the app key (TBP-1288).** Since auth-core 1.0.0-alpha.34 the revocation list is read with the app key only, so a server without one refused every token, quietly. `bridgeHandle` now throws as the server starts when `appKey` is missing or empty, with `[bridge] bridgeHandle has no app key` and the fix for SvelteKit 3 and 2. It does not throw while SvelteKit builds (prerendering loads the hooks without the server's secrets). Token checks themselves are unchanged. No public name changed.
+
+### Fixed
+
+- **The server docs read the app key the SvelteKit 3 way too (TBP-1288).** On SvelteKit 3, `$env/dynamic/private` and `$app/env/private` hold only the variables `src/env.ts` declares, so `env.BRIDGE_APP_KEY` was empty there even when set. The server guide, the READMEs, the quickstart, the server entry's doc comment and the MCP prompts now show both: on SvelteKit 3, `BRIDGE_APP_KEY: { schema: (value) => value }` in `src/env.ts` (not `{}`, which makes SvelteKit check it during the build, so a build without the secret fails) and `import { BRIDGE_APP_KEY } from '$app/env/private'`; on SvelteKit 2, `$env/dynamic/private` as before.
+- The app built from the packed package (TBP-741) now runs `bridgeHandle` with the app key on SvelteKit 2 and 3 and calls an endpoint, and checks that it refuses to start without the key.
+
 ## [1.0.0-alpha.42] - 2026-12-10
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.34 (the revocation list read with the app key, and the `Bridge-Client` header, TBP-1257).

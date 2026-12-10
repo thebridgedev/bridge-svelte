@@ -8,6 +8,7 @@ import { fakeRevocationList, makeLaneKey, type LaneKey } from '../../../test-fix
 import { isHttpError } from '@sveltejs/kit';
 import { bridgeHandle, flagsFor, meter, require, requireActor, requireFlag, type RequireOptions } from './index.js';
 import { forgetDeprecations } from './deprecated.js';
+import { setBuilding } from '../../../test-stubs/app-environment.js';
 
 const ORIGIN = 'https://bridge.test';
 const ISSUER = `${ORIGIN}/identity-access/apps/${APP}`;
@@ -187,6 +188,30 @@ describe('bridgeHandle', () => {
 
 	it('says how to set it up when the hook is missing', () => {
 		expect(() => requireActor({ locals: {} } as never)).toThrow(/bridgeHandle/);
+	});
+});
+
+describe('bridgeHandle without an app key (TBP-1288)', () => {
+	it('refuses to start, naming the fix for SvelteKit 3 and 2, instead of refusing every token', async () => {
+		const { fetchFn } = await issuer();
+		for (const appKey of [undefined, '', '   ']) {
+			const start = () => bridgeHandle({ issuer: ISSUER, fetch: fetchFn, ...(appKey === undefined ? {} : { appKey }) });
+			expect(start).toThrow(/^\[bridge\] bridgeHandle has no app key/);
+			expect(start).toThrow(/src\/env\.ts/);
+			expect(start).toThrow(/\$app\/env\/private/);
+			expect(start).toThrow(/\$env\/dynamic\/private/);
+		}
+	});
+
+	it('lets SvelteKit build (prerendering loads the hooks without the secrets), and starts with a key', async () => {
+		const { fetchFn } = await issuer();
+		setBuilding(true);
+		try {
+			expect(() => bridgeHandle({ issuer: ISSUER, fetch: fetchFn })).not.toThrow();
+		} finally {
+			setBuilding(false);
+		}
+		expect(() => bridgeHandle({ issuer: ISSUER, fetch: fetchFn, appKey: 'app-key-1' })).not.toThrow();
 	});
 });
 

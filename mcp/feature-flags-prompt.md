@@ -104,12 +104,18 @@ const theme = flag('theme', 'light');        // a store: $theme
 
 ## On your server
 
+`bridgeHandle` needs the app key (`bridge key create --name <name>`, kept in the server's secrets as `BRIDGE_APP_KEY`): token checks read the app's revocation list with it, and it refuses to start without one.
+
 ```ts
-// src/hooks.server.ts
-import { env as publicEnv } from '$env/dynamic/public';
+// src/hooks.server.ts, SvelteKit 3 (declare BRIDGE_APP_KEY in src/env.ts: `BRIDGE_APP_KEY: { schema: (value) => value }`;
+// without it the key reads as empty)
+import { BRIDGE_APP_KEY } from '$app/env/private';
+import { PUBLIC_BRIDGE_ISSUER } from '$app/env/public';
 import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
 
-export const handle = bridgeHandle({ issuer: publicEnv.PUBLIC_BRIDGE_ISSUER });
+export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDGE_APP_KEY });
+
+// SvelteKit 2 (no declaration, unlike SvelteKit 3): import { env } from '$env/dynamic/private' and pass appKey: env.BRIDGE_APP_KEY
 ```
 
 ```ts

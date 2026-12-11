@@ -60,7 +60,7 @@ export type Revocation = Record<string, unknown> & { kind: string };
 const CUTOFF_SKEW_MS = 2000;
 const WITHOUT_CUTOFF = new Set(['token', 'session', 'key']);
 
-interface Stored {
+export interface Stored {
   seq: number;
   at: number;
   before: number | null;

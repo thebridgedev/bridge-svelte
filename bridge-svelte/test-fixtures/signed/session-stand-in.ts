@@ -1,5 +1,5 @@
 // Copied from @nebulr-group/bridge-auth-core 1.0.0-alpha.37 (src/__tests__/v1/session-stand-in.ts, MIT): Bridge as the server
-// session design says it behaves (G1, G2, G5), for the session tests. Only the imports differ. Keep in step with auth-core.
+// session design says it behaves (G1, G2, G5), for the session tests. Only the imports and ORIGIN (set for the browser tests) differ. Keep in step with auth-core.
 /**
  * Bridge, standing in for the server sign-in session (TBP-1320), as the server session design says Bridge behaves once
  * G1, G2 and G5 are built (TBP-1313, TBP-1314, TBP-1316). Strict, so a client that leans on anything looser fails:
@@ -19,7 +19,8 @@ import { createBridgeServer, type BridgeServerOptions } from '@nebulr-group/brid
 import { APP, makeKeyRing, mint, type KeyRing } from './fixtures.js';
 import { fakeRevocationList, makeLaneKey, type LaneKey } from './revocation-fixtures.js';
 
-export const ORIGIN = 'https://bridge.test';
+// The browser tests serve it over HTTP on this machine (e2e/harness/session-bridge.ts).
+export const ORIGIN = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.['SESSION_STAND_IN_ORIGIN'] ?? 'https://bridge.test';
 export const ISSUER = `${ORIGIN}/identity-access/apps/${APP}`;
 export const AUDIENCE = `${ORIGIN}/api`;
 export const APP_KEY = 'app-key-1';

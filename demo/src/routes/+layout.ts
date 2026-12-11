@@ -1,19 +1,15 @@
 import { bridgeBootstrap } from '@nebulr-group/bridge-svelte';
 import { env } from '$env/dynamic/public';
+import { rules } from '$lib/rules';
 
-export const ssr = false;
+// PUBLIC_DEMO_SESSION=true renders pages on the server with the server sign-in session (hooks.server.ts gives
+// bridgeHandle the session secret); otherwise the page holds the session itself and renders in the browser.
+export const ssr = env.PUBLIC_DEMO_SESSION === 'true';
 
 // The issuer comes from PUBLIC_BRIDGE_ISSUER, so the same build runs against
 // a local Bridge or stage.
 export const load = bridgeBootstrap({
-	rules: [
-		{ match: '/', public: true },
-		{ match: '/custom/*', public: true },
-		{ match: '/framed/*', public: true },
-		{ match: '/headless', public: true },
-		// A page only some people see: the flag's rule says who.
-		{ match: '/reports', featureFlag: 'reports', redirectTo: '/' }
-	],
+	rules,
 	// Bridge's own sign-in page turns this on to sign people in for the CLI.
 	handoff: { loopback: true, program: 'the Bridge CLI' },
 	// PUBLIC_DEMO_STORAGE=memory keeps the session in the page's memory only: nothing in the browser's storage.

@@ -9,13 +9,20 @@
 import { stageIssuer } from './stage/stage-issuer';
 
 /** The emails whose link a test reads: `invite` for either invite email. */
-export type LinkPurpose = 'verify-sign-up' | 'reset-password' | 'invite' | 'magic-link' | 'passkey-setup';
+export type LinkPurpose = 'verify-sign-up' | 'reset-password' | 'invite' | 'magic-link' | 'passkey-setup' | 'email-change' | 'email-revert';
 
 export interface Person {
 	readonly email: string;
 	readonly password: string;
 	readonly firstName?: string;
-	readonly workspaces?: readonly { readonly id: string; readonly name: string; readonly role?: string }[];
+	readonly lastName?: string;
+	/** Who manages the address (`google`…): it cannot be changed in the app. The local issuer only. */
+	readonly managedBy?: string;
+	/** The app's own fields on the profile; `editable: false` is read-only there. The local issuer only. */
+	readonly customFields?: readonly { readonly label: string; readonly userLabel?: string; readonly type: string; readonly regex?: string; readonly value: string | null; readonly editable?: boolean }[];
+		readonly workspaces?: readonly { readonly id: string; readonly name: string; readonly role?: string; readonly mfa?: boolean }[];
+	/** The phone a workspace's text-message second step sends its code to; none: the person sets one up first. */
+	readonly phone?: string;
 }
 
 export interface TestIssuer {
@@ -24,6 +31,8 @@ export interface TestIssuer {
 	/** The plans the app offers, as a test names them. */
 	readonly plans: { readonly free: string; readonly pro: string; readonly count: number };
 	reset(): Promise<void>;
+	/** Starts over with passkeys offered next to password and sign-in links (TBP-59). The local issuer only: before adding people. */
+	offerPasskeys?(): Promise<void>;
 	/** The server's id for a workspace the spec named (the local issuer keeps the spec's own). */
 	workspaceId(spec: string): string;
 	addPerson(person: Person): Promise<void>;
@@ -49,6 +58,10 @@ export interface TestIssuer {
 	endSessions(email: string): Promise<void>;
 	/** Makes every session's last sign-in an hour old, so actions that want a recent sign-in ask the person to confirm it is them. */
 	signedInLongAgo(): Promise<void>;
+	/** Marks these passwords as found in a public leak, with the app on Warn or Refuse (TBP-85). The local issuer only. */
+	leakPasswords?(passwords: readonly string[], mode: 'warn' | 'refuse'): Promise<void>;
+	/** The last second-step code texted to a phone (full international number). The local issuer only. */
+	lastText(phone: string): Promise<string>;
 }
 
 class LocalIssuer implements TestIssuer {
@@ -71,6 +84,9 @@ class LocalIssuer implements TestIssuer {
 
 	async reset() {
 		await this.call('/reset', {});
+	}
+	async offerPasskeys() {
+		await this.call('/reset', { methods: ['password', 'magicLink', 'passkeys'] });
 	}
 	workspaceId(spec: string) {
 		return spec;
@@ -97,6 +113,9 @@ class LocalIssuer implements TestIssuer {
 	async requireCheckoutReturnOn(origins: readonly string[] | null) {
 		await this.call('/checkout-return-on', { origins });
 	}
+	async lastText(phone: string) {
+		return ((await this.call(`/text?${new URLSearchParams({ to: phone })}`)) as { code: string }).code;
+	}
 	async settlePayment() {
 		await this.call('/settle-payment', {});
 	}
@@ -114,6 +133,9 @@ class LocalIssuer implements TestIssuer {
 	}
 	async signedInLongAgo() {
 		await this.call('/signed-in-long-ago', {});
+	}
+	async leakPasswords(passwords: readonly string[], mode: 'warn' | 'refuse') {
+		await this.call('/leak-passwords', { passwords, mode });
 	}
 }
 

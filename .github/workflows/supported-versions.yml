@@ -1,0 +1,51 @@
+# Supported versions (TBP-825): bridge-svelte supports SvelteKit 2 and 3 with Svelte 5, and proves it on both before
+# every publish and on every pull request: the type check, the unit tests and the demo build on each (scripts/test-kit.sh),
+# and a real app built from the packed package, started and smoke-tested on each (TBP-741, consumer-app.yml).
+# publish-pipeline.yml needs this workflow, so a failure on either version blocks the publish.
+name: Supported versions
+
+on:
+  pull_request:
+    branches: [main, v1]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: No merge-conflict markers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check-conflict-markers.sh
+
+  kit:
+    name: SvelteKit ${{ matrix.kit }} (check, unit tests, demo build)
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: ['2', '3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bash scripts/test-kit.sh ${{ matrix.kit }}
+
+  app:
+    name: App from the packed package
+    needs: guard
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: ['2', '3']
+    uses: ./.github/workflows/consumer-app.yml
+    with:
+      framework-version: ${{ matrix.kit }}

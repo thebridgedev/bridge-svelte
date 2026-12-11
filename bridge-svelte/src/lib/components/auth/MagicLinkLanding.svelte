@@ -22,10 +22,15 @@
   import AuthFormWrapper from '../shared/AuthFormWrapper.svelte';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import PasskeyOffer from './PasskeyOffer.svelte';
   import WorkspaceChooser from './WorkspaceChooser.svelte';
   import SecondStepForm from './SecondStepForm.svelte';
   import { takeEmailLink } from './email-link.js';
-  import { bounded, handOff, leave } from './finish-link.js';
+  import { previewLink } from '../../core/link-preview.js';
+  import LinkConfirm from './LinkConfirm.svelte';
+  import LinkGone from './LinkGone.svelte';
+  import { bounded, handOff, heldReturn, leave } from './finish-link.js';
+  import ReturnContinue from './ReturnContinue.svelte';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
     /** The link's token. @default read from the page's address */
@@ -44,15 +49,25 @@
   const authBase = config?.authBase ?? '/auth';
 
   type State =
+    | { step: 'checking' }
+    | { step: 'confirm'; token: string }
+    | { step: 'gone'; state: 'used' | 'expired' }
     | { step: 'working' }
     | { step: 'signed-in'; to: string }
     | { step: 'rechecked' }
+    | { step: 'return'; url: string }
     | { step: 'workspace'; workspaces: readonly WorkspaceChoice[]; choose: (id: string) => Promise<SignInStep> }
     | { step: 'second'; second: Extract<SignInStep, { next: 'second_step' } | { next: 'second_step_setup' }> }
-    | { step: 'failed'; message: string; kind: string | null };
-  let view = $state<State>({ step: 'working' });
+    | { step: 'failed'; message: string; kind: string | null }
+    | { step: 'offer' };
+  let view = $state<State>({ step: 'checking' });
 
+  /** Signed in by the link: a passkey is offered first when Bridge says so (TBP-536), then on. */
   async function finish() {
+    view = { step: 'offer' };
+  }
+
+  async function goOn() {
     if (onSignIn) {
       onSignIn();
       return;
@@ -70,7 +85,9 @@
   }
 
   async function follow(step: SignInStep) {
-    if (step.done && step.rechecked === true) view = { step: 'rechecked' };
+    const held = heldReturn(step);
+    if (held !== null) view = { step: 'return', url: held };
+    else if (step.done && step.rechecked === true) view = { step: 'rechecked' };
     else if (handOff(step)) view = { step: 'working' };
     else if (step.done) await finish();
     else if (step.next === 'workspace') view = { step: 'workspace', workspaces: step.workspaces, choose: step.choose };
@@ -84,8 +101,18 @@
       view = { step: 'failed', message: t('verify.missingLink'), kind: null };
       return;
     }
-    bounded(getBridge().magicLink.finish(found)).then(follow).catch(fail);
+    // One button first: nothing is used up until it is pressed, so a mail scanner that opens the link spoils nothing.
+    void previewLink(found).then((state) => {
+      view = state === 'open' ? { step: 'confirm', token: found } : { step: 'gone', state };
+    });
   });
+
+  function confirm() {
+    if (view.step !== 'confirm') return;
+    const found = view.token;
+    view = { step: 'working' };
+    bounded(getBridge().magicLink.finish(found)).then(follow).catch(fail);
+  }
 
   async function choose(id: string) {
     if (view.step !== 'workspace') return;
@@ -97,13 +124,28 @@
   }
 </script>
 
-{#if view.step === 'working'}
+{#if view.step === 'offer'}
+  <PasskeyOffer onDone={() => void goOn()} {messages} class={className} {style} />
+{:else if view.step === 'checking'}
+  <AuthFormWrapper heading={null} class={className} {style} data-bridge-magic-link="checking" {...rest}>
+    <div class="bridge-auth-settling" data-bridge-auth-settling>
+      <Spinner size={24} />
+      <span>{t('link.checking')}</span>
+    </div>
+  </AuthFormWrapper>
+{:else if view.step === 'confirm'}
+  <LinkConfirm heading={t('login.heading')} {headingSnippet} label={t('login.submit')} onconfirm={confirm} {messages} class={className} {style} data-bridge-magic-link="confirm" {...rest} />
+{:else if view.step === 'gone'}
+  <LinkGone heading={t('login.heading')} {headingSnippet} state={view.state} href={`${authBase}/sign-in`} {messages} class={className} {style} data-bridge-magic-link={view.state} {...rest} />
+{:else if view.step === 'working'}
   <AuthFormWrapper heading={null} class={className} {style} data-bridge-magic-link="working" {...rest}>
     <div class="bridge-auth-settling" data-bridge-auth-settling>
       <Spinner size={24} />
       <span>{t('magicLink.finishing')}</span>
     </div>
   </AuthFormWrapper>
+{:else if view.step === 'return'}
+  <ReturnContinue url={view.url} {headingSnippet} {messages} class={className} {style} {...rest} />
 {:else if view.step === 'rechecked'}
   <AuthFormWrapper heading={t('recheck.heading')} {headingSnippet} class={className} {style} data-bridge-magic-link="rechecked" {...rest}>
     <Alert variant="success">{t('recheck.confirmed')}</Alert>

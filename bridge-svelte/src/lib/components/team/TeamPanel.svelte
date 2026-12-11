@@ -1,18 +1,24 @@
 <!--
   The team panel: members, pending invites, workspace settings and the
   person's own profile, as tabs. The Invites tab shows only for someone who
-  may manage the team (the `teamManage` flag). `tabBar` replaces the tabs.
+  may manage the team (the `teamManage` flag). The Activity tab (the
+  workspace's audit log) shows only when the app turns it on
+  (`showActivityTab`), and then only to those who may read the workspace's
+  activity (the `auditRead` flag: by default Owner and Admin). `tabBar`
+  replaces the tabs.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
-  import { canManageTeam } from '../../core/flags.js';
+  import { canManageTeam, canReadActivity } from '../../core/flags.js';
+  import { translator } from '../../core/i18n.js';
+  import ActivityList from './ActivityList.svelte';
   import InviteList from './InviteList.svelte';
   import MemberList from './MemberList.svelte';
   import ProfileForm from './ProfileForm.svelte';
   import WorkspaceForm from './WorkspaceForm.svelte';
 
-  type TabId = 'members' | 'invites' | 'workspace' | 'profile';
+  type TabId = 'members' | 'invites' | 'activity' | 'workspace' | 'profile';
   type Tab = { id: TabId; label: string };
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
@@ -20,6 +26,8 @@
     showInvitesTab?: boolean;
     showWorkspaceTab?: boolean;
     showProfileTab?: boolean;
+    /** The workspace's activity: who did what, and when. Off unless the app turns it on; shown on the `auditRead` flag. */
+    showActivityTab?: boolean;
     onError?: (error: unknown) => void;
     tabBar?: Snippet<[{ tabs: Tab[]; activeTab: string; setTab: (id: string) => void }]>;
   }
@@ -29,6 +37,7 @@
     showInvitesTab = true,
     showWorkspaceTab = true,
     showProfileTab = true,
+    showActivityTab = false,
     onError,
     tabBar,
     class: className,
@@ -36,17 +45,20 @@
     ...rest
   }: Props = $props();
 
+  const t = translator();
   const canManage = canManageTeam();
+  const canRead = canReadActivity();
 
   // svelte-ignore state_referenced_locally
   let chosen = $state<TabId>(defaultTab);
 
   const tabs = $derived(
     [
-      { id: 'members', label: 'Members' } as Tab,
-      showInvitesTab && $canManage && ({ id: 'invites', label: 'Invites' } as Tab),
-      showWorkspaceTab && ({ id: 'workspace', label: 'Workspace' } as Tab),
-      showProfileTab && ({ id: 'profile', label: 'Profile' } as Tab),
+      { id: 'members', label: t('team.tab.members') } as Tab,
+      showInvitesTab && $canManage && ({ id: 'invites', label: t('team.tab.invites') } as Tab),
+      showActivityTab && $canRead && ({ id: 'activity', label: t('team.tab.activity') } as Tab),
+      showWorkspaceTab && ({ id: 'workspace', label: t('team.tab.workspace') } as Tab),
+      showProfileTab && ({ id: 'profile', label: t('team.tab.profile') } as Tab),
     ].filter((tab): tab is Tab => Boolean(tab)),
   );
 
@@ -78,6 +90,8 @@
       <MemberList {onError} />
     {:else if activeTab === 'invites'}
       <InviteList {onError} />
+    {:else if activeTab === 'activity'}
+      <ActivityList {onError} />
     {:else if activeTab === 'workspace'}
       <WorkspaceForm {onError} />
     {:else if activeTab === 'profile'}

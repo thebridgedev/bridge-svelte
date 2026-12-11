@@ -4,6 +4,37 @@
 
 This is the 1.0 alpha. It runs in the browser (`ssr = false`) and signs people in with email and password. Other sign-in methods join later without changes to your code.
 
+## SvelteKit 2 or 3
+
+bridge-svelte works on SvelteKit 2 and SvelteKit 3, with Svelte 5. The three files below are the same on both. What differs is your app's own setup:
+
+| | SvelteKit 2 | SvelteKit 3 |
+|---|---|---|
+| Settings (adapter, preprocess) | `svelte.config.js` | the `sveltekit()` plugin in `vite.config.ts` |
+| TypeScript | `"extends": "./.svelte-kit/tsconfig.json"` | `"extends": "$app/tsconfig"` |
+| Your `src/lib` folder | `$lib/…` | `#lib/…` (or keep `$lib` with `alias: { $lib: 'src/lib' }`) |
+| Environment variables | read from `.env` as they are | declared in `src/env.ts` (step 2) |
+
+```js
+// svelte.config.js (SvelteKit 2; SvelteKit 3 has none, see below)
+import adapter from '@sveltejs/adapter-auto';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+
+export default { preprocess: vitePreprocess(), kit: { adapter: adapter() } };
+```
+
+```ts
+// vite.config.ts (SvelteKit 3: no svelte.config.js)
+import adapter from '@sveltejs/adapter-auto';
+import { sveltekit } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [sveltekit({ preprocess: vitePreprocess(), adapter: adapter() })],
+});
+```
+
 ## 1. Install
 
 ```sh
@@ -31,12 +62,13 @@ export const variables = defineEnvVars({
 });
 ```
 
-(or pass `issuer` to `bridgeBootstrap()` yourself). SvelteKit 2 reads `.env` as it is.
+(or pass `issuer` to `bridgeBootstrap()` yourself). SvelteKit 2 reads `.env` as it is; only SvelteKit 3 needs the declaration. Your server's key, `BRIDGE_APP_KEY`, is declared there too once you check tokens on your server: see [Your server](../server/server.md#checking-tokens). `bridge app setup` writes `src/env.ts` with both on SvelteKit 3.
 
 In your app's settings in Bridge, also add:
 
 - your app's address (`https://app.example.com`, and `http://localhost:5173` while developing) as a **browser address**, so your pages may call Bridge;
-- `https://app.example.com/auth` as the **email-links address**, so links in Bridge's emails (finishing sign-up, resetting a password, invites) land on your sign-in pages.
+- `https://app.example.com/auth` as the **email-links address**, so links in Bridge's emails (finishing sign-up, resetting a password, invites, passkey setup) land on your sign-in pages. [Sign-in pages](../sign-in/sign-in.md#email-links) says which page each link opens and how your settings decide where it opens.
+- optionally, an address with the **sign-out** use (`https://app.example.com/goodbye`): where people land after signing out. Without one they land on your sign-in page.
 
 ## 3. Write three files
 
@@ -90,7 +122,7 @@ bridgeBootstrap({
   issuer,                 // default: PUBLIC_BRIDGE_ISSUER
   rules,                  // route rules, first match wins
   defaultAccess,          // 'protected' (default) or 'public' for routes no rule matches
-  auth: { base, afterSignIn, afterSignOut }, // '/auth', '/', the sign-in page
+  auth: { base, afterSignIn, afterSignOut }, // '/auth', '/', the sign-in page (when Bridge names no sign-out page)
   returnToParam,          // 'redirectUri'
   locale, messages,       // the language, and your own wording
   tokenOrigins,           // other origins your API runs on, for bridgeFetch

@@ -7,6 +7,7 @@
   It is the same step SignUpForm shows once its link is sent.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { onDestroy, onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -23,10 +24,14 @@
     email: string;
     /** Called once signed in. Without it, goes to the return address. */
     onSignIn?: () => void;
+    /** Why the address is checked, said above the rest: e.g. a provider that did not confirm it (TBP-1064). @default none */
+    reason?: string | null;
+    /** Below the text, inside the card: e.g. "Already have an account? Log in" (TBP-1064). */
+    footer?: Snippet;
     messages?: BridgeMessages;
   }
 
-  let { email, onSignIn, messages, class: className, style, ...rest }: Props = $props();
+  let { email, onSignIn, reason = null, footer, messages, class: className, style, ...rest }: Props = $props();
 
   const t = $derived(translator(messages));
   const config = peekConfig();
@@ -58,9 +63,11 @@
 
 <AuthFormWrapper heading={t('signup.successHeading')} class={className} {style} data-bridge-sign-up-step="sent" {...rest}>
   {#snippet descriptionSnippet()}
+    {#if reason}<p class="bridge-step-desc" data-bridge-check-reason>{reason}</p>{/if}
     <p class="bridge-step-desc" data-bridge-sign-up-sent>{t('signup.successDescription', { email })}</p>
   {/snippet}
   {#if confirmed}
     <Alert variant="success" data-bridge-sign-up-confirmed>{t('signup.confirmedElsewhere')}</Alert>
   {/if}
+  {#if footer}{@render footer()}{/if}
 </AuthFormWrapper>

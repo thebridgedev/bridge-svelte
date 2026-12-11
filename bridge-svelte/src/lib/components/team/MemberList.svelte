@@ -5,7 +5,7 @@
   message. The list fetches again on Live notices about accounts.
 -->
 <script lang="ts">
-  import type { Member } from '@nebulr-group/bridge-auth-core';
+  import type { Member, MemberActions } from '@nebulr-group/bridge-auth-core';
   import { onDestroy } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import { getBridge } from '../../core/client.js';
@@ -14,6 +14,8 @@
   import { resource } from '../../core/stores.js';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
+  import { rowActions } from './actions.js';
+  import { assignRefusal } from './refusal.js';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import EditMemberDialog from './EditMemberDialog.svelte';
   import InviteDialog from './InviteDialog.svelte';
@@ -72,7 +74,10 @@
   const isOff = (m: Member) => m.status === 'disabled' || m.status === 'suspended';
 
   function statusLabel(m: Member): string {
-    if (isOff(m)) return 'Disabled';
+    if (isOff(m)) return t('team.status.disabled');
+    if (m.status === 'active') return t('team.status.active');
+    if (m.status === 'invited') return t('team.status.invited');
+    // Any other status Bridge names reads as its own words.
     const words = m.status.replace(/_/g, ' ');
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
@@ -86,17 +91,40 @@
     const parts = Object.entries(source)
       .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0)
       .map(([key, n]) => `${n.toLocaleString()} ${key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase()}`);
-    return parts.length > 0 ? `This also removes ${parts.join(', ')}.` : null;
+    // The counted things are Bridge's own names for them, as words.
+    return parts.length > 0 ? t('team.remove.alsoRemoves', { items: parts.join(', ') }) : null;
   }
 
   function fail(error: unknown): string {
     onError?.(error);
-    return errorMessage(error, t);
+    // A refusal Bridge words for people (a member not theirs to act on): its heading and plain reason, not the keys.
+    const refused = assignRefusal(error);
+    return refused === null ? errorMessage(error, t) : `${refused.heading}. ${refused.reason}`;
   }
 
-  function toggleMenu(event: MouseEvent, id: string) {
+  // What the person may do to the member whose menu is open: Bridge's answer, asked each time a menu opens.
+  let menuActions = $state<{ id: string; actions: MemberActions | null } | null>(null);
+  const row = $derived(rowActions(menuActions?.id === openMenu ? menuActions?.actions : null));
+
+  async function loadActions(member: Member) {
+    menuActions = { id: member.id, actions: null };
+    try {
+      const actions = await getBridge().team.members.actions(member.id);
+      if (menuActions?.id === member.id) menuActions = { id: member.id, actions };
+    } catch {
+      // The answer is a courtesy: every action stays, and Bridge decides on save.
+    }
+  }
+
+  // Where the open menu sits on the screen: fixed under its button, so the table's scrolling box never cuts it off.
+  let menuAt = $state<{ top: number; right: number } | null>(null);
+
+  function toggleMenu(event: MouseEvent, member: Member) {
     event.stopPropagation();
-    openMenu = openMenu === id ? null : id;
+    openMenu = openMenu === member.id ? null : member.id;
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    menuAt = { top: box.bottom + 4, right: Math.max(0, window.innerWidth - box.right) };
+    if (openMenu !== null) void loadActions(member);
   }
 
   function openEdit(member: Member) {
@@ -149,6 +177,7 @@
 </script>
 
 <svelte:document onclick={() => (openMenu = null)} />
+<svelte:window onresize={() => (openMenu = null)} onscroll={() => (openMenu = null)} />
 
 {#snippet addButton(label: string)}
   <button type="button" class="bridge-btn bridge-btn-primary" onclick={() => (inviting = true)}>{label}</button>
@@ -156,9 +185,9 @@
 
 <div class={className} {style} data-bridge-team-users data-loading={$list.loading} {...rest}>
   <div class="bridge-team-users-header">
-    <h3 class="bridge-team-users-title">Team Members</h3>
+    <h3 class="bridge-team-users-title">{t('team.members.heading')}</h3>
     {#if $canManage}
-      {@render addButton('Add Member')}
+      {@render addButton(t('team.members.add'))}
     {/if}
   </div>
 
@@ -167,8 +196,8 @@
       type="search"
       class="bridge-input"
       data-bridge-team-search
-      placeholder="Search members"
-      aria-label="Search members"
+      placeholder={t('team.members.search')}
+      aria-label={t('team.members.search')}
       bind:value={search}
       oninput={onSearch}
     />
@@ -183,16 +212,16 @@
   {#if loadingList}
     <div class="bridge-team-loading">
       <Spinner size={32} />
-      <span>Loading team members...</span>
+      <span>{t('team.members.loading')}</span>
     </div>
   {:else if $list.value !== null && members.length === 0}
     <div class="bridge-team-empty">
       {#if query}
-        <p>No members match your search.</p>
+        <p>{t('team.members.noMatch')}</p>
       {:else}
-        <p>No team members yet.</p>
+        <p>{t('team.members.empty')}</p>
         {#if $canManage}
-          {@render addButton('Add your first team member')}
+          {@render addButton(t('team.members.addFirst'))}
         {/if}
       {/if}
     </div>
@@ -201,9 +230,9 @@
       <table class="bridge-team-table">
         <thead>
           <tr>
-            <th>User</th>
-            <th>Role</th>
-            <th>Status</th>
+            <th>{t('team.members.user')}</th>
+            <th>{t('team.role')}</th>
+            <th>{t('team.members.status')}</th>
             {#if $canManage}<th></th>{/if}
           </tr>
         </thead>
@@ -229,10 +258,10 @@
                     <button
                       type="button"
                       class="bridge-team-actions-trigger"
-                      aria-label="Actions"
+                      aria-label={t('team.members.actions')}
                       aria-expanded={openMenu === member.id}
                       disabled={busyId === member.id}
-                      onclick={(e) => toggleMenu(e, member.id)}
+                      onclick={(e) => toggleMenu(e, member)}
                     >
                       <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                         <circle cx="8" cy="3" r="1.5" />
@@ -241,18 +270,25 @@
                       </svg>
                     </button>
                     {#if openMenu === member.id}
-                      <div class="bridge-team-actions-menu">
-                        <button type="button" class="bridge-team-actions-item" onclick={() => openEdit(member)}>Edit</button>
-                        <button type="button" class="bridge-team-actions-item" onclick={() => setEnabled(member, off)}>
-                          {off ? 'Enable' : 'Disable'}
+                      <div class="bridge-team-actions-menu" data-fixed={menuAt !== null} style={menuAt ? `position: fixed; top: ${menuAt.top}px; right: ${menuAt.right}px;` : undefined}>
+                        <button type="button" class="bridge-team-actions-item" data-bridge-action="edit" disabled={!row.edit.allowed} onclick={() => openEdit(member)}>
+                          {t('team.members.edit')}
+                          {#if row.edit.reason}<span class="bridge-team-actions-reason" data-bridge-action-reason>{row.edit.reason}</span>{/if}
+                        </button>
+                        <button type="button" class="bridge-team-actions-item" data-bridge-action="access" disabled={!row.access.allowed} onclick={() => setEnabled(member, off)}>
+                          {off ? t('team.members.enable') : t('team.members.disable')}
+                          {#if row.access.reason}<span class="bridge-team-actions-reason" data-bridge-action-reason>{row.access.reason}</span>{/if}
                         </button>
                         <button
                           type="button"
                           class="bridge-team-actions-item bridge-team-actions-item--danger"
                           data-variant="danger"
+                          data-bridge-action="remove"
+                          disabled={!row.remove.allowed}
                           onclick={() => openRemove(member)}
                         >
-                          Remove
+                          {t('team.members.remove')}
+                          {#if row.remove.reason}<span class="bridge-team-actions-reason" data-bridge-action-reason>{row.remove.reason}</span>{/if}
                         </button>
                       </div>
                     {/if}
@@ -266,7 +302,7 @@
     </div>
     {#if hasMore}
       <button type="button" class="bridge-btn bridge-btn-secondary" data-bridge-team-more disabled={$list.loading} onclick={showMore}>
-        Show more
+        {t('team.showMore')}
       </button>
     {/if}
   {/if}
@@ -284,11 +320,11 @@
 
   <ConfirmDialog
     open={removing !== null}
-    title="Remove Member"
-    message="Remove {removing ? nameOf(removing) : 'this member'} from the workspace? This cannot be undone."
+    title={t('team.remove.title')}
+    message={t('team.remove.message', { name: removing ? nameOf(removing) : t('team.remove.thisMember') })}
     detail={removeDetail}
     error={removeError}
-    confirmLabel="Remove"
+    confirmLabel={t('team.members.remove')}
     variant="danger"
     loading={removeBusy}
     onconfirm={confirmRemove}

@@ -15,7 +15,12 @@ export type FlagRequirement = string | { readonly any: readonly string[] } | { r
 export interface RouteRule {
 	/** An exact path, a path with `*` wildcards (`/docs/*`), or a RegExp. */
 	readonly match: string | RegExp;
-	/** Open to visitors. Without it, `defaultAccess` decides. */
+	/**
+	 * Open to visitors. Without it, `defaultAccess` decides. A public page with no `featureFlag` shows at once: it waits for
+	 * nothing the sign-in startup does (the stored sign-in, its renewal, flag results), so it is the faster choice for
+	 * marketing and landing pages. Without the mark a page is still never broken by a sign-in problem: the visitor is
+	 * taken as signed out.
+	 */
 	readonly public?: boolean;
 	/**
 	 * Flags the route needs. A flag's rule says why it is on: a privilege, a
@@ -44,8 +49,17 @@ export interface BridgeConfig {
 		readonly base?: string;
 		/** Where a person lands after signing in, when no return address was kept. @default '/' */
 		readonly afterSignIn?: string;
-		/** Where a person lands after signing out. @default the sign-in page */
+		/**
+		 * The app's own sign-in page, where a person lands after signing out when Bridge names no page for it. Bridge
+		 * names one when the app lists a sign-out address in its settings, or its users sign in on Bridge's pages.
+		 * @default the sign-in page
+		 */
 		readonly afterSignOut?: string;
+		/**
+		 * @deprecated Not needed: a sign-out may send a person to the app's browser origins as Bridge lists them, read
+		 * from Bridge. Still read for one release: the origins listed here are allowed too.
+		 */
+		readonly appOrigins?: readonly string[];
 	};
 	/** The query parameter that carries the page to return to after sign-in. @default 'redirectUri' */
 	readonly returnToParam?: string;
@@ -84,7 +98,7 @@ export interface BridgeConfig {
 	/** Hints flag rules may read, such as a country or a page. Who the person is always comes from their token. */
 	readonly hints?: Readonly<Record<string, Hint>>;
 	/**
-	 * The flags the plugin's own screens gate on. Bridge keeps three standard
+	 * The flags the plugin's own screens gate on. Bridge keeps four standard
 	 * flags for every app; name your own here to use those instead.
 	 */
 	readonly flags?: {
@@ -94,6 +108,8 @@ export interface BridgeConfig {
 		readonly teamManage?: string;
 		/** The app is active for this workspace; off means the paywall. @default 'bridge-app-active' */
 		readonly appActive?: string;
+		/** May read the workspace's activity (the team panel's Activity tab). @default 'bridge-audit-read' */
+		readonly auditRead?: string;
 	};
 	readonly billing?: {
 		/** Where `<BridgeBillingRoutes>` is mounted. @default '/subscription' */
@@ -162,6 +178,7 @@ export interface ResolvedConfig {
 	readonly authBase: string;
 	readonly afterSignIn: string;
 	readonly afterSignOut: string;
+	readonly appOrigins: readonly string[];
 	readonly returnToParam: string;
 	readonly locale: string | undefined;
 	readonly messages: BridgeMessages;
@@ -169,7 +186,7 @@ export interface ResolvedConfig {
 	readonly live: boolean;
 	readonly storage: 'local' | 'memory';
 	readonly hints: Readonly<Record<string, Hint>> | undefined;
-	readonly flagKeys: { readonly billingManage: string; readonly teamManage: string; readonly appActive: string };
+	readonly flagKeys: { readonly billingManage: string; readonly teamManage: string; readonly appActive: string; readonly auditRead: string };
 	readonly billingBase: string;
 	readonly paywall: string | null;
 	/** Where the billing pages' "Back" link goes; null for none. */
@@ -234,6 +251,7 @@ export function resolveConfig(config: BridgeConfig, envIssuer: string | undefine
 		authBase,
 		afterSignIn: config.auth?.afterSignIn ?? '/',
 		afterSignOut: config.auth?.afterSignOut ?? `${authBase}/sign-in`,
+		appOrigins: config.auth?.appOrigins ?? [],
 		returnToParam: config.returnToParam ?? 'redirectUri',
 		locale: config.locale,
 		messages: config.messages ?? {},
@@ -245,6 +263,7 @@ export function resolveConfig(config: BridgeConfig, envIssuer: string | undefine
 			billingManage: config.flags?.billingManage ?? STANDARD_FLAGS.billingManage,
 			teamManage: config.flags?.teamManage ?? STANDARD_FLAGS.teamManage,
 			appActive: config.flags?.appActive ?? STANDARD_FLAGS.appActive,
+			auditRead: config.flags?.auditRead ?? STANDARD_FLAGS.auditRead,
 		},
 		billingBase,
 		paywall: paywall === false ? null : (paywall ?? `${billingBase}/plan`),

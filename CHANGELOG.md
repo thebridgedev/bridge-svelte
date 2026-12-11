@@ -1,5 +1,336 @@
 # Changelog
 
+## [Unreleased]
+
+## [1.0.0-alpha.44] - 2026-12-11
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.36 (was 1.0.0-alpha.34).
+
+### Fixed
+
+- **A workspace key keeps working on the server after its workspace or the app changes plan (TBP-1321, from auth-core).** After a plan change, `require(event)` and the key check in `bridgeHandle` refused that workspace's keys for good with `401 revoked` ("Access to the workspace changed; a new credential is needed."), while Bridge accepted the same key. auth-core 1.0.0-alpha.36 no longer applies billing cutoffs to a key Bridge checks live. A revoked key, a personal key whose maker lost access, and every key of a suspended or deleted workspace are still refused; a person's token is still refused after a plan change until it is renewed. No change in this package's code. auth-core 1.0.0-alpha.35 (management client `packages`, `bridgeClientFetch`) comes along; this package does not use either.
+
+## [1.0.0-alpha.43] - 2026-12-10
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.34 (unchanged).
+
+### Changed
+
+- **`bridgeHandle` refuses to start without the app key (TBP-1288).** Since auth-core 1.0.0-alpha.34 the revocation list is read with the app key only, so a server without one refused every token, quietly. `bridgeHandle` now throws as the server starts when `appKey` is missing or empty, with `[bridge] bridgeHandle has no app key` and the fix for SvelteKit 3 and 2. It does not throw while SvelteKit builds (prerendering loads the hooks without the server's secrets). Token checks themselves are unchanged. No public name changed.
+
+### Fixed
+
+- **The server docs read the app key the SvelteKit 3 way too (TBP-1288).** On SvelteKit 3, `$env/dynamic/private` and `$app/env/private` hold only the variables `src/env.ts` declares, so `env.BRIDGE_APP_KEY` was empty there even when set. The server guide, the READMEs, the quickstart, the server entry's doc comment and the MCP prompts now show both: on SvelteKit 3, `BRIDGE_APP_KEY: { schema: (value) => value }` in `src/env.ts` (not `{}`, which makes SvelteKit check it during the build, so a build without the secret fails) and `import { BRIDGE_APP_KEY } from '$app/env/private'`; on SvelteKit 2, `$env/dynamic/private` as before.
+- The app built from the packed package (TBP-741) now runs `bridgeHandle` with the app key on SvelteKit 2 and 3 and calls an endpoint, and checks that it refuses to start without the key.
+
+## [1.0.0-alpha.42] - 2026-12-10
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.34 (the revocation list read with the app key, and the `Bridge-Client` header, TBP-1257).
+
+### Changed
+
+- **Package versions come with each request (TBP-1257).** The page's client and `bridgeHandle`'s server name `bridge-svelte` (then auth-core) in the `Bridge-Client` header that auth-core sends with every request carrying a credential; Bridge removed the separate packages report. Takes effect with auth-core 1.0.0-alpha.34, which this release depends on.
+- **`bridgeHandle` needs `appKey` to check tokens** once on that auth-core: Bridge serves an app's revocation list to its own key only. The server guide says so.
+
+### Fixed
+
+- **"Email me a code" (or "Email me a sign-in link") under the password form is no longer greyed out (TBP-1284).** It waited greyed for an email address, so it looked switched off on an empty page and stayed so when the browser filled the address in by itself. It is always pressable now; with no address, or one that is not an email, it says so under the email field and puts the cursor there, as the "Sign in" button does (TBP-1103). No public name changed.
+
+## [1.0.0-alpha.41] - 2026-12-10
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (unchanged).
+
+### Fixed
+
+- **The passkey icon is the size of the other icons (TBP-1284).** 1.0.0-alpha.40 sized FIDO's mark from its SVG's clear space, not the PNG's, so the mark drew about 20% larger than the envelope and building icons. Now 1.12em tall, lined up with them.
+
+## [1.0.0-alpha.40] - 2026-12-10
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (unchanged).
+
+### Changed
+
+- **"Sign in with a passkey" shows FIDO's passkey icon (TBP-1284).** FIDO Alliance's passkey mark, unchanged: the colour mark where the button's text is dark, FIDO's reverse mark where it is light (a dark scheme, or the primary button with light text). It replaces the drawn key. The passkey icon is a trademark of FIDO Alliance, Inc.
+- **A NOTICE file ships with the package,** naming each logo on the sign-in buttons, its owner and its terms (full sources in `provider-logos/SOURCES.md`).
+
+## [1.0.0-alpha.39] - 2026-12-10
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (unchanged).
+
+### Changed
+
+- **Every provider's button has its logo and follows its brand rules (TBP-1284).** Google, Apple, Microsoft, GitHub, LinkedIn and Facebook each show the provider's own logo file (sources and terms in `provider-logos/SOURCES.md`). Apple is black on a light surface and white on a dark one; Google and Microsoft use their own light and dark fills, borders, text colours and fonts; GitHub, LinkedIn and Facebook sit on the secondary button, GitHub's mark black or white for it. The buttons read the surface they sit on (the card, else the page's colour scheme), so the hosted page's dark scheme gets the dark versions. A theme's tokens change their corner radius only.
+- **The web's order is Google, Apple, Microsoft, GitHub, LinkedIn, Facebook,** whatever order Bridge lists them in; the dashboard's switches still decide which show.
+- **Each provider's own words.** Microsoft's button says "Sign in with Microsoft". The one-click button after a sign-in found no account says "Sign up with Google / Apple / GitHub / LinkedIn" (was "Create an account with …", which no provider allows), "Continue with Facebook" and "Sign in with Microsoft". `social.createAccount` now says "Sign up with {provider}" in all 12 languages; new message `social.signInWith`.
+- **"Sign in with SSO" has a building icon,** like the passkey and email buttons.
+
+### Deprecated
+
+- **`SocialButtons`' `label` is no longer read (TBP-1284):** a provider's button says only the words its provider allows. It stays accepted, with one console warning, and goes in 2.0. Change the words for another language through `messages`.
+
+## [1.0.0-alpha.38] - 2026-12-09
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.33 (a refusal's `reason` from problem details, TBP-1274). The screens read the problem's `reason` themselves, so an older auth-core works too.
+
+### Fixed
+
+- **Billing's refusals show the plugin's own sentence again (TBP-1274).** Bridge now says a billing refusal in plain words (`detail`) and names its cause in the problem's `reason` (`no_payment_provider`, `no_provider_subscription`, `trial_used`…), instead of a code in front of the words. The plan and add-on screens pick their friendly, translated sentence from that `reason` first ("This add-on can't be added here. Ask the app's team to add it."), and still from the old "code: " prefix while an older Bridge answers. Billing's own refusals for its dashboard (`plan_in_use`, `provider_refused`, `discount`…) show the screen's fallback, as before. The developer reads Billing's words in the console. No new public name.
+
+## [1.0.0-alpha.37] - 2026-12-09
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.32 (`team.members.actions`, TBP-1253). With an older one the menu and the dialog show every action, as before.
+
+### Changed
+
+- **A member's actions follow Bridge's answer (TBP-1253).** In the team view, a row's menu asks Bridge what the signed-in person may do to that member when it opens (`team.members.actions`): Edit, Disable or Enable and Remove are greyed with Bridge's reason when it says no ("Only an Owner can change, suspend or remove an Owner", "You can't suspend or resume yourself", or that their role is one the person may not give). The Edit dialog's access switch does the same. A refused action ("You can't change this person") shows as Bridge words it. No new public name.
+
+## [1.0.0-alpha.36] - 2026-12-09
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.31.
+
+### Changed
+
+- **The server follows the revocation list by Bridge's Live notices (TBP-1255, through auth-core).** The app's SvelteKit server holds one connection to Bridge's Live and fetches the list when it changes (a signed-out session is refused within about a second), with a slow safety fetch, instead of asking every few seconds. It polls as before where it cannot hold a connection (edge and serverless), without an app key, or while Live cannot be reached. No change to the package's own API.
+
+## [1.0.0-alpha.35] - 2026-12-09
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.30 (`server.passkeyFiles()`, TBP-1247). With an older auth-core the two paths are left to the app, as before.
+
+### Added
+
+- **Passkeys in the app's own iPhone and Android apps: `bridgeHandle` serves the association files (TBP-1247).** `GET` and `HEAD` on `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` answer with the files Bridge builds from the native apps registered in the dashboard: `200`, `application/json`, no redirect, `Cache-Control: public, max-age=300`, wherever the app itself would answer 404, so a route or static file of the app's own still wins (a warning says once when Bridge has a file the app is not serving, and once when the site is not the passkey domain the phones read). Bridge is asked at most once every five minutes, from its public route, without the app key, and in the background once a copy is held; a copy is served for up to a day while Bridge cannot be reached. With no file, the app's 404 stays. New option `passkeyFiles` (default `true`); `false` leaves both paths to the app. New public name in the naming table's "To add" (TBP-840).
+
+## [1.0.0-alpha.34] - 2026-12-09
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.29 (`Plan.features` typed as Bridge sends it, TBP-1258).
+
+### Fixed
+
+- **The plan cards list each plan's features again (TBP-1258).** Bridge's plans answer gives each feature as `{ key, name }`; `<PlanPicker>` read only plain keys, so every card showed no features, on the hosted page and in apps. A card now lists each feature by its name, or its key when it has no name. Plain keys and a map of key to name still read; a key listed twice shows once. No public name changed.
+
+## [1.0.0-alpha.33] - 2026-12-09
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.28 (`team.roles.forAssigning`, TBP-1252).
+
+### Changed
+
+- **The team dialogs' role picker lists every role (TBP-1252).** Edit Member and Add Team Member show each role of the app; those the signed-in person may not assign stay in the list, greyed, with Bridge's one-line reason under them ("Admins can't grant: Manage billing", "Only an Owner can make someone Owner", "You can't change your own role"). The member's own role stays selectable. A refusal from Bridge reads "Can't assign Billing" with the same reason. The picker is a listbox drawn with the `--bridge-*` tokens (arrow keys, Enter, Escape). No new public name: the dialogs ask `team.roles.forAssigning` and show Bridge's answer as it is. The picker's label and "Default role" come from the catalogue in the app's language; the reason lines and the refusal heading are Bridge's own words, in English for now (the server sends them).
+
+## [1.0.0-alpha.32] - 2026-12-09
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.27, as alpha.31.
+
+### Changed
+
+- **The team and billing screens in 12 languages (TBP-1247).** The team panel (`<TeamPanel>`, `<MemberList>`, `<InviteList>`, `<InviteDialog>`, `<EditMemberDialog>`, `<ConfirmDialog>`, `<WorkspaceForm>`, `<ProfileForm>`, `<ActivityList>` and the activity log's words, `whoOf` / `whatOf` / `personWord` / `roleWord`) and the billing screens (`<BridgeBillingRoutes>`, `<PlanPicker>`, `<CurrentPlan>`, `<SubscriptionStatus>`, `<CurrentUsage>`, `<NextInvoice>`, `<Addons>`, `<BillingDetails>`, `<Invoices>`, `<InvoicePrint>`, `<AddCardButton>`, `<BillingPortalButton>`, `<BillingNotice>`, `<CheckoutNotice>`, `<QuotaBanner>`, `<QuotaGate>`, `<UpgradeDialog>`) took their texts from English written into the code. They now come from the plugin's catalogue (411 new keys, `team.*` and `billing.*`), in the app's language, and an app can reword any of them through `messages` like every other text. The English is word for word what the screens showed before. Nothing public changed: a prop with an English default (`heading`, `label`, `appName`, `title`, `message`, `confirmLabel`) still wins when the app passes it; when it does not, the default is the catalogue's text in the screen's language. **The non-English team and billing texts (sv, da, nb, nl, de, fi, fr, es, it, pt, pl) are machine translations waiting for a native speaker's check.** Left in English on purpose: the activity export's CSV column names (a file format other tools read), the names Bridge sends with a member's status or a deletion preview's counts when this version does not know them, and the `name@example.com` / `https://` placeholders.
+
+## [1.0.0-alpha.31] - 2026-12-09
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.27, as alpha.30.
+
+### Added
+
+- **A ready-made profile menu, `<ProfileMenu>` (TBP-1242).** The top-right corner of an app in one line. Signed out: **Sign in** and **Sign up**. Signed in: the person's initials and name; a click opens their name and email, the workspace switch (only with two or more workspaces; the list opens in the menu), **Profile**, **Security**, **Team** (only on the `bridge-team-manage` flag), **Subscription** (only on `bridge-billing-manage`), your own rows and **Sign out**. On a phone-sized screen the initials only and a sheet from the bottom. A standard menu button for the keyboard and screen readers. Drawn with the `--bridge-*` tokens, so it follows the app's theme, dark ones too. Each row opens the package's own page unless the app gives its address (`profileHref`, `securityHref`, `teamHref`, `subscriptionHref`, `signInHref`, `signUpHref`; `null` or `false` hides the row); `teamFlag`, `subscriptionFlag` name other flags; `workspaces`, `redirectTo`, `silent`, `onSignOut` (passed to `<SignOutButton>`), `sheet`, `bind:open`, snippets `items` and `header`, `messages`. Type `MenuHref`. In 12 languages (`profileMenu.*`). The guide's new section "Customise the profile menu" shows how to hide, reorder, add and rename rows, change the look, or build a menu of your own from the same pieces.
+- **`/auth/security` and `/auth/team`** in `<BridgeAuthRoutes>` (`AUTH_PAGES` has `security`, `team`): the person's security settings and the team panel, signed in only, the profile menu's Security and Team rows.
+- New public names in the naming table's "To add" (TBP-840): `ProfileMenu` and its props, `MenuHref`, the auth pages `security` and `team`.
+
+### Changed
+
+- **The demo's header is `<ProfileMenu>`** (TBP-1242): its Profile, Security and Subscription links moved into the menu, and the workspace switch with them.
+
+## [1.0.0-alpha.30] - 2026-12-08
+
+1.0.0-alpha.29 was never published: its release build failed the SvelteKit 3 check (`require()`'s refusal and an app's own `App.Error`), fixed here. alpha.30 is what alpha.29 would have been, with that fix.
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.27 (the sign-in options' `phoneSignIn`, TBP-1216; `server.require`, naming table D3; `billing.nextInvoice()`, TBP-1221).
+
+### Added
+
+- **"Sign in with your phone" (TBP-1216).** An app that switches it on in Bridge (Authentication › Login) gets it on the ready-made sign-in page as it chose there (the sign-in options' `phoneSignIn`): **as an option**, a "Sign in with your phone" button under the form (not shown on phone-sized screens, as the phone is what approves), and a TV-like screen (no mouse or touch, large) opens on the code with the form one tap away ("Use email instead"); **as the only way**, the code with no form; **link only**, not shown. The sign-in on the way to the code page (`/auth/device`) always shows the form, so the phone that approves signs in as usual. `<BridgeAuthRoutes>` serves `/auth/phone`, straight on the code while it is on. An app that signs in on Bridge's hosted page signs in with the phone in the app itself (TV-like or only way, and `/auth/phone`), approved on Bridge's page. New component **`<DeviceSignIn>`** (exported), the code view: big code, QR code drawn in the page, the address, Copy link, Cancel, waiting, plain errors, and "Signed in as …" (or `onSignedIn`). Props `name` (default: the browser and computer, "Chrome on Mac"; a TV by its kind), `page`, `large`, `heading`, `headingSnippet`, `onUseEmail`, `onSignedIn`, `messages`. In 12 languages. New public names in the naming table (TBP-840, To add): `DeviceSignIn`, the auth page `phone`; auth-core's `SignInOptions.phoneSignIn`.
+- **`require(event, { accept, featureFlag, public })` in `@nebulr-group/bridge-svelte/server`, the one server sign-in check (the same name in every Bridge package).** It decides an endpoint as every Bridge backend does: no credential `401` with a message that says which credential the endpoint takes (`accept`: `jwt`, `api_token`, `any`); a key on an endpoint with no `featureFlag` that is not `public` `403 KEY_ROUTE_NOT_OPEN`; a flag that is off `403 FEATURE_OFF` with the flag named (or `402 FEATURE_NOT_IN_PLAN` when the plan is why); `public: true` gives null when no credential came. When a person's token and a key both come to an endpoint for keys only, the key is checked on its own. Type `RequireOptions`.
+- **Two theme tokens: border thickness and card corners (TBP-831).** `--bridge-border-width` (default `1px`) sets the thickness of the outline of inputs, buttons, alerts, cards and dialogs, for an app with bold outlined controls; table rows and dividers stay 1px, and the current plan card stays one pixel thicker. `--bridge-card-radius` (default 1.5 × `--bridge-border-radius`, as before) sets the corners of the plan cards, the plan summary and the settings cards, for an app whose cards round differently from its buttons. Nothing changes until an app sets them. New public names, added to the naming table (TBP-840).
+- **What the next invoice comes to so far (TBP-1221).** Under the **Usage** card a **Next invoice** card says "Next invoice on Jan 8, 2027: about €24.05 so far, excl. tax" and lists the plan, each add-on (with a deal's discount, "50 % off") and each metered extra ("2 extra × €1.00", €2.00) at the prices Billing charges, the deal discount and the total; with the tax when Billing knows it, otherwise "Excl. tax". An extra nothing prices says why: "Not billed" (a hard limit) or "No price set". It reads the estimate again when a metric's count changes and on every billing change, so it moves with the usage rows. Shows nothing when nothing is billed or for a person without `billing:read`. New: `<NextInvoice heading labels>` (exported, also `class`, `style`), `<BridgeBillingRoutes nextInvoice>` (`false` leaves it off; the card takes `usageLabels`). New public names in the naming table's "To add" (TBP-840).
+
+### Changed
+
+- **"Connected tools" is "Connected devices and tools"** (TBP-1216), and Disconnect disconnects at once, with no confirm. The `tools.confirm` and `tools.cancel` messages are kept, unused, for apps that set them.
+
+### Deprecated
+
+- **`requireActor(event)`** is the older name of `require(event)`; `requireActor(event, { openToKeys: true })` is `require(event, { public: true })`. It still works the same, says so once in the server log, and goes in the next major version.
+
+### Fixed
+
+- **Every Bridge corner follows `--bridge-border-radius` (TBP-831).** The workspace list, the billing notice, the quota banner's button, the paywall panel, backup codes and the device page's warning had fixed corners (or read a `--bridge-radius` that was never a token), so a square app still got rounded pieces. They now derive from `--bridge-border-radius`, the same size as before at its default.
+- **`--bridge-paywall-panel-bg` works (TBP-831).** It was documented, but the paywall's panel never read it; the default is unchanged.
+- **The look guide for assistants (`mcp/branding-prompt.md`), tried on two apps (TBP-831).** It says where to put the tokens so the sign-in pages get them (a stylesheet the root layout imports, not one page's `<style>`), what to do for an app with no styling (defaults, and tell the developer) or when the developer wants Bridge's look, uses Tailwind v4's `--spacing` correctly, and names every token. The doc check now counts only tokens `styles.css` really reads or sets and that its token list documents, and fails a guide that leaves one out.
+
+## [1.0.0-alpha.28] - 2026-12-08
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.26 (a metric's name in Bridge, TBP-1208).
+
+### Fixed
+
+- **Billing's refusals read as plain sentences (TBP-1205).** On the subscription page a refusal whose message starts with its code ("no-provider-subscription: ...") shows a plain sentence in the app's language: ask the app's team, trial used, free plans used, card needed, payment not completed, invoice email needed. A code not listed shows the screen's fallback; Bridge's exact words go to the console for the developer.
+
+### Added
+
+- **This period's usage, and its cost, on the subscription page (TBP-1208).** Under the current plan a **Usage** card lists each metric the plan counts: what is used of what is included, a bar, and for a metered metric the extra so far ("4 of 3 included · 1 extra · $1.00 on the next invoice"); a hard limit shows "4 of 5" without a price, and a metric without a limit what is used. The rows move live with the same quota updates as `QuotaBanner`. Nothing shows when the plan counts nothing, or for a person who may not read the workspace's billing. New export `<CurrentUsage heading labels>` (also `class`, `style`); `<BridgeBillingRoutes usage usageLabels>` (`usage={false}` leaves it off). Each metric shows by the name set in Bridge (`bridge metric set <key> --name`, read from the quota read's `label` and this period's usage; needs auth-core and Billing that send it), `usageLabels` / `labels` name it in the app's own words instead (`{ qr_codes: 'QR codes' }`), and a metric without a name shows its key as words. New public names, to add to the naming table (TBP-840).
+
+## [1.0.0-alpha.27] - 2026-12-07
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.25 (`deviceSignIn`, TBP-875; the workspace's invoices, billing details and card page, TBP-1015, TBP-1016, TBP-838; add-ons, TBP-819).
+
+### Added
+
+- **Sign-in on a TV, a kiosk or a console: the device page (TBP-875).** `<BridgeAuthRoutes>` serves `/auth/device` (`<DeviceApproval>`, also exported): the signed-in person types the code a device shows, or finds it filled in from the device's QR code (`?code=`), sees "“Living room TV” wants to sign in as you" with the code and the warning to approve only a code they started, and allows or denies it in their own session. Signed out, they sign in first and come back. The device uses auth-core's `deviceSignIn.start({ name, page: 'https://your.app/auth/device' })`. In 12 languages. New public names: to add to the naming table (TBP-840): `DeviceApproval`, the auth page `device`.
+- **Connected tools list devices.** A device that signed in with a short code and named itself shows by its name, as "Device", and can be disconnected there like a tool.
+- **Add-ons on the subscription page (TBP-819).** `<Addons heading>` lists the add-ons the app sells under the current plan, with Add and Remove (a paid one ends at the end of the period, and the row says when); `<BridgeBillingRoutes addons={false}>` leaves it off. New exports `Addons`, the `addons` store, and the types `Addon` and `WorkspaceAddon` (auth-core's). Needs auth-core with `billing.addons`, `addAddon` and `removeAddon`.
+- **Invoices, billing details and "Add a card" on the subscription page (TBP-1016).** `<BridgeBillingRoutes>` now shows, under the plans: **Billing details** (company name, address, VAT number, invoice email; a form with Save for people with the `billingManage` flag, read-only for others; "Changes apply from the next invoice", and whether the payment provider or the app emails the invoices) and **Invoices** (number, period, amount, status: Open, Issued, Paid, Overdue, Given up, Void). A row opens the invoice the issuing system made, in a new tab, or else a printable page of that period's billing details at `<billing base>/invoices/<id>` (lines, discounts, tax, totals and the buyer, marked "Not an invoice: billing details for your records", with Print; printing hides everything else). While a workspace waits for a card, "Add a card" (looks like "Manage billing") opens the payment provider's card page and confirms the card on return (`stripe_card_saved=1`); `<CheckoutNotice>` leaves that return to it. Each section has a `data-bridge-*` hook for tests. They read and write through auth-core's billing client (`billing.invoices`, `invoice`, `details`, `updateDetails`, `cardSetup`), so they need an auth-core with those calls. English only, as the other billing components. New public names, to add to the naming table (TBP-840): components `Invoices`, `BillingDetails`, `InvoicePrint`, `AddCardButton`; Types `Invoice`, `InvoiceLine`, `InvoiceStatus` and `PaysBy` are auth-core's, re-exported.
+
+## [1.0.0-alpha.26] - 2026-12-07
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.24 (`team.workspace.restore` and `Workspace.deleteAt`, TBP-1165; `flags.forWorkspace`, TBP-339; the 10-second call limit, TBP-1041; the payment lock read once, TBP-1040).
+
+### Added
+
+- **An Owner is told their workspace is scheduled for deletion, with the date and Restore (TBP-1165, owner 7 Dec 2026).** `<BridgeBootstrap>` shows, above every page, "This workspace is scheduled for deletion on <date>. Restore it to keep it." with a Restore button, while the session's workspace waits to be deleted (only its Owners can be in it then). Restore brings it back at once: the session is renewed, writes work again and the notice goes, with a short "The workspace was restored." A write refused while it waits says "Restore it to make changes" instead of a generic error. In all 12 languages. New prop `deletionNotice` (default true) on `<BridgeBootstrap>`: to add to the naming table (TBP-840).
+
+### Changed
+
+- **Supported versions, stated and proven (TBP-825, TBP-823).** The READMEs say "SvelteKit 2 and 3, with Svelte 5" with the peer ranges, and a test keeps them equal. The quickstart shows what differs in your app on SvelteKit 3 (settings in the `sveltekit()` Vite plugin, `$app/tsconfig`, `#lib`, `src/env.ts`). Every pull request and every publish runs the type check, the unit tests and the demo build on SvelteKit 2 and 3.
+- **A release is built into a real app before it is published (TBP-741).** CI packs the package, installs it into a small SvelteKit 2 and SvelteKit 3 app, builds and starts each, and runs a short browser smoke test; a tag publishes only when both pass. A file with merge-conflict markers fails the build first.
+
+### Fixed
+
+- **The Activity tab names the person Bridge or a key acted for (TBP-1184).** When Bridge itself or an API key did something on someone's behalf, What now says for whom.
+- **A person's write behind `requireFlag` asks Bridge for flags once (TBP-1040).** `bridgeHandle` kept only the caller from the workspace check and threw away the flag results it had read, so `locals.flags()` asked Bridge again. A read with no hints now uses those results, as bridge-nestjs does; a read with hints still asks Bridge with them.
+- **The new-password hint says the app's real minimum (TBP-1042).** The hint in the new-password fields (sign-up, set password, the email link's password step) always said "At least 8 characters", while the recommended and compliance presets ask for 12 and strict for 15. It now shows the app's minimum in the checklist's own words (`rules.minLength`), in all 12 languages. auth-core's `placeholder.newPassword` is no longer read by these screens.
+- **The cursor goes to the code field, and stays there after a wrong code (TBP-1043).** On the email code screen (sign-in, sign-up and forgot password by code) nothing put the cursor in the code field, and a wrong code took it away (the field is disabled while the code is checked). `EmailCodeScreen` now focuses the code field when it opens, after a refused code once the field takes input again, and after a new code is sent. The error was already an alert the field points to.
+- **The emailed code is a fallback, not a way of your own (TBP-1164).** In the security settings, beside an authenticator app or a phone the emailed code is a line ("We can also email you a code"), no longer a listed way with "Used first". Works with Bridge as it is; no auth-core change, no new public names. A new message, `security.emailFallback`, in all 12 languages.
+
+## [1.0.0-alpha.25] - 2026-12-03
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.22 (`workspaces.leave`, TBP-1148).
+
+### Added
+
+- **My profile shows Connected tools and "Remove my user" (TBP-1148).** `<MyProfile>` (also the dashboard's "Your account") shows the person's connected tools (the ready-made `<ConnectedTools>`, unchanged) and, last, "Remove my user from <workspace>": it removes their user from the workspace they are signed in to only, says so, asks again and for a recent sign-in, refuses the only Owner naming the workspace, then signs them out with a short notice. In all 12 languages. Needs the auth-core alpha with `workspaces.leave`. No new public names.
+
+## [1.0.0-alpha.24] - 2026-12-03
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.21 (a remembered device at passkey, social and company sign-ins, TBP-1144).
+
+### Fixed
+
+- **Two-step follows its ways.** In the security settings, adding the first second-step way turns two-step on, and with none set up the section says to add one (TBP-1143).
+- **One Password section.** Set a password when there is none; Change, the emailed link and Remove when there is one (TBP-1141).
+- **Code boxes.** The first box has the cursor, a refused code is said under the boxes, and the next code can be typed at once, in every code entry (TBP-1142).
+- **The passkey offer's links.** "Not now" and "Don't ask again" stand apart, a dot between them, each a 44 px tap target (TBP-1129).
+
+## [1.0.0-alpha.23] - 2026-12-03
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.20 (fixes round 1: the activity flag and filters, TBP-1098; a server says its packages, TBP-1048; the password strength meter switch, TBP-1086; leaked passwords, TBP-1046).
+
+### Added
+
+- **The team panel's Activity tab, for those who may read it.** `<TeamPanel showActivityTab />` now shows the tab only to those the `auditRead` flag lets read the workspace's activity (standard flag `bridge-audit-read`: by default Owner and Admin; name your own in `flags.auditRead`); other members never see it. In the tab: a person filter (a click on a name keeps only that person), a From and To date, and Export CSV of everything the filters keep. Needs the auth-core alpha that follows 1.0.0-alpha.19 (TBP-1098).
+- **The password strength meter can be left out (TBP-1086).** `SignUpForm`, `SetPassword` and `VerifyEmail` take `passwordStrength` (default `true`); the meter is also left out when the app hides it in its settings (sign-in options' `password.strengthMeter: false`, needs `@nebulr-group/bridge-auth-core` with `PasswordRules.strengthMeter`; an older Bridge shows it as before). `PasswordStrength` is exported as a component of its own, its `t` now optional. Nothing removed or renamed.
+- **Forms drawn as a preview (TBP-1083).** `SignInForm`, `SignUpForm` and `ForgotPassword` take `preview` (the app's sign-in options, as `signIn.options()` answers them; `SignUpForm` also `previewFields`): the form is drawn for those options and asks Bridge for nothing, starts no passkey wait and loads no bot check. The dashboard's sign-in page preview draws the real forms this way. `CheckYourEmail` (the "Check your email" step `SignUpForm` shows once its link is sent) is exported. Nothing changes without these props.
+- **Leaked passwords said as they are typed.** Where a new password is chosen, on an app set to Warn (the default) or Block, a password that meets the rules is checked against public leaks a moment after the last key: on Warn one line says "This password has appeared in a data leak." and the person goes on; on Block it says to choose another, and Bridge refuses it under the field. Off checks nothing. Existing apps on Refuse are on Block; all others on Warn. Needs `@nebulr-group/bridge-auth-core` with `password.leaked`; an older one checks nothing here.
+- **A ready-made profile page.** `<BridgeAuthRoutes>` serves `/auth/profile`: `<MyProfile>` with its Security settings (two-step verification, passkeys, change or set the password). Signed out, the person signs in first and comes back to it. An app with its own profile page is not changed (TBP-1074).
+
+### Fixed
+
+- **No guessed form while the app's options load (TBP-1083).** `SignInForm`, `SignUpForm` and `ForgotPassword` show their heading and a spinner until the app's sign-in options are read (or could not be), instead of a form with guessed ways in: a code app no longer shows a password field or "Send reset link" for a moment, and the providers no longer appear late. An invite and a `preview` are drawn at once. No new names.
+- **Passkeys and password explain themselves.** The passkey name field is labelled ("Name this passkey (e.g. Work laptop)"); when this device already has a passkey, the button reads "Add a passkey on another device or security key" and says what to do, under the button. Someone with no password sees "Set a password" by an emailed link instead of "Change password" with a current-password field (TBP-1075).
+- **Enter always signs in (TBP-1103).** The sign-in, sign-up, forgot-password, code, set-password, change-password and hand-off forms never grey out their submit button while a field looks empty: a browser that fills saved details in by itself (Chrome, as the page loads) does not tell the page until a key is pressed, so Enter did nothing. Each form now reads its fields when it is sent. A passkey autofill wait starts once per page, and a sign-in form that goes away no longer ends the wait of the one that replaced it.
+- **The terms line where a provider makes the account (TBP-1081).** When a sign-in with Google (or another provider) finds no account, `SignInForm` offers "Create an account with Google"; that button makes an account, so it now shows the app's terms line under it, as `SignUpForm` does, and Bridge records the acceptance as for any sign-up. No new names.
+
+### Changed
+
+- **The ready-made sign-in forms have a sensible look of their own (TBP-1053).** With the stylesheet imported, every sign-in page (the app's own and the hosted page alike) draws one heading size, labels and links a step heavier than the text (`--bridge-font-weight-label`), fields at the body's text size (a phone no longer zooms into them), and every way to sign in as a real button of one height (44 px) with a border that reads as a button; "Sign in with a passkey" and the email sign-in carry an icon. The "or" line takes the border colour. The tokens and the app's own CSS still win; leaving out the import keeps the components unstyled. Nothing removed or renamed.
+- **Our own messages under each field, not the browser's bubble (TBP-1085).** Every form above sets `novalidate`; pressed (a click or Enter), it says under each field what blocks it ("Enter your password.", "Company size must be a whole number."), moves the cursor there, and sends nothing until it is right. Bridge's answers about a field (a wrong current password, a password used recently, a leaked password, the app's password rules) show under that field too. Optional fields say "(optional)" after the label; required fields carry no mark. The app's own fields show their label with a capital; number fields take only numbers as you type (`inputmode`, no spinner). `data-bridge-password-change-error` stays on the change-password messages.
+- **The same on the second step, "confirm it is you", security settings and the profile (TBP-1085).** `SecondStepForm` (the code, a recovery code, a backup code, the phone to set up), `RecheckDialog`'s password, `SecuritySettings`' authenticator and phone codes and its phone number, `MyProfile` (its own fields and phone, and a new email in `EmailSettings`), `PasskeyManager`'s rename, and the team forms (`ProfileForm`, `WorkspaceForm`, `InviteDialog`) never grey out their button waiting for a field, say under the field what blocks it, and show the busy state on Enter as on a click. `MyProfile`'s number fields take only numbers (no spinner). `PhoneInput` takes two optional props: `name` (so a form can move the cursor to it) and `problem` (the form's own message, said under the field in place of its own). Nothing removed or renamed.
+- **No "Email me a link to set up a passkey" on the sign-in form (TBP-1054).** `SignInForm` keeps one order: the email form, "or", "Sign in with a passkey", the email sign-in, providers, then sign-up; the loose setup link under the passkey button is gone (owner, 2 Dec 2026). A person without a passkey signs in another way and is then offered one. `passkeys.setupLink` in the client, the `/auth/passkey-setup` page and the `passkey.setupLinkSend` / `passkey.setupLinkSent` message keys stay, so an app that asks for the link itself, and links already sent, keep working.
+- **One short password hint, not a list of rules (TBP-1045).** Where a new password is chosen, one grey line gives the main rule ("At least 12 characters") before anything is typed, and then only the first rule the password still breaks ("Add a number."). The strength meter stays.
+
+## [1.0.0-alpha.22] - 2026-11-30
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.19 (the revocation list every 5 s while checked, TBP-1025; flags read once on a signed-in page load, TBP-1027).
+
+### Fixed
+
+- **The plan box waits quietly in a hidden tab.** While an upgrade waits for its payment, `CurrentPlan` asks Bridge nothing while its tab is hidden, and once as soon as it is shown again (it asked every 30 seconds for as long as the tab stayed open).
+
+## [1.0.0-alpha.21] - 2026-11-30
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.18 (`activity.list`, `signUp.fields`, sign-in by username).
+
+### Added
+
+- **The app's user fields on the sign-up form.** `SignUpForm` asks the built-in fields the app turns on (names, username, phone number; optional or required) and the app's own fields; on an app whose people sign in with a username, the sign-in and forgot-password forms ask for it.
+- **The person's own settings as cards.** `SecuritySettings`, `ChangePassword`, `PasskeyManager`, `ConnectedTools` and `DeleteAccount` are card sections, as the dashboard draws its settings; `data-bridge-plain` switches the look off. Inside `<MyProfile>` they draw no second card.
+- **The workspace's sign-in code.** The code screen shows a workspace's own sign-in code requirement, and the team panel has the Owner's "Require sign-in by code" switch.
+- The plugin tells Bridge its version with auth-core's, once per start, for the app's command center.
+- **The team panel's Activity tab.** `<TeamPanel showActivityTab />` adds Activity after Invites (off by default, so an app that changes nothing looks the same): the workspace's audit log, newest first, When / Who / What in plain words for Bridge's event types (an app's own `app.*` events by their name), a search by name, email or event, and Show more. It says "Workspace Activity" or "Your Activity" by the scope Bridge answered. Also `<ActivityList>` alone, and `whatOf` / `whoOf` for your own view. Needs the auth-core that carries `activity.list`.
+
+### Fixed
+
+- One "or" between the email form and the sign-in buttons. Every message box and field error keeps the same space around it. My profile's selects look like its fields.
+- The hosted page's hand-off to the app asks again while the page is still there.
+
+## [1.0.0-alpha.20] - 2026-11-30
+
+Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.17, which carries `passkeyHandOver`, `usable`, `confirmReturn`, `isPasswordChangeRequired`, `emailCode`, `security`, `codeRefusal` and `isPasswordExpired` (M42), and `language`, `links.preview` and `logout()` (M45).
+
+### Fixed
+
+- **Sign-in problems at startup never break a page.** A page that is public and gated by no flag (a rule with `public: true`, or any page with `defaultAccess: 'public'`) now shows at once and waits for nothing the sign-in startup does: before, every page waited for Bridge to answer, up to 8 seconds when Bridge did not. Any failure the guard does not expect is taken as a signed-out visitor, so a page that needs sign-in sends the visitor to sign in instead of failing. Refused or failed renewals, an unreachable Bridge and failing flags were already handled and are now held by a test.
+
+### Added
+
+- **My profile** (needs `@nebulr-group/bridge-auth-core` with `emailChange`; not yet released). `<MyProfile>` is a ready-made page in two parts and Security settings:
+  - Details: the names (`names={false}` for an app that collects none), the app's own fields Bridge sends with the profile (read-only where the app keeps them; a value Bridge refuses shows Bridge's message under its own field; a number field's value is sent as text), and the person's own language, one of the 12 screen languages, saved with `me.update({ language })`. A saved change shows at once: the page switches language, and `<ProfileName>` and every `me` reader see the new values. `onLanguageChange` lets the app switch its own language too; `setUserLocale` makes the person's language apply where the app set none.
+  - Email (`<EmailSettings>`): "Change email" asks for a recent sign-in when Bridge wants one (the "confirm it is you" dialog), then shows the change waiting for the current inbox, then the new one, with "Cancel the change". An address that Google or a company's sign-in manages shows "Managed by Google", read-only.
+  - Security settings (`<ProfileSecuritySettings>`; `<SecuritySettings>` is the two-step settings component below): a link to set a new password, and `<PasskeyManager>` when the app offers passkeys; `securityExtra` adds more below them.
+  - The email change's links land on two new auth pages, `email-change` and `email-revert` (`<EmailChangeLanding>`), on the app's `[...bridge]` route and Bridge's hosted page: one button confirms, and "This wasn't me" puts the old address back and signs every device out.
+  - All new copy in the 12 languages.
+- `<PasskeyManager>` asks the person to confirm it is them when Bridge wants a recent sign-in to add or remove a passkey, then goes on; it takes `locale`.
+- `<ProfileName>` has render tests: it shows the name, or the address while there is none, never nothing.
+- The demo's Playwright suite runs in WebKit and Firefox too.
+- **Login security on the sign-in screens** (needs `@nebulr-group/bridge-auth-core` with the login-security kinds; not yet released).
+  - A suspended person sees "Your account has been suspended" with the app's own support contact (`supportContact` from the sign-in options: a mailto link for an email address, a link for an https address).
+  - A sign-up from a blocked email domain is refused on the first screen ("Sign-ups from this email domain aren't allowed"); a throwaway address on Block gets "Please use a permanent email address".
+  - The invisible bot check: when the sign-in options carry `botCheck` (sign-up protection on Block), `SignUpForm` loads Cloudflare Turnstile from challenges.cloudflare.com, only then, and sends its answer with the sign-up. Never on an invite, social or company sign-in. The form also sends how long it took and a hidden field people never see.
+  - Leaked passwords: on Warn, sign-up, the sign-up link's password step and the reset page offer "Use it anyway"; after signing in with a leaked password a change step offers the link to set a new one, with "Not now". On Refuse the sign-in form asks for a new password through that link before anyone is signed in.
+  - A password strength meter (weak / fair / strong) on every screen that sets a password, never "strong" for a password the app's rules refuse. The estimator (`@zxcvbn-ts`) loads the first time a password is typed.
+  - A repeat sign-up at the app's workspace limit: the sign-up link's page says "You already have an account, so we signed you in", then the usual workspace pick.
+  - All new copy in the 12 languages.
+- **Email codes.** On an app set to codes, the sign-in form offers "Email me a code" instead of the link (link apps are unchanged): a code screen (`<EmailCodeScreen>`) with the address partly hidden, a six-digit field, "Send a new code" after its 60-second countdown, "Wrong email?", and "Wrong code, N tries left" or "This code has expired". Sign-up asks for the address, then the code, then the password against the app's checklist. Forgot password goes code, "Choose a new password" with the checklist, then "Password changed": a code reset never signs in.
+- **`<CodeInput>`.** One input drawn as six boxes: `inputmode="numeric"`, `autocomplete="one-time-code"`, a pasted code keeps its digits, one label for screen readers.
+- **The second step's ways.** `<SecondStepForm>` asks for the authenticator app's code, an email code or a text, with "Use another way" (the other ways and a recovery code), "Remember this device for N days", and, the first time, setting up an authenticator app (a QR code drawn in the page by a small built-in encoder, `encodeQr`, no new dependency, and the key to type) or a phone. Recovery codes are shown once (`<RecoveryCodes>`: copy, download, print, "I've saved these"). An older Bridge's text message and backup code work as before.
+- **`<SecuritySettings>`.** Two-step verification for the signed-in person: whether it is on, the ways set up and which is used first ("Use first"), adding an authenticator app or a phone, removing one, turning it on for themselves, new recovery codes, forgetting remembered devices, and the note that an authenticator app is the strongest choice. Every change goes through the recheck dialog. With it, `<ChangePassword>`: the current password, the new one against the checklist, and "You've used this password recently" from the app's history.
+- **Expired passwords.** A sign-in with an expired password says "Your password has expired. We've sent you a link to choose a new one." (12 languages, as all the new copy).
+- **The app's own sign-in path, `/auth/login`, is served.** It is the page Bridge's "Your app" settings default to, and the address email links and sign-outs name when users sign in in the app; it serves the sign-in page next to `/auth/sign-in`.
+- **Passkeys on the app's own domain.** On Bridge's own pages, "Sign in with a passkey" takes the person to the app's sign-in page, where the browser offers their passkey (Bridge's `passkey_on_app_page`); the wait for the autofill list on Bridge's page never sends the browser away. `<PasskeyManager>` tells the person about passkeys made on the old page (they no longer work, and a new one can be added next to them).
+- **A Continue button for returns to localhost.** When Bridge asks for a click before a sign-in goes back to the person's own machine (an app in production), the sign-in form and the sign-in and sign-up link pages show a Continue button instead of going back by themselves.
+- **Passwords that must change.** A sign-in with the right password that no longer meets the app's rules (an app that went to production) shows "Choose a new password": the link Bridge emailed opens the set-password page, with a button to send it again.
+- **Users sign in where the app says.** With the app's "Users sign in" set to Bridge's pages, `<BridgeAuthRoutes>` hands sign-in and sign-up over to the hosted page (returning to the app's return path, also served at `/auth/oauth-callback`), and `<SignOutButton>` lands on the hosted page; set to the app, Bridge's own page (`handoff.requests`) sends visitors with no sign-in request to the app's sign-in page. No code change either way.
+- **A password checklist.** The set-password and sign-up forms show the app's rules before anyone types and tick them as the person types; "not a common password" and "not the app's name" are checked by Bridge on save. A refused password names its rules.
+- **Passkeys.** `<PasskeyManager>` shows the provider's name and icon and renames a passkey; a key without a PIN or fingerprint gets a clear message.
+- **Allow AI assistants.** `<WorkspaceForm>` shows the workspace's Owner an "Allow AI assistants" switch (Accounts' `assistants`, on by default), saved as soon as it is switched; Bridge refuses anyone else. Not shown by a Bridge whose workspace has no such field.
+- **Connected tools.** `<ConnectedTools>`, a ready-made section for the Security settings next to `<PasskeyManager>`: the AI assistants and command-line tools signed in to the person's account (name, kind, workspace, connected, last used), each disconnected after a confirm. A server that does not say which sessions are tools: the section is not shown. The demo app has it under Settings → Security.
+- **Social sign-in.** "Create an account with Google" (or the provider used) after a social sign-in with no account, when the app takes sign-ups; named messages for Microsoft's "who can sign in" and its setup errors; "<Provider> is now connected to your account" after linking.
+
+- **Email links open on a page with one button, and nothing is used until it is pressed.** The sign-up and sign-in link pages look at the link with `links.preview` and show one button ("Confirm my email", "Sign in"), so a mail scanner that opens the link first spoils nothing; the password and passkey pages use the link only when their own button is pressed. A used or expired link says so, with a way to get a new one. The link format stays `#bridge=<step>&token=<secret>`, and links sent before keep working. The pages tell the browser not to pass their address on to other sites.
+- **The terms line on sign-up.** When the app's sign-in options list `signUpNotice`, `<SignUpForm>` (and an invite's sign-up) shows "By continuing you accept [app]'s Terms of Service and Privacy Policy" under the form, linked to the app's own pages, in the app's language. `<TermsNotice>` is there for forms of your own. Nothing is shown when the app switched the line off or has only placeholder pages.
+- **Emails come in the language of the screen.** Sign-up, sign-in link, password recovery and passkey setup requests carry the app's `locale` (English when none is set), so Bridge writes the email in it.
+- **Signing out keeps people in the app, or where you choose.** `<SignOutButton>` and `logout()` sign out here, in every tab and at Bridge, then go where the app's settings on Bridge say (its sign-out address, or Bridge's sign-in page when its users sign in there; else the app's own sign-in page, `auth.afterSignOut`), to `redirectTo` (only this page's address or one of the app's browser origins as Bridge lists them, with no list in the app's code: `auth.appOrigins` is deprecated and read for one more release; any other address is refused and the default is used), or stay (`silent`: no page reload, your page shows its own signed-out view). The sign-out event reaches everything that listens in every case. The guides use the new options.
+- **Phone number fields have a country picker.** `<PhoneInput>` shows the country's flag (an image, so it shows on Windows too) and calling code next to the number; clicking it opens every country with a search (by name, English name, country code or a calling code such as `+44`). The country to start on comes only from the browser's language and region settings, never from a location. A number is typed with or without the leading 0 and saved as the full international number; a number pasted with `+` switches the flag; a number that cannot exist for the chosen country is caught before it is saved or a code is sent. The profile form and the phone setup of the text-message second step (`<SecondStepForm>`) use it. New dependencies: `libphonenumber-js` and `country-flag-icons` (the flags load only when the picker is used).
+- **The email typed on sign-in carries to Forgot password.** It shows in the field there and can be changed; opening Forgot password directly shows an empty field, and the email is never put in the web address (`carryEmail` / `takeCarriedEmail` for sign-in pages of your own).
+- **Enter submits every sign-in form, once.** The forms that let a second press through while they were sending (the password step of an email link, the profile form) now stop it, and a test holds every end-user screen, the second step's code, backup-code and phone forms included: each field is in a form with a submit button, and nothing submits by itself.
+
 ## [1.0.0-alpha.19] - Unreleased
 
 Needs `@nebulr-group/bridge-auth-core` 1.0.0-alpha.16.

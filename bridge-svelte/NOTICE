@@ -1,0 +1,21 @@
+@nebulr-group/bridge-svelte
+Copyright (c) 2025 Nebulr AB. The package's code is under the MIT License (LICENSE).
+
+Third-party artwork in this package (src/lib/components/auth/logos/). Each file is its owner's
+artwork, used unchanged (resized only) under the owner's brand rules, to name that owner's
+sign-in option. None of it is under the MIT License. Where each file comes from:
+https://github.com/thebridgedev/bridge-svelte/blob/v1/provider-logos/SOURCES.md
+
+- Passkey icon: FIDO Alliance passkey icon (mark A, colour and reverse), from
+  https://fidoalliance.org/get-the-passkey-icon/, under the FIDO Passkey Icon Usage Agreement.
+  The passkey icon is a trademark of FIDO Alliance, Inc.
+- Google "G": Google Sign-In branding guidelines,
+  https://developers.google.com/identity/branding-guidelines. Google is a trademark of Google LLC.
+- Apple logo: Apple's Sign in with Apple web button service (appleid.cdn-apple.com), under Apple's
+  Human Interface Guidelines for Sign in with Apple. Apple is a trademark of Apple Inc.
+- Microsoft logo: Microsoft Entra branding guidelines,
+  https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-branding-in-apps.
+  Microsoft is a trademark of the Microsoft group of companies.
+- GitHub mark: https://brand.github.com. GitHub is a trademark of GitHub, Inc.
+- LinkedIn "in" logo: https://brand.linkedin.com. LinkedIn is a trademark of LinkedIn Corporation.
+- Facebook "f" logo: https://about.meta.com/brand/resources/. Facebook is a trademark of Meta Platforms, Inc.

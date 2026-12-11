@@ -1,4 +1,4 @@
-import { expect, PASSWORD, test } from '../support/fixtures';
+import { expect, PASSWORD, signedInMark, signOut, test } from '../support/fixtures';
 import { fillCredentials, hostedSignIn, onHostedPage, openHostedSignIn, stageApp } from '../support/hosted';
 
 // H01, H06, H11, S01 on stage: the demo hands the person to the page Bridge hosts for the app, which signs them in and sends them back.
@@ -6,7 +6,7 @@ test.describe('hosted sign-in', () => {
 	test('password sign-in on the hosted page lands back in the demo, signed in', async ({ page, person }) => {
 		await hostedSignIn(page, person.email, person.password);
 		await expect(page.getByTestId('home-signed-in')).toContainText(person.email);
-		await expect(page.getByTestId('nav-workspace')).toHaveText('Acme');
+		await expect(page.getByTestId('home-signed-in')).toContainText('Acme');
 		expect(new URL(page.url()).pathname).not.toContain('/callback');
 	});
 
@@ -45,8 +45,8 @@ test.describe('hosted sign-in', () => {
 
 	test('signing out leaves the protected pages behind, and signing in again returns to the page asked for', async ({ page, person }) => {
 		await hostedSignIn(page, person.email, person.password);
-		await page.getByTestId('sign-out').click();
-		await expect(page.getByTestId('sign-out')).toHaveCount(0);
+		await signOut(page);
+		await expect(signedInMark(page)).toHaveCount(0);
 		await page.goto('/tickets');
 		await onHostedPage(page);
 		await fillCredentials(page, person.email, person.password);

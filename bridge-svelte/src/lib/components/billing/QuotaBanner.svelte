@@ -14,6 +14,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
   import { peekConfig } from '../../core/client.js';
   import { canManageBilling } from '../../core/flags.js';
+  import { translator } from '../../core/i18n.js';
   import { useQuota } from '../../core/quota.js';
   import { quotaBannerCopy, quotaBannerState } from './quota-copy.js';
 
@@ -30,6 +31,7 @@
 
   let { metric, label, actionHref, onActionClick, class: className, style, ...rest }: Props = $props();
 
+  const t = translator();
   const base = peekConfig()?.billingBase ?? '/subscription';
   const canManage = canManageBilling();
   const quota = useQuota(() => metric);
@@ -59,7 +61,7 @@
     data-severity={critical ? 'critical' : 'warn'}
     role={critical ? 'alert' : 'status'}
     aria-live={critical ? 'assertive' : 'polite'}
-    aria-label={`${name} quota ${percent}% used`}
+    aria-label={t('billing.quota.aria', { name, percent })}
     {...rest}
   >
     <div class="bqb-content">

@@ -12,14 +12,15 @@
   import Alert from '../shared/Alert.svelte';
 
   interface Props extends Omit<HTMLButtonAttributes, 'onclick'> {
-    /** The button text. @default 'Manage billing' */
+    /** The button text. @default 'Manage billing', in the screen's language */
     label?: string;
     /** Replaces the button text. */
     children?: Snippet;
   }
 
-  let { label = 'Manage billing', children, class: className, style, ...rest }: Props = $props();
+  let { label, children, class: className, style, ...rest }: Props = $props();
 
+  const t = translator();
   const canManage = canManageBilling();
   let opening = $state(false);
   let failure = $state<string | null>(null);
@@ -32,7 +33,7 @@
       const { url } = await getBridge().billing.portal();
       window.location.assign(url);
     } catch (error) {
-      failure = errorMessage(error, translator(), 'error.generic');
+      failure = errorMessage(error, t, 'error.generic');
       opening = false;
     }
   }
@@ -52,6 +53,6 @@
     onclick={openPortal}
     {...rest}
   >
-    {#if children}{@render children()}{:else}{label}{/if}
+    {#if children}{@render children()}{:else}{label ?? t('billing.manage')}{/if}
   </button>
 {/if}

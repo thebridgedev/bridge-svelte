@@ -1,10 +1,10 @@
-import { expect, signIn, test } from '../../support/fixtures';
+import { expect, signIn, signOut, test } from '../../support/fixtures';
 
 test.describe('sign-out and sessions', () => {
 	test('signing out leaves the protected pages behind', async ({ page, person }) => {
 		await signIn(page, person.email);
 		await expect(page.getByTestId('home-signed-in')).toBeVisible();
-		await page.getByTestId('sign-out').click();
+		await signOut(page);
 		await expect(page).toHaveURL(/\/auth\/sign-in$/);
 		await page.goto('/tickets');
 		await expect(page).toHaveURL(/\/auth\/sign-in\?redirectUri=%2Ftickets$/);
@@ -34,7 +34,7 @@ test.describe('sign-out and sessions', () => {
 		const second = await context.newPage();
 		await second.goto('/tickets');
 		await expect(second.getByRole('heading', { name: 'Tickets' })).toBeVisible();
-		await page.getByTestId('sign-out').click();
+		await signOut(page);
 		await expect(second).toHaveURL(/\/auth\/sign-in/);
 	});
 });

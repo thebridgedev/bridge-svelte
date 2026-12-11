@@ -81,6 +81,37 @@ export interface GuardInput {
 	readonly returnTo: string | null;
 	/** The page stays although the app's active flag is off: the workspace is locked for payment (the lock screen covers the page) or has a plan (the flag lags Bridge's billing), rather than the paywall. */
 	readonly locked?: boolean;
+	/** A sign-in form is showing a step after the session was made (the leaked-password offer, TBP-85): the sign-in page stays. */
+	readonly signInHeld?: boolean;
+	/** The sign-in form is still showing what happened as the person signed in (a provider now connected): it stays until they go on. */
+	readonly holding?: boolean;
+}
+
+/**
+ * Whether a form on the sign-in page is showing something after signing in, which the guard must not navigate away
+ * from. Each holder holds on its own (the sign-in form's notices, the second step's recovery codes), so one letting go
+ * does not let go for another.
+ */
+const holders = new Set<string>();
+export function holdSignInPage(on: boolean, by = 'sign-in'): void {
+	if (on) holders.add(by);
+	else holders.delete(by);
+}
+export function signInPageHeld(): boolean {
+	return holders.size > 0;
+}
+
+/**
+ * Whether a page is open to everyone whatever the session or the flags say: a page marked `public` (or any page, with
+ * `defaultAccess: 'public'`) that no flag gates. Such a page needs none of the sign-in startup work (reading the
+ * stored sign-in, renewing it, loading flags) before it shows, so nothing waits for it, and a sign-in or flag problem
+ * can never hold it back. Sign-in pages are not among them: they send a signed-in person on.
+ */
+export function opensForEveryone(config: ResolvedConfig, path: string): boolean {
+	const normal = normalizePath(path);
+	if (authPageAt(normal, config.authBase) !== null) return false;
+	const rule = findRule(normal, config.rules);
+	return (rule?.public ?? config.defaultAccess === 'public') && rule?.featureFlag === undefined;
 }
 
 /** Decides one navigation. */
@@ -89,8 +120,12 @@ export function decide(config: ResolvedConfig, given: GuardInput): GuardDecision
 	const signedIn = input.session.status === 'signed-in';
 	const authPage = authPageAt(input.path, config.authBase);
 	if (authPage !== null) {
-		if (signedIn && SIGNED_IN_SKIPS.has(authPage)) {
+		if (signedIn && SIGNED_IN_SKIPS.has(authPage) && input.holding !== true && !(authPage === 'sign-in' && input.signInHeld === true)) {
 			return { type: 'redirect', to: sanitizeReturnTo(input.returnTo) ?? config.afterSignIn, reason: 'signed-in' };
+		}
+		// The profile page (TBP-1074) is the signed-in person's own: signed out, sign in first, then back to it.
+		if (authPage === 'profile' && !signedIn) {
+			return { type: 'sign-in', to: withReturnTo(`${config.authBase}/sign-in`, input.target, config.returnToParam) };
 		}
 		return { type: 'allow' };
 	}

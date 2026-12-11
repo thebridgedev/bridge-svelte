@@ -4,7 +4,7 @@ import { Inbox, bridgeLink } from './inbox';
 import { readManifest, readRuntime, type Manifest } from './manifest';
 import type { LinkPurpose, Person, TestIssuer } from '../issuer';
 
-const STEP: Record<LinkPurpose, string> = { 'verify-sign-up': 'verify-email', 'reset-password': 'reset-password', invite: 'invite', 'magic-link': 'magic-link', 'passkey-setup': 'passkey-setup' };
+const STEP: Record<LinkPurpose, string> = { 'verify-sign-up': 'verify-email', 'reset-password': 'reset-password', invite: 'invite', 'magic-link': 'magic-link', 'passkey-setup': 'passkey-setup', 'email-change': 'email-change', 'email-revert': 'email-revert' };
 
 /** The demo's plan names (`free`, `pro`) as the stage app's plans call them. */
 /** Roles a test names that the app does not have: made on first use, with these privileges. */
@@ -163,6 +163,9 @@ export class StageIssuer implements TestIssuer {
 
 	async requireCheckoutReturnOn(): Promise<void> {
 		throw new Error('The return address rule is the server\'s own on a real server; the spec is for the local issuer.');
+	}
+	async lastText(): Promise<string> {
+		throw new Error('A text message is the phone\'s on a real server; the spec is for the local issuer.');
 	}
 	async settlePayment(): Promise<void> {
 		throw new Error('A payment is the payment provider\'s on a real server; the spec is for the local issuer.');

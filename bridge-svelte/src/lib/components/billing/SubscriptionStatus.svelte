@@ -13,6 +13,7 @@
 
   let { class: className, style, ...rest }: Props = $props();
 
+  const t = translator();
   const facts = $derived($billing.value);
   const view = $derived(facts ? (facts.plan ? 'plan' : 'empty') : $billing.error ? 'error' : 'loading');
   const badge = $derived(facts ? statusBadge(facts) : null);
@@ -27,15 +28,15 @@
   {...rest}
 >
   {#if view === 'loading'}
-    <span class="bss-loading">Loading…</span>
+    <span class="bss-loading">{t('billing.loading')}</span>
   {:else if view === 'error'}
-    <span class="bss-error" title={errorMessage($billing.error, translator(), 'error.generic')}>Subscription unavailable</span>
+    <span class="bss-error" title={errorMessage($billing.error, t, 'error.generic')}>{t('billing.status.unavailable')}</span>
   {:else if facts?.plan}
     <span class="bss-plan">{facts.plan.name}</span>
     {#if badge}
       <span class="bss-badge" data-status={badge.status}>{badge.label}</span>
     {/if}
   {:else}
-    <span class="bss-empty">No subscription</span>
+    <span class="bss-empty">{t('billing.status.none')}</span>
   {/if}
 </span>

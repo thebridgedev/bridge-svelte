@@ -13,6 +13,7 @@ export default defineConfig({
 	plugins: [svelte()],
 	resolve: {
 		alias: {
+			'$app/environment': stub('app-environment.ts'),
 			'$app/navigation': stub('app-navigation.ts'),
 			'$app/state': stub('app-state.ts'),
 			'$env/dynamic/public': stub('env-public.ts'),

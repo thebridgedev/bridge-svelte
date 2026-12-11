@@ -7,12 +7,15 @@
 <script lang="ts">
   import type { HTMLDialogAttributes } from 'svelte/elements';
   import { sanitizeReturnTo } from '@nebulr-group/bridge-auth-core';
+  import { translator } from '../../core/i18n.js';
+  import { keep, textParts } from '../../core/text-parts.js';
   import type { UpgradeDialogProps } from '../../core/upgrade.js';
 
   interface Props extends UpgradeDialogProps, Omit<HTMLDialogAttributes, 'onclose'> {}
 
   let { request, upgradeHref, canUpgrade, onclose, class: className, style, ...rest }: Props = $props();
 
+  const t = translator();
   let dialog: HTMLDialogElement | undefined = $state();
 
   $effect(() => {
@@ -22,6 +25,11 @@
   const hasNumbers = $derived(typeof request.used === 'number' && typeof request.limit === 'number');
   // A link from the request is used only when it is a path on this site.
   const href = $derived(sanitizeReturnTo(request.upgradeHref) ?? upgradeHref);
+  // The numbers and the metric are in bold wherever the language puts them.
+  const usedParts = $derived(textParts(t('billing.upgrade.usedOf', keep(['used', 'limit', 'metric'])), ['used', 'limit', 'metric']));
+  const reachedParts = $derived(textParts(t('billing.upgrade.reachedMetric', keep(['metric'])), ['metric']));
+  const valueOf = (name: string): string =>
+    name === 'used' ? (request.used?.toLocaleString() ?? '') : name === 'limit' ? (request.limit?.toLocaleString() ?? '') : (request.metric ?? '');
 </script>
 
 <dialog
@@ -38,31 +46,29 @@
 >
   <div class="bridge-team-dialog-content">
     {#if request.kind === 'feature'}
-      <h3 id="bridge-upgrade-dialog-title" class="bridge-team-dialog-title">This feature isn't on your plan</h3>
+      <h3 id="bridge-upgrade-dialog-title" class="bridge-team-dialog-title">{t('billing.upgrade.featureTitle')}</h3>
       <p class="bridge-team-dialog-message" data-bridge-upgrade-dialog-message data-variant={canUpgrade ? 'admin' : 'member'}>
-        {canUpgrade ? 'Upgrade the plan to use it.' : 'Ask the workspace owner to upgrade the plan to use it.'}
+        {canUpgrade ? t('billing.upgrade.featureAdmin') : t('billing.upgrade.featureMember')}
       </p>
     {:else}
-      <h3 id="bridge-upgrade-dialog-title" class="bridge-team-dialog-title">You've reached your plan's limit</h3>
+      <h3 id="bridge-upgrade-dialog-title" class="bridge-team-dialog-title">{t('billing.upgrade.limitTitle')}</h3>
       <p class="bridge-team-dialog-message" data-bridge-upgrade-dialog-message data-variant={canUpgrade ? 'admin' : 'member'}>
         {#if hasNumbers && request.metric}
-          This workspace has used <strong>{request.used?.toLocaleString()}</strong> of
-          <strong>{request.limit?.toLocaleString()}</strong>
-          <strong data-bridge-upgrade-dialog-metric>{request.metric}</strong> on its current plan.
+          {#each usedParts as part}{#if 'text' in part}{part.text}{:else if part.value === 'metric'}<strong data-bridge-upgrade-dialog-metric>{valueOf(part.value)}</strong>{:else}<strong>{valueOf(part.value)}</strong>{/if}{/each}
         {:else if request.metric}
-          This workspace has reached its <strong data-bridge-upgrade-dialog-metric>{request.metric}</strong> limit.
+          {#each reachedParts as part}{#if 'text' in part}{part.text}{:else}<strong data-bridge-upgrade-dialog-metric>{valueOf(part.value)}</strong>{/if}{/each}
         {:else}
-          This workspace has reached a limit of its plan.
+          {t('billing.upgrade.reached')}
         {/if}
-        {canUpgrade ? 'Upgrade the plan to keep going.' : 'Ask the workspace owner to upgrade the plan.'}
+        {canUpgrade ? t('billing.upgrade.limitAdmin') : t('billing.upgrade.limitMember')}
       </p>
     {/if}
     <div class="bridge-team-dialog-actions">
       {#if canUpgrade}
-        <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => onclose()}>Not now</button>
-        <a class="bridge-btn bridge-btn-primary" {href} data-bridge-upgrade-dialog-cta onclick={() => onclose()}>Upgrade plan</a>
+        <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => onclose()}>{t('billing.upgrade.notNow')}</button>
+        <a class="bridge-btn bridge-btn-primary" {href} data-bridge-upgrade-dialog-cta onclick={() => onclose()}>{t('billing.upgrade.cta')}</a>
       {:else}
-        <button type="button" class="bridge-btn bridge-btn-primary" onclick={() => onclose()}>OK</button>
+        <button type="button" class="bridge-btn bridge-btn-primary" onclick={() => onclose()}>{t('billing.upgrade.ok')}</button>
       {/if}
     </div>
   </div>

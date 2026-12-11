@@ -5,7 +5,11 @@
     <BridgeBillingRoutes />
 
   Serves, under `billing.base`:
-    (the base)  the current plan, "Manage billing" and the plans to change to
+    (the base)  the current plan, "Manage billing", "Add a card" while the
+                workspace waits for one, this period's usage, the add-ons the
+                app sells, the plans to change to, the billing details and
+                the invoices
+    invoices/<id>  one invoice's billing details, printable (not an invoice)
     plan        the paywall: where the route guard sends a workspace whose app
                 is not active. Once a plan is active it goes on to the page the
                 person was headed for.
@@ -24,8 +28,11 @@
     3. To own one page, create it (`src/routes/subscription/plan/+page.svelte`):
        SvelteKit prefers the specific route, and the other pages keep working.
     4. Headless: PlanPicker, CurrentPlan, SubscriptionStatus,
-       BillingPortalButton, CheckoutNotice and the `billing` and `plans`
-       stores.
+       BillingPortalButton, AddCardButton, CurrentUsage, NextInvoice, Addons,
+       BillingDetails, Invoices,
+       InvoicePrint, CheckoutNotice and the `billing` and `plans` stores.
+  `invoices`, `billingDetails`, `addCard`, `usage`, `nextInvoice` and `addons` set to false
+  leave those sections off the subscription page.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -34,10 +41,18 @@
   import { readReturnTo, STANDARD_FLAGS } from '@nebulr-group/bridge-auth-core';
   import { peekConfig } from '../../core/client.js';
   import { flag } from '../../core/flags.js';
-  import { parseBillingPage, ROUTE_PARAM, type BillingPage } from '../../core/routes.js';
+  import { translator, type BridgeMessageKey } from '../../core/i18n.js';
+  import { billingInvoiceId, parseBillingPage, ROUTE_PARAM, type BillingPage } from '../../core/routes.js';
   import Spinner from '../shared/Spinner.svelte';
+  import AddCardButton from './AddCardButton.svelte';
+  import Addons from './Addons.svelte';
+  import BillingDetails from './BillingDetails.svelte';
   import CheckoutNotice from './CheckoutNotice.svelte';
   import CurrentPlan from './CurrentPlan.svelte';
+  import CurrentUsage from './CurrentUsage.svelte';
+  import NextInvoice from './NextInvoice.svelte';
+  import InvoicePrint from './InvoicePrint.svelte';
+  import Invoices from './Invoices.svelte';
   import PlanPicker from './PlanPicker.svelte';
 
   interface Props {
@@ -49,28 +64,48 @@
     back?: string | false;
     /** Confirm and announce a return from checkout. `false` leaves it to your own CheckoutNotice. @default true */
     checkoutNotice?: boolean;
+    /** Show the invoices on the subscription page. @default true */
+    invoices?: boolean;
+    /** Show the billing details (the buyer on invoices) on the subscription page. @default true */
+    billingDetails?: boolean;
+    /** Show "Add a card" while the workspace waits for a card. @default true */
+    addCard?: boolean;
+    /** The app's name, where the billing details say who sends invoices. @default 'the app' */
+    appName?: string;
+    /** Show the add-ons the app sells, with Add and Remove, on the subscription page (none sold: nothing shows). @default true */
+    addons?: boolean;
+    /** Show this period's usage of each metric the plan counts, with its cost (nothing counted: nothing shows). @default true */
+    usage?: boolean;
+    /** The metrics' names on the usage card, by key, such as `{ qr_codes: 'QR codes' }`, over their names in Bridge. @default the metric's name in Bridge, else the key as words */
+    usageLabels?: Readonly<Record<string, string>>;
+    /** Show what the next invoice comes to so far, under the usage (nothing billed: nothing shows). @default true */
+    nextInvoice?: boolean;
   }
 
-  let { frame, heading, back, checkoutNotice = true }: Props = $props();
+  let { frame, heading, back, checkoutNotice = true, invoices = true, billingDetails = true, addCard = true, appName, addons = true, usage = true, usageLabels, nextInvoice = true }: Props = $props();
 
+  const t = translator();
   const config = peekConfig();
   const base = config?.billingBase ?? '/subscription';
   const manageHref = base || '/';
   const appActive = flag(config?.flagKeys.appActive ?? STANDARD_FLAGS.appActive);
 
   const current = $derived(parseBillingPage(page.params[ROUTE_PARAM]));
+  const invoiceId = $derived(billingInvoiceId(page.params[ROUTE_PARAM]));
   const returnTo = $derived(readReturnTo(page.url.href, config?.returnToParam) ?? config?.afterSignIn ?? '/');
   // The "Back" link: the page the person was headed for when it is in the address, else the app's home.
   const backHref = $derived.by(() => {
+    if (current === 'invoice') return manageHref;
     if (back === false || (back === undefined && config?.billingBack === null)) return null;
     return back ?? readReturnTo(page.url.href, config?.returnToParam) ?? config?.billingBack ?? '/';
   });
 
-  const DEFAULT_HEADINGS: Record<BillingPage, string> = {
-    manage: 'Subscription',
-    plan: 'Choose a plan',
-    success: 'Subscription',
-    error: "We couldn't confirm your payment",
+  const DEFAULT_HEADINGS: Record<BillingPage, BridgeMessageKey> = {
+    manage: 'billing.routes.subscription',
+    plan: 'billing.routes.choosePlan',
+    success: 'billing.routes.subscription',
+    error: 'billing.paymentNotConfirmed',
+    invoice: 'billing.routes.invoice',
   };
 
   // An old checkout's return address, `/subscription/success`: on to the subscription page, with the checkout's details
@@ -92,7 +127,7 @@
 </script>
 
 {#snippet body(p: BillingPage)}
-  {#if checkoutNotice && p !== 'error'}
+  {#if checkoutNotice && p !== 'error' && p !== 'invoice'}
     <CheckoutNotice onConfirmed={p === 'plan' ? () => (chosen = true) : undefined} />
   {/if}
   {#if backHref !== null}
@@ -100,29 +135,49 @@
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
         <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
-      Back
+      {t('billing.routes.back')}
     </a>
   {/if}
   {#if heading}
     {@render heading(p)}
   {:else}
-    <h1 class="bridge-billing-heading">{DEFAULT_HEADINGS[p]}</h1>
+    <h1 class="bridge-billing-heading">{t(DEFAULT_HEADINGS[p])}</h1>
   {/if}
 
   {#if p === 'manage'}
-    <p class="bridge-billing-text">Your plan, what it includes, and billing.</p>
+    <p class="bridge-billing-text">{t('billing.routes.manageIntro')}</p>
     <CurrentPlan />
-    <PlanPicker heading="Change plan" />
+    {#if addCard}
+      <AddCardButton class="bridge-billing-action" />
+    {/if}
+    {#if usage}
+      <CurrentUsage labels={usageLabels} />
+    {/if}
+    {#if nextInvoice}
+      <NextInvoice labels={usageLabels} />
+    {/if}
+    {#if addons}
+      <Addons />
+    {/if}
+    <PlanPicker heading={t('billing.routes.changePlan')} />
+    {#if billingDetails}
+      <BillingDetails {appName} />
+    {/if}
+    {#if invoices}
+      <Invoices />
+    {/if}
+  {:else if p === 'invoice' && invoiceId}
+    <InvoicePrint id={invoiceId} />
   {:else if p === 'plan'}
-    <p class="bridge-billing-text">Pick a plan to start using the app.</p>
+    <p class="bridge-billing-text">{t('billing.routes.planIntro')}</p>
     <PlanPicker onChanged={() => (chosen = true)} />
   {:else if p === 'success'}
     <Spinner />
   {:else if p === 'error'}
     <p class="bridge-billing-text">
-      The payment may still have gone through. Check your subscription in a moment; if it has not changed, try again.
+      {t('billing.routes.errorText')}
     </p>
-    <a class="bridge-btn-primary bridge-billing-action" href={manageHref}>Back to subscription</a>
+    <a class="bridge-btn-primary bridge-billing-action" href={manageHref}>{t('billing.routes.backToSubscription')}</a>
   {/if}
 {/snippet}
 

@@ -9,4 +9,15 @@ describe('the auth pages', () => {
 		expect(pageForLink(link!)).toBe('passkey-setup');
 		expect(parseAuthPage('passkey-setup')).toBe('passkey-setup');
 	});
+
+	it('serves the profile page at /auth/profile (TBP-1074)', () => {
+		expect(parseAuthPage('profile')).toBe('profile');
+	});
+});
+
+describe('the return path of "Your app" (TBP-871)', () => {
+	it('serves the hosted return at /auth/oauth-callback, the return path every address takes', () => {
+		expect(parseAuthPage('oauth-callback')).toBe('callback');
+		expect(parseAuthPage('login')).toBe('sign-in');
+	});
 });

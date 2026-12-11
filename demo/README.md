@@ -4,13 +4,13 @@ A small helpdesk built on `@nebulr-group/bridge-svelte`: the reference integrati
 
 ## Run it
 
-It needs one setting, the issuer from your app's settings in Bridge:
+It needs two settings, the issuer from your app's settings in Bridge and the app's key (`bridge key create`):
 
 ```sh
-PUBLIC_BRIDGE_ISSUER=https://…/identity-access/apps/<app id> bun run dev
+PUBLIC_BRIDGE_ISSUER=https://…/identity-access/apps/<app id> BRIDGE_APP_KEY=<the key> bun run dev
 ```
 
-`BRIDGE_APP_KEY` (server-side only) lets the API routes count usage. Add the demo's address (`http://localhost:3001`) to the app's browser addresses in Bridge, and register `http://localhost:3001/auth` as its email-links address, so links in Bridge's emails land on the demo's pages.
+`BRIDGE_APP_KEY` (server-side only, the app's key) lets the server check tokens and count usage; with an issuer set, the demo's server does not start without it. Add the demo's address (`http://localhost:3001`) to the app's browser addresses in Bridge, and register `http://localhost:3001/auth` as its email-links address, so links in Bridge's emails land on the demo's pages.
 
 ## The files an app writes
 

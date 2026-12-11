@@ -4,9 +4,11 @@
  * on a server: the server side has its own helpers (`/server`), per request.
  */
 import { createBridge, localStorageAdapter, memoryStorage, type Bridge, type BridgeOptions, type SignedOutReason } from '@nebulr-group/bridge-auth-core';
+import { goto } from '$app/navigation';
 import { get, writable, type Readable } from 'svelte/store';
 import type { ResolvedConfig } from './config.js';
-import { setAppCopy } from './i18n.js';
+import { screenLanguage, setAppCopy } from './i18n.js';
+import { VERSION } from './version.js';
 
 const clientStore = writable<Bridge | null>(null);
 const configStore = writable<ResolvedConfig | null>(null);
@@ -65,6 +67,12 @@ export function startClient(config: ResolvedConfig, extra?: Partial<BridgeOption
 	const client = createBridge({
 		issuer: config.issuer,
 		tokenOrigins: config.tokenOrigins,
+		// The screens' language goes with every email request, so the email comes in it.
+		language: screenLanguage,
+		// Signing out goes through the router, so no page reloads, and lands where the app chose.
+		signedOutPage: config.afterSignOut,
+		appOrigins: config.appOrigins,
+		navigate: (to: string) => goto(to, { invalidateAll: true }),
 		...(config.live ? {} : { live: false as const }),
 		// Memory: the refresh token and the visitor id stay in this page. A sign-up's verifier waits in localStorage
 		// for its email link, which opens in a new tab, for the link's 15 minutes at most, and is removed once used.
@@ -72,6 +80,9 @@ export function startClient(config: ResolvedConfig, extra?: Partial<BridgeOption
 		...(config.linkAddress === undefined ? {} : { linkAddress: config.linkAddress }),
 		// A payer comes back from checkout and the billing portal to the subscription page, which confirms the payment there.
 		billingReturn: () => (typeof location === 'undefined' ? undefined : `${location.origin}${config.billingBase}`),
+		// Named with auth-core's own in Bridge-Client on every request with the person's token, so the app's
+		// command center shows which packages it runs.
+		packages: [{ name: 'bridge-svelte', version: VERSION }],
 		...extra,
 	});
 	// A page that signs in for other apps' sign-in requests takes the request from its address, before any form.
@@ -81,7 +92,7 @@ export function startClient(config: ResolvedConfig, extra?: Partial<BridgeOption
 		dropRequestFromAddress();
 	}
 	client.on('signed-out', ({ reason }) => {
-		if (reason === 'session-ended' || reason === 'access-removed') lastEnded = reason;
+		if (reason === 'session-ended' || reason === 'access-removed' || reason === 'second-step-required') lastEnded = reason;
 	});
 	const hints = config.hints;
 	if (hints !== undefined) {

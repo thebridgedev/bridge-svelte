@@ -24,7 +24,39 @@ export async function signIn(page: Page, email: string, password = PASSWORD, pat
 	await page.locator('#login-email').fill(email);
 	await page.locator('#login-password').fill(password);
 	await page.locator('[data-bridge-sign-in-step="credentials"] button[type="submit"]').click();
-	if (options.wait !== false) await expect(page.getByTestId('sign-out')).toBeVisible();
+	if (options.wait !== false) await expect(signedInMark(page)).toBeVisible();
+}
+
+/** The profile menu's button at the top right: there while someone is signed in (TBP-1242). */
+export function signedInMark(page: Page) {
+	return page.locator('[data-bridge-profile-menu-trigger]');
+}
+
+/** The name the profile menu's button shows. */
+export function navName(page: Page) {
+	return page.locator('[data-bridge-profile-menu-trigger] [data-bridge-profile-name]');
+}
+
+/** Signs out from the profile menu. */
+export async function signOut(page: Page) {
+	await signedInMark(page).click();
+	await page.locator('[data-bridge-profile-menu-list] [data-bridge-sign-out]').click();
+}
+
+/** Opens the profile menu and its workspace list (two or more workspaces), and switches to one. */
+export async function switchWorkspace(page: Page, workspaceId: string) {
+	await signedInMark(page).click();
+	await page.locator('[data-bridge-profile-menu-workspace]').click();
+	await page.locator(`[data-bridge-profile-menu-list] [data-workspace-id="${workspaceId}"]`).click();
+	await expect(page.locator('[data-bridge-profile-menu-list]')).toHaveCount(0);
+}
+
+/** The current workspace as the profile menu's switch row shows it; opens the menu and closes it again. */
+export async function expectMenuWorkspace(page: Page, name: string) {
+	await signedInMark(page).click();
+	await expect(page.locator('[data-bridge-profile-menu-workspace]')).toContainText(name);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('[data-bridge-profile-menu-list]')).toHaveCount(0);
 }
 
 type Fixtures = {
@@ -67,5 +99,6 @@ export async function expectTokenGone(page: Page, token: string, requests: reado
 	await page.goBack();
 	expect(page.url(), 'the entry before the link page').not.toContain(token);
 	await page.goForward();
-	expect(page.url(), 'the link page in history').toBe(here);
+	// Firefox finishes a client-side history step after goForward resolves: wait for the address, never read it at once.
+	await expect(page, 'the link page in history').toHaveURL(here);
 }

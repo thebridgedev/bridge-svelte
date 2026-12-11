@@ -21,6 +21,9 @@
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
   import PasswordInput from '../shared/PasswordInput.svelte';
+  import FieldError from '../shared/FieldError.svelte';
+  import { FieldChecks } from '../../core/field-checks.svelte.js';
+  import { fieldValue, looksLikeEmail } from '../../core/form-check.js';
   import WorkspaceChooser from './WorkspaceChooser.svelte';
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
@@ -56,9 +59,22 @@
     }
   }
 
+  const checks = new FieldChecks();
+  const emailProblem = $derived(checks.of('email', email));
+  const passwordProblem = $derived(checks.of('password', password));
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (loading || view?.status !== 'ready') return;
+    // Our own checks, under the fields (TBP-1085): what they hold now, also when the browser filled them in (TBP-1103).
+    const form = event.currentTarget as HTMLFormElement;
+    email = fieldValue(form, 'email') ?? email;
+    password = fieldValue(form, 'password') ?? password;
+    const found = {
+      email: !email.trim() ? t('form.emailMissing') : !looksLikeEmail(email) ? t('profile.email.invalid') : undefined,
+      password: password ? undefined : t('form.passwordMissing'),
+    };
+    if (!checks.check(form, found, { email, password })) return;
     failure = null;
     loading = true;
     try {
@@ -104,15 +120,17 @@
 {:else}
   <AuthFormWrapper heading={t('handoff.heading', { program: name })} {headingSnippet} class={className} {style} data-bridge-handoff="form" {...rest}>
     {#if failure}<Alert variant="error">{failure}</Alert>{/if}
-    <form onsubmit={submit}>
+    <form novalidate onsubmit={submit}>
       <div class="bridge-form-group">
         <label for="handoff-email">{t('field.email')}</label>
-        <input id="handoff-email" type="email" autocomplete="username" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} />
+        <input id="handoff-email" name="email" type="email" autocomplete="username" placeholder={t('placeholder.email')} required bind:value={email} disabled={loading} aria-invalid={emailProblem ? 'true' : undefined} aria-describedby={emailProblem ? 'handoff-email-problem' : undefined} />
+        <FieldError id="handoff-email-problem" field="email" message={emailProblem} />
       </div>
       <div class="bridge-form-group">
         <label for="handoff-password">{t('field.password')}</label>
         <PasswordInput
           id="handoff-password"
+          name="password"
           autocomplete="current-password"
           placeholder={t('placeholder.password')}
           required
@@ -120,9 +138,12 @@
           disabled={loading}
           showLabel={t('action.showPassword')}
           hideLabel={t('action.hidePassword')}
+          aria-invalid={passwordProblem ? 'true' : undefined}
+          aria-describedby={passwordProblem ? 'handoff-password-problem' : undefined}
         />
+        <FieldError id="handoff-password-problem" field="password" message={passwordProblem} />
       </div>
-      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading || !email.trim() || !password}>
+      <button type="submit" class="bridge-btn bridge-btn-primary" disabled={loading}>
         {#if loading}<Spinner size={16} /> {t('login.submitting')}{:else}{t('login.submit')}{/if}
       </button>
     </form>

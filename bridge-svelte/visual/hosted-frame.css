@@ -1,0 +1,8 @@
+/* The hosted page's frame (bridge-server apps/sign-in/src/app.css, light and dark), for the screenshots. */
+:root { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --page-bg: #f6f7fb; --page-fg: #1d1b2f; --page-card: #ffffff; --page-border: #e3e2ec; }
+:root[data-scheme="dark"] { --page-bg: #14131c; --page-fg: #ecebf5; --page-card: #1e1c2a; --page-border: #2e2b40; }
+body { margin: 0; background: var(--page-bg); color: var(--page-fg); }
+.page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+main { width: 100%; max-width: 28rem; padding: 0 1rem 3rem; box-sizing: border-box; }
+.card { margin-top: 2rem; padding: 2rem; background: var(--page-card); border: 1px solid var(--page-border); border-radius: 0.75rem; }
+@media (max-width: 30rem) { .card { padding: 1.25rem; margin-top: 1rem; } }

@@ -35,6 +35,12 @@ The current-plan box says what is on its way, and keeps saying it until it happe
 
 None of this is a message that goes away. `<CurrentPlan>` is the box, if you build the page yourself.
 
+### Usage on the subscription page
+
+Under the current plan, a **Usage** card shows this period's use of each metric the plan counts, live as usage is reported: "4 of 3 included" with a bar and "1 extra · $1.00 on the next invoice" for a metered metric, "4 of 5" for a hard limit. Nothing shows when the plan counts nothing. Each metric shows by the name you gave it in Bridge (`bridge metric set qr_codes --name "QR codes"`); `<BridgeBillingRoutes usageLabels={{ qr_codes: 'QR codes' }} />` names it in your app's own words instead, and a metric without a name shows its key as words, or leave the card off with `usage={false}`. `<CurrentUsage labels={…} />` is the card, if you build the page yourself.
+
+Under it, a **Next invoice** card shows what the next invoice comes to so far: "Next invoice on Jan 8, 2027: about €24.05 so far, excl. tax", with the plan, each add-on, each metered extra ("2 extra × €1.00") and the deal discount at the prices Billing charges, and the total (with tax when Billing knows the rate for the buyer's country). An extra nothing prices says "Not billed" (a hard limit) or "No price set". It moves with the usage. `nextInvoice={false}` on `BridgeBillingRoutes` leaves it off.
+
 ## Checkout
 
 Choosing a paid plan without a card on file sends the person to Stripe's checkout. The plugin tells Bridge to bring them back to your subscription page (`/subscription`, or your `billing.base`). Bridge accepts that only on one of the app's registered browser addresses, which any app already has since its pages call Bridge from there. When they come back, `<CheckoutNotice>` (on the subscription page already) confirms the checkout with Bridge once, shows "You're on Pro now" (the same banner the Free plan gives), and clears the checkout details from the address. Put it on any page your checkout returns to.
@@ -51,10 +57,11 @@ If the checkout cannot start because of how the app is set up (the page's addres
 | `BillingPortalButton` | Opens Stripe's billing portal. Shown only with `bridge-billing-manage` |
 | `SubscriptionStatus` | The plan's name and its status |
 | `CurrentPlan` | The current-plan box: the plan, its renewal or end, and a downgrade or upgrade on its way |
+| `CurrentUsage` | This period's use of each metric the plan counts, with what is included and what the extra costs on the next invoice |
+| `NextInvoice` | What the next invoice comes to so far: plan, add-ons, metered extras, deal discount, total and date; for people with `billing:read` |
 | `BillingNotice` | The one notice worth showing now: blocked, payment due, needs a plan, trial ending, ending, or a change waiting. `mode="hard"` covers the page while the workspace is locked for payment |
 | `QuotaBanner` | A limit nearing (from 80%) or reached, for one metric (`<QuotaBanner metric="tickets" />`); a metered limit shows its overage |
 | `QuotaGate` | Disables the actions inside once a metric is at its hard limit, with an upgrade line beside them |
-| `Entitled` | Shows its content when the plan has a feature, a fallback when it does not |
 | `CheckoutNotice` | The outcome of a checkout the person came back from |
 
 `billing`, `plans` and `usage` are the stores behind them, as `{ value, loading, error }`.
@@ -74,7 +81,7 @@ If the checkout cannot start because of how the app is set up (the page's addres
 
 It has `loading`, `unlimited`, `used`, `limit`, `remaining`, `warningLevel` (`approaching` from 80%, `critical` from 95%), `kind` (`counter` or `gauge`) and the whole `snapshot` (with `policy`, `hard` or `metered`). There is never a made-up 0: while loading the numbers are `null`. It is also a store, `$tickets`, with `{ used, limit, ratio, state }`, or `null` while loading and for a metric without a limit.
 
-`$entitlements.can('analytics')` tells whether the plan has a feature; it reads the flag `bridge:billing.entitlement.analytics`, is `false` until Bridge has answered, and `$entitlements.ready` tells those two apart. `<Entitled to="analytics">` is the markup form. To gate a page or a button with a reason, use a flag with that rule and `<FeatureFlag>`.
+Whether the plan has a feature is a flag: rule a flag `bridge:billing.entitlement.analytics eq true` and gate the page or the button with `<FeatureFlag>` or a route rule (see [Flags and route guards](../flags/flags.md)), never by reading the plan in the page.
 
 ```svelte
 <QuotaGate metric="tickets">
@@ -83,7 +90,7 @@ It has `loading`, `unlimited`, `used`, `limit`, `remaining`, `warningLevel` (`ap
 </QuotaGate>
 ```
 
-The gate and the banner only decorate: your server refuses the write. They never disable on "not known yet", for a metric without a limit, or for a metered limit, which bills the overage instead of blocking.
+The gate and the banner show where the workspace stands; your server enforces the limit and refuses the write. They never disable on "not known yet", for a metric without a limit, or for a metered limit, which bills the overage instead of blocking.
 
 ## Plan limits
 

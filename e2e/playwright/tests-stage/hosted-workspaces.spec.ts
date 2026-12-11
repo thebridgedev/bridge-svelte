@@ -1,4 +1,4 @@
-import { expect, PASSWORD, test, uniqueEmail } from '../support/fixtures';
+import { expect, expectMenuWorkspace, PASSWORD, switchWorkspace, test, uniqueEmail } from '../support/fixtures';
 import { fillCredentials, openHostedSignIn } from '../support/hosted';
 
 // H08 on stage: a person in several workspaces picks one on the hosted page, then switches inside the demo.
@@ -11,12 +11,10 @@ test.describe('hosted workspaces', () => {
 		const step = page.locator('[data-bridge-sign-in-step="workspace"]');
 		await expect(step.locator('[data-bridge-workspace-name]')).toHaveText(['Acme', 'Globex']);
 		await step.locator('[data-bridge-workspace-item]', { hasText: 'Globex' }).click();
-		await expect(page.getByTestId('nav-workspace')).toHaveText('Globex');
+		await expectMenuWorkspace(page, 'Globex');
 
-		await page.getByTestId('nav-workspace').click();
-		await expect(page).toHaveURL(/\/auth\/workspaces$/);
-		await expect(page.locator(`[data-workspace-id="${issuer.workspaceId('ws-globex')}"]`)).toHaveAttribute('data-active', 'true');
-		await page.locator(`[data-workspace-id="${issuer.workspaceId('ws-acme')}"]`).click();
-		await expect(page.getByTestId('nav-workspace')).toHaveText('Acme');
+		// The switch is in the profile menu (TBP-1242).
+		await switchWorkspace(page, issuer.workspaceId('ws-acme'));
+		await expectMenuWorkspace(page, 'Acme');
 	});
 });

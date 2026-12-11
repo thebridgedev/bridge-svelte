@@ -7,6 +7,11 @@
  * contract. With it, they get their structure plus a small default look driven
  * entirely by the `--bridge-*` tokens below.
  *
+ * The person's own settings (SecuritySettings, ChangePassword, PasskeyManager,
+ * ConnectedTools, DeleteAccount) are drawn as card sections. To keep this file
+ * but switch that look off for some of them, put `data-bridge-plain` on the
+ * component or on any wrapper:  <div data-bridge-plain><SecuritySettings /></div>
+ *
  * ── THE TOKEN CONTRACT ────────────────────────────────────────────────────
  *
  * The `--bridge-*` custom properties are the supported way to restyle every
@@ -30,6 +35,10 @@
  *   --bridge-muted-bg         subtle fills: tab tracks, hovers, code boxes
  *   --bridge-border           input, table, card and secondary button borders
  *   --bridge-border-radius    corners of inputs, buttons, alerts, cards, dialogs
+ *   --bridge-border-width     thickness of the outline of inputs, buttons, alerts, cards, dialogs (1px); rows keep 1px
+ *   --bridge-card-radius      corners of plan cards, the plan summary and the settings cards (1.5 x --bridge-border-radius)
+ *   --bridge-input-bg         input fill (default: the browser's own field colour)
+ *   --bridge-input-fg         input text (default: the browser's own field text colour)
  *   --bridge-card-bg          plan cards and the current-plan panel (defaults to --bridge-bg)
  *   --bridge-card-shadow      their shadow, and the plan-change dialog's; `none` for a flat look
  *   --bridge-button-shadow    every Bridge button's shadow, e.g. `4px 4px 0 #000` (default none)
@@ -50,6 +59,8 @@
  *   --bridge-alert-success-{bg,fg,border}   confirmations, active plan badge
  *   --bridge-alert-info-{bg,fg,border}      info notices, trial badge
  *   --bridge-alert-warning-{bg,fg,border}   warnings, quota nearing its limit
+ *   --bridge-alert-spacing                  space above and below a message box, and below an error under a field (1rem)
+ *   --bridge-field-error-spacing            space between a field and the error under it (0.375rem)
  *
  * Layout
  *   --bridge-auth-page-padding     default container of the sign-in pages
@@ -57,6 +68,9 @@
  *   --bridge-billing-page-padding  subscription pages, <BridgePaywallPage>
  *   --bridge-paywall-bg            backdrop of <BridgePaywall> / the lockscreen
  *   --bridge-paywall-panel-bg      panel of <BridgePaywall>
+ *   --bridge-input-padding         inside text inputs
+ *   --bridge-button-padding        inside buttons
+ *   --bridge-profile-width         the most the profile page grows to (40rem)
  *
  * Deprecated aliases — still honoured when set on :root, removed in a later
  * major:  --bridge-primary-foreground → --bridge-primary-fg
@@ -153,7 +167,9 @@
          [data-bridge-billing-lockscreen], [data-bridge-billing-summary], [data-bridge-billing-portal], [data-bridge-billing-back],
          [data-bridge-plan-selector], [data-bridge-checkout-notice], [data-bridge-quota-banner], [data-bridge-subscription-status],
          [data-bridge-upgrade-dialog], [data-bridge-team-panel], [data-bridge-team-dialog], [data-bridge-team-users],
-         [data-bridge-team-invites], [data-bridge-team-profile], [data-bridge-team-workspace], .bridge-billing-page) {
+         [data-bridge-team-invites], [data-bridge-team-profile], [data-bridge-team-workspace], [data-bridge-my-profile],
+         [data-bridge-profile-email], [data-bridge-profile-security], [data-bridge-invoices], [data-bridge-billing-details],
+         [data-bridge-invoice], [data-bridge-add-card], .bridge-billing-page) {
     font-family: var(--bridge-font-family, inherit);
   }
 
@@ -161,8 +177,11 @@
 
   :where(input[type="text"], input[type="email"], input[type="password"], input[type="tel"],
          .bridge-input) {
-    border: 1px solid var(--bridge-border);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
     border-radius: var(--bridge-border-radius);
+    /* Field / FieldText are the browser's own input colours, so nothing changes until the app sets the tokens. */
+    background-color: var(--bridge-input-bg, Field);
+    color: var(--bridge-input-fg, FieldText);
     outline: none;
     /* An input does not inherit the font on its own: it would stay in the browser's form font next to Bridge's text. */
     font-family: inherit;
@@ -186,7 +205,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    padding: 0.5rem 1rem;
+    padding: var(--bridge-button-padding, 0.5rem 1rem);
     cursor: pointer;
     font-family: inherit;
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
@@ -217,17 +236,27 @@
   :where(.bridge-btn-primary) {
     background-color: var(--bridge-primary);
     color: var(--bridge-primary-fg, var(--bridge-primary-foreground, #ffffff));
-    border: 1px solid var(--bridge-primary);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-primary);
     border-radius: var(--bridge-border-radius);
   }
   :where(.bridge-btn-primary:hover:not(:disabled)) {
     background-color: var(--bridge-primary-hover, color-mix(in srgb, var(--bridge-primary) 85%, #000000));
     border-color: var(--bridge-primary-hover, color-mix(in srgb, var(--bridge-primary) 85%, #000000));
   }
+  /* A destructive action (deleting the account, removing a member): the error colour, as the primary button is drawn. */
+  :where(.bridge-btn-danger) {
+    background-color: var(--bridge-alert-error-fg);
+    color: #ffffff;
+    border: var(--bridge-border-width, 1px) solid var(--bridge-alert-error-fg);
+    border-radius: var(--bridge-border-radius);
+  }
+  :where(.bridge-btn-danger:hover:not(:disabled)) {
+    background-color: color-mix(in srgb, var(--bridge-alert-error-fg) 85%, #000000);
+  }
   :where(.bridge-btn-secondary, .bridge-btn-outline) {
     background-color: transparent;
     color: inherit;
-    border: 1px solid var(--bridge-border);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
     border-radius: var(--bridge-border-radius);
   }
   :where(.bridge-btn-secondary:hover:not(:disabled), .bridge-btn-outline:hover:not(:disabled)) {
@@ -255,19 +284,93 @@
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
   }
 
+  /* An alert in a form keeps a field's distance from what follows it (TBP-996): never flush on a label or a button. */
+  [data-bridge-auth-form] [data-bridge-alert]:not(:last-child) {
+    margin-bottom: 1rem;
+  }
+
   :where([data-bridge-alert]) {
     border-radius: var(--bridge-border-radius);
-    border: 1px solid var(--bridge-border);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
   }
   :where([data-bridge-alert][data-variant="error"]) {
     background-color: var(--bridge-alert-error-bg);
     color: var(--bridge-alert-error-fg);
     border-color: var(--bridge-alert-error-border);
   }
+  /* A step that went well, said where the person went on to (TBP-1055): bottom centre, above the page, a few seconds. */
+  .bridge-notice {
+    position: fixed;
+    left: 50%;
+    bottom: 1.5rem;
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    max-width: min(28rem, calc(100vw - 2rem));
+    width: max-content;
+    box-sizing: border-box;
+    padding: 0.75rem 1rem;
+    border: var(--bridge-border-width, 1px) solid var(--bridge-alert-success-border);
+    border-radius: var(--bridge-border-radius, 0.5rem);
+    background-color: var(--bridge-alert-success-bg);
+    color: var(--bridge-alert-success-fg);
+    font-family: var(--bridge-font-family, inherit);
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    line-height: 1.4;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  }
+  .bridge-notice > span { min-width: 0; overflow-wrap: anywhere; }
+  .bridge-notice-close {
+    flex: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 1.125rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 0.125rem;
+  }
+
   :where([data-bridge-alert][data-variant="success"]) {
     background-color: var(--bridge-alert-success-bg);
     color: var(--bridge-alert-success-fg);
     border-color: var(--bridge-alert-success-border);
+  }
+
+  /* Space around every message box and every error under a field, set once here so no component draws one flush
+     against a label, a field or a button (owner, 30 Nov 2026). A box keeps --bridge-alert-spacing from what comes
+     before and after it, but no outer margin as the first or last thing in its container, so cards, dialogs and
+     flex rows keep their own padding and gaps. An error under a field sits just below it and keeps the same space
+     from what follows. Zero specificity: a component's own rule and any CSS of the app win. */
+  :where(* + [data-bridge-alert]) {
+    margin-block-start: var(--bridge-alert-spacing, 1rem);
+  }
+  :where([data-bridge-alert]:not(:last-child)) {
+    margin-block-end: var(--bridge-alert-spacing, 1rem);
+  }
+  :where(.bridge-field-error) {
+    display: block;
+    margin-block-start: var(--bridge-field-error-spacing, 0.375rem);
+    color: var(--bridge-alert-error-fg);
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+  /* A field our own check refused (TBP-1085): its border says so too, with the message under it. */
+  :where([data-bridge-auth-form] [aria-invalid='true'], form[novalidate] [aria-invalid='true']) {
+    border-color: var(--bridge-alert-error-border);
+  }
+  /* "(optional)" after an optional field's label (TBP-1085, GOV.UK's convention): quieter than the label itself. */
+  :where(.bridge-optional) {
+    font-weight: normal;
+    color: var(--bridge-muted, #555);
+  }
+  /* Pressed: a click, or Enter in one of the form's fields (TBP-1085), look the same for a moment. */
+  :where(.bridge-btn:active:not(:disabled), .bridge-btn[data-bridge-pressed]:not(:disabled)) {
+    filter: brightness(0.92);
+  }
+  :where(.bridge-field-error:not(:last-child)) {
+    margin-block-end: var(--bridge-alert-spacing, 1rem);
   }
 
   /* ─── AuthFormWrapper ─────────────────────────────────────────────────────── */
@@ -276,6 +379,16 @@
     width: 100%;
     max-width: 400px;
     margin: 0 auto;
+    line-height: 1.5;
+  }
+
+  /* The form's title: one size and weight on every sign-in page, the app's and the hosted page alike (TBP-1053), instead of the
+     browser's own h2. Zero specificity, so the app's own heading styles win. */
+  :where([data-bridge-auth-form] .bridge-auth-heading) {
+    margin: 0 0 1.25rem;
+    font-size: calc(1.5 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-heading, 600);
+    line-height: 1.25;
   }
 
   /* The app's logo above the form (from its sign-in options). */
@@ -289,8 +402,11 @@
 
   [data-bridge-auth-form] label {
     display: block;
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.375rem;
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+  :where([data-bridge-auth-form] label) {
+    font-weight: var(--bridge-font-weight-label, 500);
   }
 
   [data-bridge-auth-form] input[type="text"],
@@ -298,9 +414,10 @@
   [data-bridge-auth-form] input[type="password"],
   [data-bridge-auth-form] input[type="tel"] {
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    padding: var(--bridge-input-padding, 0.625rem 0.75rem);
     box-sizing: border-box;
-    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    /* The body's size: readable, and a phone does not zoom into a field under 16 px (TBP-1053). */
+    font-size: var(--bridge-text-base, 1rem);
   }
 
   [data-bridge-auth-form] .bridge-btn,
@@ -315,12 +432,45 @@
     box-sizing: border-box;
   }
 
+  /* Every way to sign in is a real button of one height (TBP-1053): a 44 px touch target, the body's text size less a step. A
+     secondary button (a passkey, a sign-in link, a provider) has the surface's own background and a border that reads as a button
+     on any page, not a faint outline around plain text. Zero specificity, so the tokens and the app's CSS win. */
+  :where([data-bridge-auth-form] :is(.bridge-btn, .bridge-btn-primary, .bridge-btn-secondary)) {
+    min-height: 2.75rem;
+    font-size: calc(0.9375 * var(--bridge-text-base, 1rem));
+  }
+  :where([data-bridge-auth-form] .bridge-btn-secondary) {
+    background-color: var(--bridge-bg);
+    border-color: color-mix(in srgb, var(--bridge-border) 75%, currentColor);
+  }
+  :where([data-bridge-auth-form] .bridge-btn-secondary:hover:not(:disabled)) {
+    background-color: color-mix(in srgb, currentColor 5%, var(--bridge-bg));
+  }
+  /* The icon of a sign-in way (passkey, email link): the text's colour, the size of a provider's logo. */
+  :where([data-bridge-auth-form] .bridge-way-icon) {
+    flex: none;
+    width: 1.125em;
+    height: 1.125em;
+  }
+  /* FIDO's passkey icon (mark A, unchanged, never recoloured): FIDO's PNG keeps its clear space, the mark itself fills
+     x 18-101, y 21-110 of 128 (70% of the height). At 1.6em the mark is 1.12em tall like the other icons; the margins give
+     back the clear space so the mark lines up with them. */
+  [data-bridge-auth-form] .bridge-way-icon.bridge-passkey-icon {
+    width: 1.6em;
+    height: 1.6em;
+    max-width: none;
+    margin: -0.2625em -0.325em -0.2125em -0.225em;
+    filter: none;
+    opacity: 1;
+  }
+  [data-bridge-auth-form] .bridge-btn:disabled .bridge-passkey-icon { opacity: 0.6; }
+
   [data-bridge-auth-form] .bridge-form-group {
     margin-bottom: 1rem;
   }
 
   [data-bridge-auth-form] .bridge-form-footer {
-    margin-top: 1rem;
+    margin-top: 1.5rem;
     text-align: center;
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
   }
@@ -336,26 +486,50 @@
     color: inherit;
     font-family: inherit;
     font-size: inherit;
-    font-weight: inherit;
+    /* A link reads as one: a step heavier than the text around it (TBP-1053). */
+    font-weight: var(--bridge-font-weight-label, 500);
     padding: 0;
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
 
+  /* The passkey offer's two answers, "Not now" and "Don't ask again" (TBP-1129): apart, a dot between them, and each a
+     tap target at least 44 px high; on a narrow screen they wrap onto their own lines. */
+  [data-bridge-auth-form] .bridge-offer-answers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 0.5rem;
+  }
+
+  [data-bridge-auth-form] .bridge-offer-answers .bridge-link {
+    min-height: 44px;
+    padding: 0 0.5rem;
+  }
+
+  [data-bridge-auth-form] .bridge-offer-sep {
+    color: var(--bridge-muted);
+  }
+
   [data-bridge-auth-form] .bridge-divider {
     display: flex;
     align-items: center;
-    margin: 1rem 0;
+    margin: 1.25rem 0;
     font-size: calc(0.75 * var(--bridge-text-base, 1rem));
     text-transform: uppercase;
     letter-spacing: 0.05em;
+  }
+  /* "or": quiet, on the border's colour, so it separates without weighing on the form (TBP-1053). */
+  :where([data-bridge-auth-form] .bridge-divider) {
+    color: var(--bridge-muted);
   }
 
   [data-bridge-auth-form] .bridge-divider::before,
   [data-bridge-auth-form] .bridge-divider::after {
     content: '';
     flex: 1;
-    border-bottom: 1px solid;
+    border-bottom: 1px solid var(--bridge-border);
   }
 
   [data-bridge-auth-form] .bridge-divider::before { margin-right: 0.5rem; }
@@ -368,6 +542,85 @@
     flex-direction: column;
     gap: 0.5rem;
   }
+
+  /* The sign-in buttons after the one "or" (TBP-996): full-width rows, 0.5rem apart, as the providers' list. */
+  [data-bridge-auth-form] .bridge-sign-in-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  [data-bridge-auth-form] .bridge-sign-in-buttons > .bridge-sso-row { margin-bottom: 0; }
+  [data-bridge-auth-form] .bridge-sign-in-buttons .bridge-btn { width: 100%; }
+
+  /* ─── The providers' buttons (TBP-1284) ─────────────────────────────────────
+     Each as its provider's brand rules draw it. A theme's tokens change the corner radius only: Apple's, Google's and
+     Microsoft's fills, borders, text colours and fonts are the providers' own values, never a --bridge-* token, and every
+     logo is the provider's own file, never recoloured. GitHub, LinkedIn and Facebook have no button of their own: they sit
+     on Bridge's secondary button. data-bridge-social-scheme says whether the surface under them is dark. */
+  [data-bridge-social] .bridge-social-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    width: 100%;
+    min-height: 2.75rem;
+    box-sizing: border-box;
+    border-radius: var(--bridge-border-radius);
+    white-space: nowrap;
+  }
+  [data-bridge-social] .bridge-social-logo {
+    flex: none;
+    width: auto;
+    height: 1.125rem;
+    filter: none;
+    opacity: 1;
+  }
+  [data-bridge-social] .bridge-social-btn:disabled .bridge-social-logo { opacity: 0.6; }
+
+  /* Sign in with Apple (Human Interface Guidelines): black on a light surface, white on a dark one; the logo and the title
+     share one colour, in the system font. */
+  [data-bridge-social] .bridge-social-apple {
+    background: #000;
+    color: #fff;
+    border: 1px solid #000;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-weight: 500;
+    gap: 0.375rem;
+  }
+  [data-bridge-social] .bridge-social-apple:hover:not(:disabled) { background: #1d1d1f; border-color: #1d1d1f; }
+  [data-bridge-social-scheme="dark"] .bridge-social-apple { background: #fff; color: #000; border-color: #fff; }
+  [data-bridge-social-scheme="dark"] .bridge-social-apple:hover:not(:disabled) { background: #f2f2f2; border-color: #f2f2f2; }
+  [data-bridge-social] .bridge-social-apple .bridge-social-logo { margin-top: -0.125rem; }
+
+  /* Sign in with Google (Google Identity branding guidelines): light #FFFFFF / #747775 / #1F1F1F, dark #131314 / #8E918F /
+     #E3E3E3; Google Sans Medium 14/20 with Roboto after it; the standard G. */
+  [data-bridge-social] .bridge-social-google {
+    background: #fff;
+    color: #1f1f1f;
+    border: 1px solid #747775;
+    font-family: "Google Sans", Roboto, Arial, sans-serif;
+    font-weight: 500;
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.25px;
+    padding: 0 12px;
+  }
+  [data-bridge-social] .bridge-social-google:hover:not(:disabled) { background: #f2f2f2; }
+  [data-bridge-social-scheme="dark"] .bridge-social-google { background: #131314; color: #e3e3e3; border-color: #8e918f; }
+  [data-bridge-social-scheme="dark"] .bridge-social-google:hover:not(:disabled) { background: #1f1f20; }
+
+  /* Sign in with Microsoft (Microsoft Entra branding): light #FFFFFF / #8C8C8C / #5E5E5E, dark #2F2F2F / #FFFFFF; Segoe UI
+     Semibold; the four squares. */
+  [data-bridge-social] .bridge-social-azure {
+    background: #fff;
+    color: #5e5e5e;
+    border: 1px solid #8c8c8c;
+    font-family: "Segoe UI", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    font-weight: 600;
+  }
+  [data-bridge-social] .bridge-social-azure:hover:not(:disabled) { background: #f3f3f3; }
+  [data-bridge-social-scheme="dark"] .bridge-social-azure { background: #2f2f2f; color: #fff; border-color: #2f2f2f; }
+  [data-bridge-social-scheme="dark"] .bridge-social-azure:hover:not(:disabled) { background: #3a3a3a; border-color: #3a3a3a; }
 
   [data-bridge-auth-form] .bridge-backup-code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -406,7 +659,7 @@
     cursor: pointer;
     font-family: inherit;
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
-    padding: 0.5rem 1rem;
+    padding: var(--bridge-button-padding, 0.5rem 1rem);
     box-sizing: border-box;
   }
 
@@ -438,6 +691,174 @@
 
   .bridge-password-toggle:hover {
     color: var(--bridge-foreground);
+  }
+
+  /* ─── Password strength and login security notes ─────────────────────────── */
+
+  .bridge-password-strength {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.375rem;
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+  }
+
+  .bridge-password-strength-bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--bridge-muted-bg, #f1f5f9);
+    overflow: hidden;
+  }
+
+  .bridge-password-strength-bar > span {
+    display: block;
+    height: 100%;
+    width: 33%;
+    background: var(--bridge-alert-error-fg, #b91c1c);
+  }
+
+  .bridge-password-strength[data-strength='fair'] .bridge-password-strength-bar > span {
+    width: 66%;
+    background: var(--bridge-alert-warning-fg, #92400e);
+  }
+
+  .bridge-password-strength[data-strength='strong'] .bridge-password-strength-bar > span {
+    width: 100%;
+    background: var(--bridge-alert-success-fg, #15803d);
+  }
+
+  .bridge-leaked-confirm {
+    margin-top: 0.5rem;
+  }
+
+  /* A field people never see: scripts fill it in, people cannot reach it. */
+  .bridge-hp-field {
+    position: absolute !important;
+    left: -10000px !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  /* ─── Phone number field with country picker ─────────────────────────────── */
+
+  .bridge-phone {
+    position: relative;
+  }
+
+  .bridge-phone-field {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .bridge-phone-field input[type="tel"] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .bridge-phone-country {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    flex: none;
+    background: var(--bridge-bg, #ffffff);
+    color: inherit;
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-border-radius);
+    cursor: pointer;
+    font-family: inherit;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    padding: 0 0.5rem;
+  }
+
+  .bridge-phone-flag {
+    width: 20px;
+    height: 14px;
+    flex: none;
+    object-fit: cover;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 15%, transparent);
+  }
+
+  .bridge-phone-flag-none {
+    display: inline-block;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  .bridge-phone-picker {
+    position: absolute;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    top: calc(100% + 0.25rem);
+    background: var(--bridge-bg, #ffffff);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-border-radius);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+    padding: 0.5rem;
+  }
+
+  .bridge-phone-search {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 0.375rem;
+  }
+
+  .bridge-phone-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 14rem;
+    overflow-y: auto;
+  }
+
+  .bridge-phone-list li > button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    padding: 0.375rem 0.5rem;
+    text-align: left;
+  }
+
+  .bridge-phone-list li[data-active="true"] > button,
+  .bridge-phone-list li > button:hover {
+    background: color-mix(in srgb, var(--bridge-primary) 10%, transparent);
+  }
+
+  .bridge-phone-name {
+    flex: 1;
+  }
+
+  .bridge-phone-dial {
+    color: var(--bridge-muted);
+  }
+
+  .bridge-phone-empty {
+    color: var(--bridge-muted);
+    padding: 0.5rem;
+  }
+
+  .bridge-phone-error {
+    color: var(--bridge-alert-error-fg, #b91c1c);
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    margin: 0.25rem 0 0;
+  }
+
+  .bridge-terms-notice {
+    color: var(--bridge-muted);
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    line-height: 1.4;
+    margin: 0.75rem 0 0;
+    text-align: center;
   }
 
   /* ─── Auth form helpers ───────────────────────────────────────────────────── */
@@ -484,6 +905,35 @@
   .bridge-step-desc {
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
     margin: 0 0 1rem;
+  }
+
+  /* Sign-in on a device (<DeviceApproval>): the code as the device shows it, the warning, and the two answers. */
+  [data-bridge-device-approval] .bridge-device-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: calc(1.25 * var(--bridge-text-base, 1rem));
+    letter-spacing: 0.08em;
+    margin: 0 0 1rem;
+    overflow-wrap: anywhere;
+  }
+  [data-bridge-device-approval] .bridge-device-warning {
+    background: var(--bridge-alert-warning-bg, #fffbeb);
+    color: var(--bridge-alert-warning-fg, #92400e);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-alert-warning-border, #fcd34d);
+    border-radius: calc(var(--bridge-border-radius) * 4 / 3);
+    padding: 0.75rem;
+    margin: 0 0 1rem;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+  [data-bridge-device-approval] .bridge-device-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  [data-bridge-device-approval] .bridge-device-actions .bridge-btn {
+    flex: 1 1 8rem;
+  }
+  [data-bridge-device-approval] h2 {
+    overflow-wrap: anywhere;
   }
 
   /* the card between a successful sign-in and the host app navigating. */
@@ -536,7 +986,7 @@
     margin-bottom: 1rem;
     padding: 0.75rem;
     background: var(--bridge-muted-bg, var(--bridge-bg-muted, #f3f4f6));
-    border-radius: 0.5rem;
+    border-radius: calc(var(--bridge-border-radius) * 4 / 3);
   }
 
   .bridge-backup-code code {
@@ -700,6 +1150,29 @@
 
   .bridge-team-user-name { font-weight: var(--bridge-font-weight-label, 500); }
 
+  /* The Activity tab's filters: search, person and dates in one row that wraps on a narrow screen. */
+  .bridge-team-activity-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 0 0.75rem;
+  }
+
+  .bridge-team-activity-search { grid-column: 1 / -1; }
+
+  /* A name in the Activity tab is a button that keeps only that person's activity; it reads as the name. */
+  .bridge-team-activity-person {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--bridge-font-weight-label, 500);
+    text-align: left;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+  }
+
   .bridge-team-user-email { font-size: calc(0.75 * var(--bridge-text-base, 1rem)); }
 
   .bridge-team-badge {
@@ -717,6 +1190,202 @@
   .bridge-team-actions-cell {
     width: 48px;
     text-align: right;
+  }
+
+  /* ─── The person's own settings (TBP-999) ─────────────────────────────────
+   *
+   * SecuritySettings, ChangePassword, PasskeyManager, ConnectedTools and DeleteAccount: each a card section, as the
+   * dashboard's settings draw theirs (a title, a muted description, then rows with their buttons on the right), on the
+   * surface Bridge's plan cards use (--bridge-card-bg, --bridge-border, --bridge-card-shadow, the radius) and in the app's
+   * font. Switch the look off with `data-bridge-plain` on a component or on any wrapper: the parts then render as plain
+   * HTML with their structure and data attributes, for an app that styles them itself (or leave this stylesheet out). */
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) {
+    display: block;
+    box-sizing: border-box;
+    margin: 0 0 1.5rem;
+    padding: 1.5rem;
+    background: var(--bridge-card-bg, var(--bridge-bg));
+    color: var(--bridge-foreground);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-card-radius, calc(var(--bridge-border-radius) * 1.5));
+    box-shadow: var(--bridge-card-shadow, 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.04));
+    font-family: var(--bridge-font-family, inherit);
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    line-height: 1.5;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) h3 {
+    margin: 0 0 0.375rem;
+    font-size: calc(1.125 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-heading, 600);
+    line-height: 1.4;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) h4 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: calc(0.9375 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-heading, 600);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) p {
+    margin: 0 0 1rem;
+  }
+  /* A message or hint under a field (TBP-1085, TBP-1045) keeps its space from the field above, not a paragraph's 0. */
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) :is(.bridge-field-error, .bridge-password-hint) {
+    margin: var(--bridge-field-error-spacing, 0.375rem) 0 1rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) h3 + p,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-passkey-meta,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-meta,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-step-desc {
+    color: var(--bridge-muted);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-passkey-meta,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-meta {
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) [data-bridge-alert] {
+    margin: 0 0 1rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-passkey-list,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-security-ways {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+    border-bottom: 1px solid var(--bridge-border);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-passkey-list > li,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-security-ways > li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--bridge-border);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-passkey-list > li > div,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) ul.bridge-security-ways > li > div {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-form-group {
+    margin-bottom: 1rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) label:not(.bridge-link) {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-weight: var(--bridge-font-weight-label, 500);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) input[type="text"],
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) input[type="email"],
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) input[type="password"],
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) input[type="tel"] {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    box-sizing: border-box;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    background: var(--bridge-bg);
+    color: inherit;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-input {
+    margin-bottom: 1rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form[data-bridge-passkey-rename-form] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add input,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form[data-bridge-passkey-rename-form] input {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  /* TBP-1075: the add form's label above its field, and what went wrong right under the button. */
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add {
+    flex-wrap: wrap;
+  }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > label {
+    flex: 1 0 100%;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > input {
+    flex: 1 1 12rem;
+  }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > button {
+    max-width: 100%;
+    white-space: normal;
+  }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) form.bridge-passkey-add > [data-bridge-passkey-add-error] {
+    flex: 1 0 100%;
+    margin: 0;
+    box-sizing: border-box;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-actions,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-actions,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) [data-bridge-connected-tool-confirm] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) [data-bridge-connected-tool-confirm] p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-password-row {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--bridge-border);
+  }
+
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-password-row > h4 {
+    margin-top: 0;
+  }
+
+  /* The card's padding ends it: the last part adds no margin of its own. */
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) > :last-child,
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) > :last-child > :last-child {
+    margin-bottom: 0;
+  }
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-row p {
+    margin: 0;
+  }
+  /* The status and its switch: the section's first row, the ways' list draws the rules below it. */
+  :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account):not([data-bridge-plain], [data-bridge-plain] *) .bridge-security-row.bridge-security-status-row {
+    padding: 0;
+    margin: 0 0 0.75rem;
+    border-bottom: none;
+  }
+
+  /* Changing the password inside Security settings is a part of that card, under a rule, not a card in a card. */
+  .bridge-security .bridge-change-password:not([data-bridge-plain], [data-bridge-plain] *) {
+    margin: 1.5rem 0 0;
+    padding: 1.5rem 0 0;
+    background: none;
+    border: none;
+    border-top: 1px solid var(--bridge-border);
+    border-radius: 0;
+    box-shadow: none;
   }
 
   /* ─── TeamProfileForm / TeamWorkspaceForm ────────────────────────────────── */
@@ -740,7 +1409,8 @@
     margin-bottom: 1rem;
   }
 
-  .bridge-team-form-group label {
+  .bridge-team-form-group label,
+  .bridge-team-form-group .bridge-team-label {
     display: block;
     margin-bottom: 0.25rem;
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
@@ -750,7 +1420,7 @@
   .bridge-team-form-group select,
   .bridge-team-form-group textarea {
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    padding: var(--bridge-input-padding, 0.5rem 0.75rem);
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
     font-family: inherit;
     box-sizing: border-box;
@@ -783,6 +1453,113 @@
     max-width: 120px;
     max-height: 60px;
     object-fit: contain;
+  }
+
+  /* ─── MyProfile: Details, Email, Security settings ───────────────────────── */
+
+  .bridge-my-profile {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    max-width: var(--bridge-profile-width, 40rem);
+    color: var(--bridge-foreground);
+  }
+
+  .bridge-profile-section {
+    padding: 1.25rem;
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-border-radius);
+    background: var(--bridge-card-bg, var(--bridge-bg));
+  }
+
+  /* Inside My profile's section card (TBP-835), the person's settings (TBP-999) keep their look but draw no second card: no frame of their own. */
+  .bridge-profile-section :where(.bridge-security, .bridge-change-password, .bridge-passkeys, .bridge-connected-tools, .bridge-delete-account) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* Connected tools' card shows only while the list does: a server that does not say which sessions are tools shows none (TBP-1148). */
+  .bridge-profile-tools:not(:has([data-bridge-connected-tools])) {
+    display: none;
+  }
+
+  .bridge-profile-section-title {
+    margin: 0 0 1rem;
+    font-size: var(--bridge-text-base, 1rem);
+    font-weight: var(--bridge-font-weight-heading, 600);
+  }
+
+  .bridge-profile-section [data-bridge-alert] {
+    margin-bottom: 1rem;
+  }
+
+  .bridge-profile-section input[readonly] {
+    color: var(--bridge-muted);
+    background: transparent;
+  }
+
+  .bridge-profile-hint {
+    display: block;
+    margin: 0.25rem 0 0.75rem;
+    color: var(--bridge-muted);
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-profile-managed {
+    margin: 0;
+  }
+
+  /* Bridge's reason for refusing one of the app's fields, under that field (My profile). */
+  .bridge-profile-section .bridge-field-error {
+    margin: 0.25rem 0 0;
+    color: var(--bridge-alert-error-fg);
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-profile-section [aria-invalid='true'] {
+    border-color: var(--bridge-alert-error-border);
+  }
+
+  .bridge-profile-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .bridge-profile-setting + .bridge-profile-setting {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--bridge-border);
+  }
+
+  .bridge-profile-setting h5 {
+    margin: 0 0 0.25rem;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-heading, 600);
+  }
+
+  /* TBP-1141: removing the password sits under the emailed link, in the same Password section. */
+  .bridge-profile-setting .bridge-password-removal {
+    margin-top: 0.75rem;
+  }
+
+  .bridge-profile-setting .bridge-change-password {
+    margin-bottom: 1.25rem;
+  }
+
+  .bridge-profile-setting [data-bridge-passkeys] h3 {
+    margin: 0 0 0.5rem;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  @media (max-width: 480px) {
+    .bridge-my-profile .bridge-team-form-row {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
   }
 
   .bridge-team-checkbox-label {
@@ -821,12 +1598,13 @@
     top: 100%;
     z-index: 10;
     min-width: 160px;
+    max-width: 260px;
   }
 
   :where(.bridge-team-actions-menu) {
     background: var(--bridge-bg);
     color: var(--bridge-foreground);
-    border: 1px solid var(--bridge-border);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
     border-radius: var(--bridge-border-radius);
   }
 
@@ -849,6 +1627,20 @@
     text-align: left;
     cursor: pointer;
     font-family: inherit;
+  }
+
+  .bridge-team-actions-item:disabled {
+    cursor: not-allowed;
+    color: var(--bridge-muted);
+  }
+
+  /* Bridge's reason an action is greyed, under it. */
+  .bridge-team-actions-reason {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+    white-space: normal;
   }
 
   /* ─── Team Dialogs ───────────────────────────────────────────────────────── */
@@ -897,6 +1689,88 @@
     display: flex;
     justify-content: flex-end;
     gap: 0.5rem;
+  }
+
+  /* The team dialogs' role picker: every role, those the person may not assign greyed with Bridge's reason under them. */
+  .bridge-role-picker {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bridge-role-picker-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: var(--bridge-input-padding, 0.5rem 0.75rem);
+    font: inherit;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    text-align: left;
+    color: var(--bridge-input-fg, var(--bridge-foreground));
+    background: var(--bridge-input-bg, var(--bridge-bg));
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-border-radius);
+    cursor: pointer;
+  }
+
+  .bridge-role-picker-button:focus-visible {
+    outline: 2px solid var(--bridge-input-focus, var(--bridge-primary));
+    outline-offset: 1px;
+  }
+
+  .bridge-role-picker-list {
+    margin: 0.375rem 0 0;
+    padding: 0.25rem;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    background: var(--bridge-bg);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-border-radius);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    max-height: 18rem;
+    overflow-y: auto;
+  }
+
+  .bridge-role-picker-option {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 0.125rem;
+    padding: 0.625rem 0.75rem;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    border-radius: calc(0.75 * var(--bridge-border-radius));
+    cursor: pointer;
+  }
+
+  .bridge-role-picker-option[data-active]:not([aria-disabled='true']) {
+    background: var(--bridge-muted-bg);
+  }
+
+  .bridge-role-picker-option[aria-disabled='true'] {
+    cursor: default;
+  }
+
+  .bridge-role-picker-option[aria-disabled='true'] .bridge-role-picker-name {
+    color: var(--bridge-muted);
+    opacity: 0.75;
+  }
+
+  .bridge-role-picker-check {
+    color: var(--bridge-foreground);
+  }
+
+  .bridge-role-picker-reason {
+    grid-column: 1 / -1;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+  }
+
+  .bridge-team-refusal-heading {
+    display: block;
+    font-weight: var(--bridge-font-weight-label, 600);
   }
 
   /* ─── ApiTokenManagement ─────────────────────────────────────────────────── */
@@ -1007,8 +1881,8 @@
   }
 
   [data-bridge-api-tokens] .bridge-api-inline-form {
-    border: 1px solid var(--bridge-border);
-    border-radius: 0.5rem;
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: calc(var(--bridge-border-radius) * 4 / 3);
     padding: 1rem 1.25rem;
   }
 
@@ -1077,7 +1951,7 @@
   .bridge-input {
     display: block;
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    padding: var(--bridge-input-padding, 0.5rem 0.75rem);
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
     font-family: inherit;
     box-sizing: border-box;
@@ -1192,7 +2066,7 @@
     gap: 0.25rem;
     margin-bottom: 1.25rem;
     padding: 0.25rem;
-    border: 1px solid var(--bridge-border);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
     border-radius: var(--bridge-border-radius);
     background: var(--bridge-card-bg, var(--bridge-bg));
   }
@@ -1237,7 +2111,7 @@
 
   .bridge-plan-confirm {
     background: var(--bridge-bg);
-    border: 1px solid var(--bridge-border);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
     border-radius: var(--bridge-border-radius);
     box-shadow: var(--bridge-card-shadow, 0 24px 60px -12px rgba(0, 0, 0, 0.35));
     max-width: 26rem;
@@ -1287,8 +2161,8 @@
   .bridge-billing-summary {
     background: var(--bridge-card-bg, var(--bridge-bg));
     color: var(--bridge-foreground);
-    border: 1px solid var(--bridge-border);
-    border-radius: calc(var(--bridge-border-radius) * 1.5);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-card-radius, calc(var(--bridge-border-radius) * 1.5));
     box-shadow: var(--bridge-card-shadow, 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.04));
   }
 
@@ -1317,7 +2191,7 @@
   }
 
   [data-bridge-plan-card][data-current="true"] {
-    border: 2px solid var(--bridge-primary);
+    border: calc(var(--bridge-border-width, 1px) + 1px) solid var(--bridge-primary);
     padding: calc(1.35rem - 1px) calc(1.25rem - 1px) calc(1.25rem - 1px);
   }
 
@@ -1353,7 +2227,7 @@
     font-weight: var(--bridge-font-weight-label, 600);
     white-space: nowrap;
     border-radius: 9999px;
-    border: 1px solid var(--bridge-alert-info-border);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-alert-info-border);
     background: var(--bridge-alert-info-bg);
     color: var(--bridge-alert-info-fg);
   }
@@ -1433,7 +2307,7 @@
     align-items: flex-start;
     gap: 0.75rem;
     padding: 0.85rem 1rem;
-    border: 1px solid var(--bridge-alert-success-border);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-alert-success-border);
     border-radius: var(--bridge-border-radius);
     background: var(--bridge-alert-success-bg);
     color: var(--bridge-alert-success-fg);
@@ -1501,7 +2375,7 @@
     padding: 0.625rem 0.75rem;
     background: none;
     border: 1px solid transparent;
-    border-radius: 0.5rem;
+    border-radius: calc(var(--bridge-border-radius) * 4 / 3);
     cursor: pointer;
     text-align: left;
     font-family: inherit;
@@ -1532,7 +2406,7 @@
     justify-content: center;
     width: 2rem;
     height: 2rem;
-    border-radius: 0.375rem;
+    border-radius: var(--bridge-border-radius);
     background: var(--bridge-primary);
     color: var(--bridge-primary-fg, var(--bridge-primary-foreground, #ffffff));
     font-size: calc(0.875 * var(--bridge-text-base, 1rem));
@@ -1637,7 +2511,7 @@
     align-items: center;
     gap: 0.75rem;
     padding: 0.75rem 0.9rem;
-    border: 1px solid var(--bridge-alert-info-border);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-alert-info-border);
     border-radius: var(--bridge-border-radius);
     background: var(--bridge-alert-info-bg);
     color: var(--bridge-alert-info-fg);
@@ -1777,7 +2651,7 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 0.75rem 1rem;
-    border-radius: 0.5rem;
+    border-radius: calc(var(--bridge-border-radius) * 4 / 3);
     font: inherit;
     transition: opacity 280ms ease, transform 320ms ease;
   }
@@ -1801,7 +2675,7 @@
   .bbn-cta,
   .bqb-cta {
     padding: 0.5rem 1rem;
-    border-radius: 0.375rem;
+    border-radius: var(--bridge-border-radius);
     border: 1px solid currentColor;
     background: transparent;
     color: inherit;
@@ -1829,12 +2703,12 @@
 
   [data-bridge-billing-notice][data-chassis="rail"] {
     border-left: 4px solid currentColor;
-    border-radius: 0 0.5rem 0.5rem 0;
+    border-radius: 0 calc(var(--bridge-border-radius) * 4 / 3) calc(var(--bridge-border-radius) * 4 / 3) 0;
   }
 
   [data-bridge-billing-notice][data-chassis="card"] {
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-    border: 1px solid var(--bridge-border, #d1d5db);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border, #d1d5db);
   }
 
   [data-bridge-billing-notice][data-severity="info"] {
@@ -1862,6 +2736,39 @@
     color: var(--bridge-foreground, #111827);
   }
 
+  /* ─── Workspace deletion notice (TBP-1165): the billing notice's rail, critical ─── */
+
+  [data-bridge-deletion-notice] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid currentColor;
+    border-radius: 0 calc(var(--bridge-border-radius) * 4 / 3) calc(var(--bridge-border-radius) * 4 / 3) 0;
+    background: var(--bridge-alert-error-bg, #fef2f2);
+    color: var(--bridge-alert-error-fg, #991b1b);
+    font: inherit;
+  }
+
+  [data-bridge-deletion-notice] .bbn-content {
+    min-width: 12rem;
+    overflow-wrap: anywhere;
+  }
+
+  [data-bridge-deletion-notice] .bbn-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  [data-bridge-deletion-notice] .bbn-cta:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
   /* A locked workspace in hard mode: a blocking screen over the page. */
   .bridge-billing-lockscreen {
     position: fixed;
@@ -1882,8 +2789,8 @@
     max-width: 28rem;
     width: 100%;
     padding: 1.5rem;
-    border-radius: 0.75rem;
-    background: var(--bridge-foreground, #111827);
+    border-radius: calc(var(--bridge-border-radius) * 2);
+    background: var(--bridge-paywall-panel-bg, var(--bridge-foreground, #111827));
     color: var(--bridge-bg, #ffffff);
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
     text-align: center;
@@ -1903,7 +2810,7 @@
     align-self: center;
     margin-top: 0.5rem;
     padding: 0.625rem 1.25rem;
-    border-radius: 0.5rem;
+    border-radius: calc(var(--bridge-border-radius) * 4 / 3);
     border: 1px solid currentColor;
     background: transparent;
     color: inherit;
@@ -1927,7 +2834,7 @@
     gap: 1rem;
     padding: 0.75rem 1rem;
     border-left: 4px solid currentColor;
-    border-radius: 0 0.5rem 0.5rem 0;
+    border-radius: 0 calc(var(--bridge-border-radius) * 4 / 3) calc(var(--bridge-border-radius) * 4 / 3) 0;
     font: inherit;
     transition: opacity 280ms ease, transform 320ms ease;
   }
@@ -1984,5 +2891,565 @@
     .bqb-meter-fill {
       transition: none;
     }
+  }
+
+  /* ─── Billing details, invoices and one invoice's printable details (TBP-1016) ───
+     Sections are surfaces like the current-plan panel; the tables follow the team table. */
+
+  .bridge-billing-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.1rem 1.25rem;
+    background: var(--bridge-card-bg, var(--bridge-bg));
+    color: var(--bridge-foreground);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-card-radius, calc(var(--bridge-border-radius) * 1.5));
+    box-shadow: var(--bridge-card-shadow, 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.04));
+  }
+
+  .bridge-billing-section-heading {
+    margin: 0;
+    font-size: calc(1.1 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-heading, 700);
+  }
+
+  .bridge-billing-section-empty,
+  .bridge-billing-section-note {
+    margin: 0;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+  }
+
+  .bridge-billing-table-wrapper {
+    overflow-x: auto;
+  }
+
+  .bridge-billing-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-billing-table th {
+    text-align: left;
+    padding: 0.75rem 1rem;
+    font-weight: var(--bridge-font-weight-label, 500);
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--bridge-muted);
+    border-bottom: 1px solid var(--bridge-border);
+  }
+
+  .bridge-billing-table td {
+    padding: 0.75rem 1rem;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--bridge-border);
+  }
+
+  .bridge-billing-table th.bridge-billing-amount,
+  .bridge-billing-table td.bridge-billing-amount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-billing-row-action {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .bridge-billing-row-action a {
+    color: var(--bridge-primary);
+  }
+
+  .bridge-billing-invoice-status {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    background: color-mix(in srgb, var(--bridge-muted) 12%, transparent);
+  }
+
+  .bridge-billing-invoice-status[data-status="paid"] {
+    background: var(--bridge-alert-success-bg);
+    color: var(--bridge-alert-success-fg);
+  }
+
+  .bridge-billing-invoice-status[data-status="overdue"],
+  .bridge-billing-invoice-status[data-status="given_up"] {
+    background: var(--bridge-alert-error-bg);
+    color: var(--bridge-alert-error-fg);
+  }
+
+  /* Add-ons next to the plan (TBP-819): a row per add-on, its state and its button at the end. */
+  .bridge-billing-addons {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-billing-addon {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--bridge-border);
+  }
+
+  .bridge-billing-addon-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .bridge-billing-addon-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem 0.75rem;
+    margin-left: auto;
+  }
+
+  .bridge-billing-addon-price {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-billing-addon-name {
+    font-weight: var(--bridge-font-weight-label, 500);
+  }
+
+  .bridge-billing-addon-description {
+    margin-top: 0.15rem;
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+    white-space: normal;
+  }
+
+  .bridge-billing-addon-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+  }
+
+  .bridge-billing-addon-state[data-state="added"] {
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-weight: var(--bridge-font-weight-label, 500);
+    background: var(--bridge-alert-success-bg);
+    color: var(--bridge-alert-success-fg);
+  }
+
+  /* This period's usage (TBP-1208): rows like the add-ons, the bar like the quota banner's, the badge like an invoice status. */
+  .bridge-billing-usage {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-billing-usage-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--bridge-border);
+  }
+
+  .bridge-billing-usage-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    width: 100%;
+  }
+
+  .bridge-billing-usage-name {
+    font-weight: var(--bridge-font-weight-label, 500);
+  }
+
+  .bridge-billing-usage-amount {
+    margin-left: auto;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-billing-usage-meter {
+    width: 100%;
+    height: 0.375rem;
+    background: color-mix(in srgb, var(--bridge-muted) 15%, transparent);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bridge-billing-usage-meter-fill {
+    height: 100%;
+    background: var(--bridge-primary);
+    border-radius: 999px;
+    transition: width 320ms ease;
+  }
+
+  .bridge-billing-usage-row[data-state="near"] .bridge-billing-usage-meter-fill {
+    background: var(--bridge-alert-warning-fg, #92400e);
+  }
+
+  .bridge-billing-usage-row[data-state="full"] .bridge-billing-usage-meter-fill {
+    background: var(--bridge-alert-error-fg, #991b1b);
+  }
+
+  .bridge-billing-usage-note {
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-billing-usage-row[data-state="extra"] .bridge-billing-usage-note {
+    color: var(--bridge-foreground);
+  }
+
+  .bridge-billing-usage-badge {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    background: var(--bridge-alert-error-bg);
+    color: var(--bridge-alert-error-fg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bridge-billing-usage-meter-fill {
+      transition: none;
+    }
+  }
+
+  .bridge-billing-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .bridge-billing-details-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    max-width: 32rem;
+  }
+
+  .bridge-billing-details-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .bridge-billing-details-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.9rem 1.5rem;
+    margin: 0;
+  }
+
+  .bridge-billing-details-list > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .bridge-billing-details-list dd {
+    margin: 0;
+  }
+
+  .bridge-billing-address {
+    white-space: pre-line;
+  }
+
+  .bridge-invoice-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .bridge-invoice-not {
+    margin: 0.25rem 0 0;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    color: var(--bridge-muted);
+  }
+
+  .bridge-invoice-buyer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-invoice-line-kind {
+    color: var(--bridge-muted);
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+  }
+
+  .bridge-invoice-totals {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-invoice-totals > div {
+    display: flex;
+    gap: 2rem;
+  }
+
+  .bridge-invoice-totals dd {
+    margin: 0;
+    min-width: 7rem;
+    text-align: right;
+  }
+
+  /* The next invoice (TBP-1221): "Excl. tax" beside the total stays on one line at phone width. */
+  .bridge-invoice-totals .bridge-invoice-line-kind {
+    white-space: nowrap;
+  }
+
+  .bridge-invoice-total {
+    font-weight: var(--bridge-font-weight-heading, 700);
+    font-size: calc(1.05 * var(--bridge-text-base, 1rem));
+  }
+
+  /* Print: only the invoice's billing details, without the Print button. */
+  @media print {
+    body:has([data-bridge-invoice]) * {
+      visibility: hidden;
+    }
+    [data-bridge-invoice],
+    [data-bridge-invoice] * {
+      visibility: visible;
+    }
+    [data-bridge-invoice] {
+      position: absolute;
+      inset: 0 0 auto 0;
+      border: none;
+      box-shadow: none;
+    }
+    [data-bridge-invoice-print] {
+      display: none;
+    }
+  }
+}
+
+/* ─── ProfileMenu (TBP-1242) ──────────────────────────────────────────────
+   The top-right menu: <ProfileMenu>. Only the --bridge-* tokens; state in
+   data-open, data-compact (the phone look: initials only), data-sheet. */
+@layer bridge {
+  [data-bridge-profile-menu] {
+    position: relative;
+    display: inline-block;
+    /* Never stretched by a flex or grid header, so the list opens right under the button. */
+    height: fit-content;
+    font-family: var(--bridge-font-family, inherit);
+  }
+
+  [data-bridge-profile-menu-trigger] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    border: var(--bridge-border-width, 1px) solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    cursor: pointer;
+  }
+  [data-bridge-profile-menu-trigger]:hover,
+  [data-bridge-profile-menu][data-open="true"] [data-bridge-profile-menu-trigger] {
+    background: var(--bridge-muted-bg, #f3f4f6);
+  }
+  [data-bridge-profile-menu-trigger]:focus-visible {
+    outline: 2px solid var(--bridge-input-focus, var(--bridge-primary));
+    outline-offset: 2px;
+  }
+  [data-bridge-profile-menu-chevron] {
+    width: 1rem;
+    height: 1rem;
+    color: var(--bridge-muted);
+    transition: transform 0.15s;
+  }
+  [data-bridge-profile-menu][data-open="true"] [data-bridge-profile-menu-chevron] {
+    transform: rotate(180deg);
+  }
+  /* Avatar only: the phone look, or compact={true}. */
+  [data-bridge-profile-menu][data-compact="true"] [data-bridge-profile-menu-trigger] {
+    padding: 0.125rem;
+  }
+  [data-bridge-profile-menu][data-compact="true"] [data-bridge-profile-name],
+  [data-bridge-profile-menu][data-compact="true"] [data-bridge-profile-menu-chevron] {
+    display: none;
+  }
+
+  /* The person: round, where a workspace is a rounded square. */
+  [data-bridge-profile-avatar] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--bridge-primary);
+    color: var(--bridge-primary-fg, #ffffff);
+    font-size: calc(0.8125 * var(--bridge-text-base, 1rem));
+    font-weight: 600;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  [data-bridge-profile-avatar] img { width: 100%; height: 100%; object-fit: cover; }
+  [data-bridge-profile-menu-header] [data-bridge-profile-avatar] { width: 2.5rem; height: 2.5rem; }
+
+  [data-bridge-profile-menu-list] {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.375rem);
+    z-index: 50;
+    min-width: 16rem;
+    max-width: 20rem;
+    padding: 0.375rem;
+    background: var(--bridge-bg);
+    color: var(--bridge-foreground);
+    border: var(--bridge-border-width, 1px) solid var(--bridge-border);
+    border-radius: var(--bridge-card-radius, calc(var(--bridge-border-radius) * 1.5));
+    box-shadow: var(--bridge-card-shadow, 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06));
+  }
+  [data-bridge-profile-menu][data-align="start"] [data-bridge-profile-menu-list] { left: 0; right: auto; }
+
+  [data-bridge-profile-menu-header] {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.625rem 0.75rem;
+  }
+  [data-bridge-profile-menu-who] { display: flex; flex-direction: column; min-width: 0; }
+  [data-bridge-profile-menu-who] strong {
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  [data-bridge-profile-menu-who] span {
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  [data-bridge-profile-menu-separator] {
+    height: 1px;
+    margin: 0.375rem -0.375rem;
+    border: 0;
+    background: var(--bridge-border);
+  }
+
+  [data-bridge-profile-menu-item] {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    border: none;
+    border-radius: var(--bridge-border-radius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: calc(0.875 * var(--bridge-text-base, 1rem));
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  [data-bridge-profile-menu-item]:hover,
+  [data-bridge-profile-menu-item][data-highlighted="true"] {
+    background: var(--bridge-muted-bg, #f3f4f6);
+  }
+  [data-bridge-profile-menu-item] svg { width: 1rem; height: 1rem; color: var(--bridge-muted); flex-shrink: 0; }
+  [data-bridge-profile-menu-item] [data-bridge-profile-menu-hint] {
+    margin-left: auto;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    color: var(--bridge-muted);
+  }
+
+  /* The workspace row: shown when the person belongs to 2+ workspaces. Reuses the workspace avatar. */
+  [data-bridge-profile-menu-workspace] [data-bridge-workspace-avatar] { width: 1.5rem; height: 1.5rem; font-size: calc(0.75 * var(--bridge-text-base, 1rem)); }
+  [data-bridge-profile-menu-label] {
+    padding: 0.375rem 0.625rem 0.25rem;
+    font-size: calc(0.75 * var(--bridge-text-base, 1rem));
+    font-weight: var(--bridge-font-weight-label, 500);
+    color: var(--bridge-muted);
+  }
+  [data-bridge-profile-menu-list] [data-bridge-workspace-item] { padding: 0.5rem 0.625rem; }
+
+  /* Phone: the list becomes a sheet from the bottom over the dialog backdrop. */
+  [data-bridge-profile-menu-backdrop] { display: none; }
+  [data-bridge-profile-menu][data-sheet="true"] [data-bridge-profile-menu-backdrop] {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 49;
+    background: var(--bridge-overlay);
+  }
+  [data-bridge-profile-menu][data-sheet="true"] [data-bridge-profile-menu-list] {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    min-width: 0;
+    max-width: none;
+    padding: 0.5rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-radius: var(--bridge-card-radius, calc(var(--bridge-border-radius) * 1.5)) var(--bridge-card-radius, calc(var(--bridge-border-radius) * 1.5)) 0 0;
+    border-bottom: 0;
+  }
+  [data-bridge-profile-menu-grip] { display: none; }
+  [data-bridge-profile-menu][data-sheet="true"] [data-bridge-profile-menu-grip] {
+    display: block;
+    width: 2.5rem; height: 4px; margin: 0.25rem auto 0.5rem;
+    border-radius: 2px;
+    background: var(--bridge-border);
+  }
+  [data-bridge-profile-menu][data-sheet="true"] [data-bridge-profile-menu-item] { padding: 0.75rem 0.625rem; font-size: var(--bridge-text-base, 1rem); }
+
+  /* Signed out: Sign in as a plain link, Sign up as the primary button. */
+  [data-bridge-profile-menu][data-signed-out="true"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  [data-bridge-profile-menu-sign-in] {
+    color: inherit;
+    text-decoration: none;
+  }
+  [data-bridge-profile-menu-sign-in]:hover { text-decoration: underline; }
+  [data-bridge-profile-menu-sign-up] { text-decoration: none; }
+  [data-bridge-profile-menu-list]:focus { outline: none; }
+  [data-bridge-profile-menu-item]:focus-visible {
+    outline: 2px solid var(--bridge-input-focus, var(--bridge-primary));
+    outline-offset: -2px;
   }
 }

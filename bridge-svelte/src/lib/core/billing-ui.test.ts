@@ -263,6 +263,21 @@ describe('a 402 at a plan limit', () => {
 	});
 });
 
+describe('a write refused while the workspace waits to be deleted (TBP-1165)', () => {
+	it('shows a notice pointing to Restore, and leaves the response as it came; a suspended workspace shows none', async () => {
+		const { notice, clearNotice } = await import('./notice.js');
+		const problem = (standing: string) => Response.json({ type: 'urn:bridge:problem:workspace-not-active', title: 'Workspace not active', status: 403, standing }, { status: 403 });
+		let standing = 'suspended';
+		await signedIn({ api: () => problem(standing) });
+		expect((await bridgeFetch(`${API}/tickets`, { method: 'POST' })).status).toBe(403);
+		expect(get(notice)).toBeNull();
+		standing = 'deletion_scheduled';
+		expect((await bridgeFetch(`${API}/tickets`, { method: 'POST' })).status).toBe(403);
+		expect(get(notice)?.text).toBe('This workspace is scheduled for deletion, so it can only be read. Restore it to make changes.');
+		clearNotice();
+	});
+});
+
 describe('the 0.9 names of the billing components', () => {
   it('BridgeBillingNotice, BridgeQuotaBanner and BridgeUpgradeDialog are the same components as the 1.0 names', async () => {
     const lib = await import('../index.js');
@@ -391,6 +406,24 @@ describe('the current-plan box', () => {
 		expect(body).toContain('data-state="failed"');
 		expect(body).toContain('did not go through');
 		expect(body).toContain('Update card');
+		stop();
+	});
+
+	it('a workspace made past the free plans or trials per person: says so, offers only paid plans, and no trial', async () => {
+		const { stop } = await shown({ plan: null, status: 'none', access: 'needs_plan', freeUsed: true });
+		const body = html(PlanPicker, {});
+		expect(body).toContain("You've already used your free plan. Choose a plan for this workspace.");
+		expect(body).not.toContain('data-plan="free"');
+		expect(body).toContain('data-plan="pro"');
+		expect(body).not.toContain('data-trial="true"');
+		stop();
+	});
+
+	it('without it, the free plan is offered and no such line is shown', async () => {
+		const { stop } = await shown({ plan: null, status: 'none', access: 'needs_plan' });
+		const body = html(PlanPicker, {});
+		expect(body).toContain('data-plan="free"');
+		expect(body).not.toContain('data-bridge-plan-free-used');
 		stop();
 	});
 

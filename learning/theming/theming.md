@@ -19,6 +19,10 @@ The stylesheet provides two layers:
 
 All of it sits in a CSS cascade layer named `bridge`, so your own CSS wins over it (see [Your CSS wins](#your-css-wins)).
 
+On the sign-in pages the visual defaults are a look that is decent in any app: one heading size, labels and links a step heavier than the text, fields at your body's text size, and every way to sign in (password, passkey, email code or link, providers) as a full-width button of one height (44 px) with a border and an icon. The hosted page draws the same. It follows your app wherever you set something: your font and text size, the `--bridge-*` tokens below, and any CSS of your own.
+
+**Switching it off.** Leave out the import and every component renders as plain HTML with its class names and data attributes ([Headless usage](#headless-usage)). To keep the stylesheet but drop the card look of the person's own settings, put `data-bridge-plain` on them or on a wrapper.
+
 ## Matching your app's look
 
 Take these steps in order, and stop as soon as Bridge looks like the rest of your app:
@@ -83,7 +87,10 @@ Bridge's defaults sit in its cascade layer, so your `:root` wins whatever order 
 | `--bridge-muted-bg` | `#f3f4f6` | Subtle fills: tab tracks, hovers, the MFA backup code |
 | `--bridge-border` | `#d1d5db` | Input, table, card and secondary button borders |
 | `--bridge-border-radius` | `6px` | Corners of inputs, buttons, alerts, cards and dialogs |
+| `--bridge-border-width` | `1px` | Thickness of the outline of inputs, buttons, alerts, cards and dialogs (table rows and dividers stay 1px). `2px` or more for a bold, outlined look |
+| `--bridge-card-radius` | 1.5 × `--bridge-border-radius` | Corners of the plan cards, the plan summary and the settings cards, when cards round differently from controls |
 | `--bridge-card-bg` | `--bridge-bg` | Plan cards and the current-plan panel on the subscription page |
+| `--bridge-input-bg` / `--bridge-input-fg` | the browser's own field colours (`Field` / `FieldText`) | The fill and text of inputs. Set them for a dark theme |
 | `--bridge-overlay` | `rgba(15, 23, 42, 0.45)` | Backdrop behind dialogs |
 | `--bridge-alert-error-bg` / `-fg` / `-border` | `#fef2f2` / `#991b1b` / `#fca5a5` | Errors, critical billing notices, cancelled plan badge |
 | `--bridge-alert-success-bg` / `-fg` / `-border` | `#f0fdf4` / `#166534` / `#86efac` | Confirmations, the checkout banner, active plan badge |
@@ -115,6 +122,8 @@ A weight token sets every element it covers to the same weight.
 | `--bridge-auth-page-padding` | `3rem 1rem` | The default container of the sign-in pages (`<BridgeAuthRoutes>`) |
 | `--bridge-billing-page-width` | `60rem` | The subscription pages (`<BridgeBillingRoutes>`) |
 | `--bridge-billing-page-padding` | `3rem 1rem` | The subscription pages |
+| `--bridge-input-padding` | `0.5rem 0.75rem` | The space inside inputs on the sign-in pages, the team dialogs and the key form |
+| `--bridge-button-padding` | `0.5rem 1rem` | The space inside every Bridge button |
 
 ### Not tokens
 

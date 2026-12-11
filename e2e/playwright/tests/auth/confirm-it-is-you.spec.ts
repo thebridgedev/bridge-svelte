@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, signIn, test } from '../../support/fixtures';
+import { expect, signedInMark, signIn, test } from '../../support/fixtures';
 import type { Person, TestIssuer } from '../../support/issuer';
 
 /**
@@ -55,7 +55,7 @@ test.describe('confirming it is you', () => {
 		expect(saves()).toBe(2);
 		expect(page.url()).toBe(url);
 		await expect(page.getByTestId('profile-note')).toHaveValue('typed before the dialog opened');
-		await expect(page.getByTestId('sign-out'), 'still signed in').toBeVisible();
+		await expect(signedInMark(page), 'still signed in').toBeVisible();
 	});
 
 	test('cancelling leaves the action undone, the form as it was, and the person signed in', async ({ page, issuer, person }) => {
@@ -69,7 +69,7 @@ test.describe('confirming it is you', () => {
 		expect(saves()).toBe(1);
 		await expect(page.getByTestId('profile-note')).toHaveValue('typed before the dialog opened');
 		await expect(page.getByTestId('profile-name')).toHaveValue('Alicia');
-		await expect(page.getByTestId('sign-out')).toBeVisible();
+		await expect(signedInMark(page)).toBeVisible();
 	});
 
 	test('Escape cancels too', async ({ page, issuer, person }) => {
@@ -100,6 +100,8 @@ test.describe('confirming it is you', () => {
 		const token = await issuer.lastLink(person.email, 'magic-link');
 		const linkTab = await context.newPage();
 		await linkTab.goto(`/auth#bridge=magic-link&token=${token}`);
+		// One button first (TBP-55): nothing is used until it is pressed.
+		await linkTab.locator('[data-bridge-link-confirm]').click();
 		await expect(linkTab.locator('[data-bridge-magic-link="rechecked"]')).toContainText('Confirmed. You can close this tab and go back.');
 		await expect(linkTab, 'it signs nobody in again: no navigation away').toHaveURL(/\/auth\/magic-link/);
 

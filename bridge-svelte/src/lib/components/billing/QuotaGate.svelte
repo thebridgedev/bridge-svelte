@@ -25,6 +25,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { peekConfig } from '../../core/client.js';
+  import { translator } from '../../core/i18n.js';
   import { useQuota, type QuotaState } from '../../core/quota.js';
 
   interface Props {
@@ -40,6 +41,7 @@
 
   let { metric, children, atLimit, class: className = '' }: Props = $props();
 
+  const t = translator();
   const quota = useQuota(() => metric);
   const base = peekConfig()?.billingBase ?? '/subscription';
 
@@ -63,8 +65,8 @@
       {#if atLimit}
         {@render atLimit(quota)}
       {:else}
-        You've used all {quota.limit?.toLocaleString()} {metric} on your plan.
-        <a href={base || '/'}>Upgrade</a>
+        {t('billing.quota.gateUsedAll', { limit: quota.limit?.toLocaleString() ?? '', metric })}
+        <a href={base || '/'}>{t('billing.upgrade')}</a>
       {/if}
     </div>
   {/if}

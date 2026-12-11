@@ -1,6 +1,6 @@
 {
 	"name": "@nebulr-group/bridge-svelte",
-	"version": "1.0.0-alpha.19",
+	"version": "1.0.0-alpha.44",
 	"description": "The Bridge for SvelteKit: sign-in in your own pages, workspaces, flag-based route guards, plans and checkout, the team panel and live updates, on one setting: the issuer.",
 	"author": "Iman Pouya",
 	"license": "MIT",
@@ -29,7 +29,8 @@
 		"!dist/**/*.test.*",
 		"!dist/**/*.spec.*",
 		"README.md",
-		"LICENSE"
+		"LICENSE",
+		"NOTICE"
 	],
 	"sideEffects": [
 		"**/*.css"
@@ -60,7 +61,11 @@
 		"@sveltejs/kit": "^2.0.0 || ^3.0.0"
 	},
 	"dependencies": {
-		"@nebulr-group/bridge-auth-core": "1.0.0-alpha.16"
+		"@nebulr-group/bridge-auth-core": "1.0.0-alpha.36",
+		"@zxcvbn-ts/core": "3.0.4",
+		"@zxcvbn-ts/language-common": "3.0.4",
+		"country-flag-icons": "^1.6.20",
+		"libphonenumber-js": "^1.13.17"
 	},
 	"devDependencies": {
 		"@sveltejs/kit": "^2.16.0",

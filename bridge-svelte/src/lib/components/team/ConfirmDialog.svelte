@@ -6,6 +6,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { HTMLDialogAttributes } from 'svelte/elements';
+  import { translator } from '../../core/i18n.js';
   import Alert from '../shared/Alert.svelte';
 
   interface Props extends Omit<HTMLDialogAttributes, 'open' | 'title'> {
@@ -25,11 +26,11 @@
 
   let {
     open = false,
-    title = 'Confirm',
-    message = 'Are you sure?',
+    title,
+    message,
     detail = null,
     error = null,
-    confirmLabel = 'Confirm',
+    confirmLabel,
     variant = 'danger',
     loading = false,
     onconfirm,
@@ -40,6 +41,9 @@
     style,
     ...rest
   }: Props = $props();
+
+  // The defaults are in the screen's language: "Confirm", "Are you sure?".
+  const t = translator();
 
   let dialogEl: HTMLDialogElement | undefined = $state();
 
@@ -63,8 +67,8 @@
     {#if titleSnippet}
       {@render titleSnippet()}
     {:else}
-      <h3 class="bridge-team-dialog-title">{title}</h3>
-      <p class="bridge-team-dialog-message">{message}</p>
+      <h3 class="bridge-team-dialog-title">{title ?? t('team.confirm.title')}</h3>
+      <p class="bridge-team-dialog-message">{message ?? t('team.confirm.message')}</p>
     {/if}
 
     {#if detail}
@@ -82,7 +86,7 @@
     {:else}
       <div class="bridge-team-dialog-actions">
         <button type="button" class="bridge-btn bridge-btn-secondary" onclick={() => oncancel?.()} disabled={loading}>
-          Cancel
+          {t('team.cancel')}
         </button>
         <button
           type="button"
@@ -90,7 +94,7 @@
           onclick={() => onconfirm?.()}
           disabled={loading}
         >
-          {loading ? 'Processing...' : confirmLabel}
+          {loading ? t('team.confirm.processing') : (confirmLabel ?? t('team.confirm.confirm'))}
         </button>
       </div>
     {/if}

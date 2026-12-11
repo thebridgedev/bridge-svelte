@@ -7,29 +7,47 @@
  * a browser, so the app key never reaches a page.
  *
  * ```ts
- * // src/hooks.server.ts
+ * // src/hooks.server.ts on SvelteKit 3 (declare BRIDGE_APP_KEY in src/env.ts first, below)
+ * import { BRIDGE_APP_KEY } from '$app/env/private';
+ * import { PUBLIC_BRIDGE_ISSUER } from '$app/env/public';
+ * import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+ * export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDGE_APP_KEY });
+ *
+ * // src/env.ts on SvelteKit 3: a variable is read only once the app declares it
+ * import { defineEnvVars } from '@sveltejs/kit/env';
+ * export const variables = defineEnvVars({
+ *   PUBLIC_BRIDGE_ISSUER: { public: true },
+ *   BRIDGE_APP_KEY: { schema: (value) => value }, // read when the app starts, so a build needs no secret
+ * });
+ *
+ * // src/hooks.server.ts on SvelteKit 2 (reads .env as it is)
  * import { env } from '$env/dynamic/private';
  * import { env as pub } from '$env/dynamic/public';
  * import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
  * export const handle = bridgeHandle({ issuer: pub.PUBLIC_BRIDGE_ISSUER, appKey: env.BRIDGE_APP_KEY });
  *
  * // src/routes/api/reports/+server.ts
- * import { requireFlag, meter } from '@nebulr-group/bridge-svelte/server';
+ * import { require, meter } from '@nebulr-group/bridge-svelte/server';
  * export const POST = async (event) => {
- *   const actor = await requireFlag(event, 'reports'); // a person, or a key the flag's rule lets in
+ *   const caller = await require(event, { featureFlag: 'reports' }); // a person, or a key the flag's rule lets in
  *   meter(event, 'reports');
  *   ...
  * };
  * ```
  *
  * A request that comes with a Bridge key is protected by default: it reaches
- * an endpoint only through `requireFlag` (the key must match the flag's rule),
- * or one marked open with `requireActor(event, { openToKeys: true })`.
+ * an endpoint only through a `featureFlag` the key's privileges match, or one
+ * marked open with `require(event, { public: true })`.
  *
  * Token checks follow the app's revocation list, so a session that ended or
  * a member who was removed is refused within seconds. While Bridge cannot be
- * checked, the answer is 503, never yes.
+ * checked, the answer is 503, never yes. The list is read with the app key,
+ * so `bridgeHandle` refuses to start without one (TBP-1288).
  */
+// `building` is in `$app/environment` on SvelteKit 2 and in `$app/env` on 3, which keeps the old name working (it warns
+// in dev) without types for it, as bootstrap.ts does with `$env/dynamic/public`.
+// @ts-ignore -- typed on SvelteKit 2, untyped on 3
+import { building } from '$app/environment';
 import { error, json, type RequestEvent } from '@sveltejs/kit';
 import {
 	createBridgeServer,
@@ -40,6 +58,10 @@ import {
 	type Hint,
 } from '@nebulr-group/bridge-auth-core/server';
 import { readCredentials } from '@nebulr-group/bridge-auth-core/verifier';
+import type { FlagRequirement } from '../core/config.js';
+import { VERSION } from '../core/version.js';
+import { deprecated } from './deprecated.js';
+import { isPasskeyFileRequest, passkeyFileServer, type PasskeyFileServer, type PasskeyFilesAnswer } from './passkey-files.js';
 
 export type { Actor, BridgeServerOptions };
 export { FlagSet };
@@ -85,6 +107,16 @@ export interface BridgeHandleOptions extends BridgeServerOptions {
 	 * ```
 	 */
 	readonly skip?: (event: RequestEvent) => boolean;
+	/**
+	 * Serve the passkey association files for the app's own iPhone and Android apps on this site: `GET` and `HEAD`
+	 * `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, with the contents Bridge builds from
+	 * the native apps registered in the dashboard (`application/json`, no redirect, kept five minutes), wherever the app
+	 * itself would answer 404: a route or static file of the app's own wins (add Bridge's entries to it; a warning says
+	 * so once). Serve them from the site at the app's passkey domain (its main address's domain); that is where the phones
+	 * look. `false` leaves both paths to the app entirely.
+	 * @default true
+	 */
+	readonly passkeyFiles?: boolean;
 }
 
 const servers = new Map<string, { server: BridgeServer; fetch: unknown }>();
@@ -95,7 +127,8 @@ function serverFor(options: BridgeServerOptions): BridgeServer {
 	const known = servers.get(id);
 	let server = known !== undefined && known.fetch === options.fetch ? known.server : undefined;
 	if (server === undefined) {
-		server = createBridgeServer(options);
+		// Its requests to Bridge with the app key name bridge-svelte in Bridge-Client, as the page's do.
+		server = createBridgeServer({ packages: [{ name: 'bridge-svelte', version: VERSION }], ...options });
 		// A failed first start is retried by the client; never an unhandled rejection.
 		server.ready.catch(() => undefined);
 		servers.set(id, { server, fetch: options.fetch });
@@ -163,6 +196,14 @@ function refusal(status: number, detail: string): Response {
 	return json({ type: 'about:blank', title: status === 401 ? 'Unauthorized' : 'Service Unavailable', status, detail }, { status, headers });
 }
 
+/** Why `bridgeHandle` will not start without the app key, and the fix for each SvelteKit major (TBP-1288). */
+const NO_APP_KEY =
+	'[bridge] bridgeHandle has no app key (appKey is empty), so every token check would be refused: Bridge gives the ' +
+	"revocation list only to the app's own key. Pass appKey: your app's key (`bridge key create`), kept in the " +
+	"server's secrets as BRIDGE_APP_KEY. On SvelteKit 3 a variable is read only once the app declares it: add " +
+	'`BRIDGE_APP_KEY: { schema: (value) => value }` to defineEnvVars in src/env.ts (`bridge app setup` does it) and ' +
+	"import it from '$app/env/private'. On SvelteKit 2, read it from '$env/dynamic/private'.";
+
 /**
  * The `handle` for `hooks.server.ts`. A request that carries a Bridge
  * credential (a token this issuer issued, or a Bridge key) is checked before
@@ -170,17 +211,33 @@ function refusal(status: number, detail: string): Response {
  * checked right now 503. Any other request goes on with `actor: null`,
  * including one with an `Authorization` header that is not Bridge's; protect
  * a route with `requireActor`, and leave routes out with `skip`.
+ *
+ * Throws when `appKey` is missing or empty (except while SvelteKit builds),
+ * so a server that could check no token never starts quietly.
  */
 export function bridgeHandle(options: BridgeHandleOptions): Handle {
-	const { strictWrites = true, skip, ...serverOptions } = options;
+	// Without the app key the revocation list cannot be read and every token would be refused: say so when the app starts,
+	// not as a 401 on each call. Skipped while SvelteKit builds (prerendering loads the hooks without the server's secrets).
+	if (!building && (typeof options.appKey !== 'string' || options.appKey.trim() === '')) throw new Error(NO_APP_KEY);
+	const { strictWrites = true, skip, passkeyFiles = true, ...serverOptions } = options;
 	const server = serverFor(serverOptions);
-	return async ({ event, resolve }) => {
+	const files = passkeyFiles ? passkeyFilesOf(server) : null;
+	const handle: Handle = async ({ event, resolve }) => {
 		let actor: Actor | null = null;
+		// Read for the workspace check on a person's write: a gate on this request uses it, not a second call.
+		let checkedFlags: FlagSet | null = null;
 		if (skip?.(event) !== true && carriesBridgeCredential(event.request, options.issuer)) {
 			const strict = strictWrites && WRITES.has(event.request.method);
 			const checked = await server.check(event.request, { strict });
-			if (!checked.ok) return refusal(checked.error.status === 503 ? 503 : 401, checked.error.message);
+			if (!checked.ok) {
+				// A write the workspace refuses (not active, locked for payment) keeps its own 403 or 402 and problem, as
+				// bridge-nestjs answers it (TBP-1165): the browser can say why, where a 401 would only renew the token.
+				const kept = checked.error.status === 402 || checked.error.status === 403 ? checked.error.problem : null;
+				if (kept) return json(kept, { status: checked.error.status, headers: { 'content-type': 'application/problem+json' } });
+				return refusal(checked.error.status === 503 ? 503 : 401, checked.error.message);
+			}
 			actor = checked.actor;
+			checkedFlags = checked.flags ?? null;
 		}
 		let flags: Promise<FlagSet> | null = null;
 		const state: RequestState = { actor, admitted: actor === null || !isKey(actor) };
@@ -194,7 +251,8 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 				// from someone else's Bridge app, and that app's flag results would come back.
 				if (actor === null && carriesBridgeCredential(event.request, options.issuer)) return Promise.resolve(new FlagSet());
 				const workspace = actor !== null && isKey(actor) ? workspaceNamedBy(event.request.headers) : undefined;
-				flags ??= server.flags.forRequest(event.request, hints, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
+				const noHints = hints === undefined || Object.keys(hints).length === 0;
+				flags ??= noHints && checkedFlags !== null ? Promise.resolve(checkedFlags) : server.flags.forRequest(event.request, hints, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
 				return flags;
 			},
 			meter(metric, quantity, countOptions) {
@@ -207,6 +265,31 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 		(event.locals as { bridge?: BridgeLocals }).bridge = locals;
 		return resolve(event);
 	};
+	if (files === null) return handle;
+	// The passkey files: the app's own answer first (a route or a static file of its own wins), Bridge's file where it has none.
+	return async (input) => {
+		const answered = await handle(input);
+		const { request, url } = input.event;
+		if (!isPasskeyFileRequest(request.method, url.pathname)) return answered;
+		if (answered.status !== 404) {
+			if (answered.status >= 200 && answered.status < 300) files.appAnswered(url);
+			return answered;
+		}
+		return (await files.serve(request.method, url)) ?? answered;
+	};
+}
+
+/** The passkey files from Bridge, one reader per server client; none with an auth-core that cannot read them. */
+const fileServers = new WeakMap<BridgeServer, PasskeyFileServer>();
+function passkeyFilesOf(server: BridgeServer): PasskeyFileServer | null {
+	const read = (server as { passkeyFiles?: () => Promise<PasskeyFilesAnswer> }).passkeyFiles;
+	if (typeof read !== 'function') return null;
+	let files = fileServers.get(server);
+	if (files === undefined) {
+		files = passkeyFileServer(() => read.call(server));
+		fileServers.set(server, files);
+	}
+	return files;
 }
 
 function localsOf(event: Pick<RequestEvent, 'locals'>): BridgeLocals {
@@ -228,8 +311,13 @@ function stateOf(event: Pick<RequestEvent, 'locals'>): RequestState {
  * says keys may come in: pass `{ openToKeys: true }` for an endpoint that is
  * open to every valid key, or gate it with `requireFlag`. People are
  * unaffected.
+ *
+ * @deprecated Use {@link require}: `require(event)` for a person, `require(event, { featureFlag })` to let keys in
+ * through a flag, `require(event, { public: true })` for an open endpoint. Still works the same; goes in the next
+ * major version.
  */
 export function requireActor(event: Pick<RequestEvent, 'locals'>, options: { readonly openToKeys?: boolean } = {}): Actor {
+	deprecated('requireActor(event)', 'require(event, { featureFlag?, public? })');
 	const state = stateOf(event);
 	if (state.actor === null) error(401, 'Sign in first.');
 	if (!state.admitted) {
@@ -237,6 +325,130 @@ export function requireActor(event: Pick<RequestEvent, 'locals'>, options: { rea
 		state.admitted = true;
 	}
 	return state.actor;
+}
+
+/** What `require` asks of the caller: the keys of a route rule, the same in every Bridge package. */
+export interface RequireOptions {
+	/**
+	 * Which credential counts: `jwt` (a person's or a job's token), `api_token` (a key), or `any`. When both come on
+	 * an endpoint for keys only, the key is checked on its own. @default 'any'
+	 */
+	readonly accept?: 'jwt' | 'api_token' | 'any';
+	/** The flag (or `{ all }` / `{ any }` of flags) that must be on for the caller. It is also what lets a key in. */
+	readonly featureFlag?: FlagRequirement;
+	/** Open to callers with no credential and to every valid key: resolves with null instead of a 401. */
+	readonly public?: boolean;
+	/** Facts the server knows, passed to Bridge with the flag read. */
+	readonly hints?: Readonly<Record<string, Hint>>;
+	/** Where a refusal about the plan sends the caller (the body's `fix`). @default '/subscription' */
+	readonly manageRoute?: string;
+}
+
+const KEY_ROUTE_MESSAGE = 'A key may call this route only when a flag gates it (featureFlag) and the flag is on for the key, or when the route is open (public: true).';
+
+function missingMessage(accept: 'jwt' | 'api_token' | 'any'): string {
+	if (accept === 'jwt') return 'This endpoint needs a signed-in person: send Authorization: Bearer <token>.';
+	if (accept === 'api_token') return 'This endpoint needs a key: send x-api-key.';
+	return 'This endpoint needs a credential: Authorization: Bearer <token>, or x-api-key.';
+}
+
+/** SvelteKit answers an endpoint's `error()` body as JSON: the fields every Bridge backend gives. */
+function refuse(status: number, body: Record<string, unknown> & { message: string }): never {
+	// Through unknown: an app may declare App.Error with fields of its own (SvelteKit 3 apps often add status).
+	error(status, body as unknown as App.Error);
+}
+
+/** The first flag that keeps a requirement from being met, or null. */
+function unmetFlag(flags: FlagSet, requirement: FlagRequirement): string | null {
+	if (typeof requirement === 'string') return flags.enabled(requirement) ? null : requirement;
+	if ('all' in requirement) return requirement.all.find((key) => !flags.enabled(key)) ?? null;
+	const keys = requirement.any;
+	if (keys.some((key) => flags.enabled(key))) return null;
+	return keys.find((key) => flags.reason(key).entitlement !== null) ?? keys[0] ?? '(no flag named)';
+}
+
+/** 402 `FEATURE_NOT_IN_PLAN` when the plan keeps the flag off, 403 `FEATURE_OFF` otherwise, as bridge-nestjs answers. */
+function refuseFeature(flags: FlagSet, flag: string, manageRoute: string): never {
+	const reason = flags.reason(flag);
+	if (reason.entitlement !== null || reason.why === 'plan') {
+		const message = reason.entitlement !== null ? `Your plan does not include '${reason.entitlement}'. Upgrade to use it.` : 'Your plan does not allow this. Upgrade to use it.';
+		refuse(402, {
+			code: 'FEATURE_NOT_IN_PLAN',
+			type: reason.entitlement !== null ? 'urn:bridge:problem:entitlement-missing' : 'urn:bridge:problem:limit-reached',
+			title: 'Payment required',
+			status: 402,
+			detail: message,
+			message,
+			flag,
+			...(reason.entitlement === null ? { reason: 'limit_reached' } : { feature: reason.entitlement, entitlement: reason.entitlement }),
+			...(reason.why === null ? {} : { why: reason.why }),
+			fix: manageRoute,
+		});
+	}
+	refuse(403, { code: 'FEATURE_OFF', message: `Feature flag '${flag}' is not enabled`, flag, ...(reason.why === null ? {} : { why: reason.why }), fix: 'This feature is not available to this caller.' });
+}
+
+/**
+ * The one server sign-in check, the same in every Bridge package: the caller, or the refusal. `bridgeHandle` has
+ * already checked the credential (a bad or ended one never reaches the endpoint); `require` decides the endpoint:
+ *
+ * - no credential: 401, unless `public: true` (then null);
+ * - `accept: 'jwt'` takes only a person's token, `'api_token'` only a key: the other gives a 401;
+ * - a key on an endpoint with no `featureFlag` that is not `public`: 403 `KEY_ROUTE_NOT_OPEN`;
+ * - a `featureFlag` that is off for the caller: 403 `FEATURE_OFF`, or 402 `FEATURE_NOT_IN_PLAN` when the plan is why.
+ *
+ * ```ts
+ * export const GET = async (event) => {
+ *   const caller = await require(event, { featureFlag: 'reports' });
+ *   ...
+ * };
+ * ```
+ */
+export async function require(event: Pick<RequestEvent, 'locals'> & { readonly request?: Request }, options: RequireOptions & { readonly public: true }): Promise<Actor | null>;
+export async function require(event: Pick<RequestEvent, 'locals'> & { readonly request?: Request }, options?: RequireOptions): Promise<Actor>;
+export async function require(event: Pick<RequestEvent, 'locals'> & { readonly request?: Request }, options: RequireOptions = {}): Promise<Actor | null> {
+	const state = stateOf(event);
+	const accept = options.accept ?? 'any';
+	const open = options.public === true;
+	let actor = state.actor;
+	if (accept === 'api_token' && actor !== null && !isKey(actor)) {
+		// A person's token came first and was checked; on an endpoint for keys only, a key beside it counts on its own.
+		const key = event.request?.headers.get('x-api-key')?.trim();
+		actor = null;
+		if (key) {
+			const checked = await localsOf(event).server.check({ headers: { 'x-api-key': key }, method: event.request?.method ?? 'GET' });
+			if (!checked.ok) refuse(checked.error.status === 503 ? 503 : 401, { message: checked.error.status === 503 ? 'Credentials cannot be checked right now; try again shortly.' : 'The credential is not valid', ...(checked.error.status === 503 ? {} : { code: checked.error.code ?? 'invalid_token' }) });
+			if (!isKey(checked.actor)) refuse(401, { message: missingMessage(accept) });
+			return admitKey(event, checked.actor, options, open);
+		}
+	}
+	if (accept === 'jwt' && actor !== null && isKey(actor)) actor = null;
+	if (actor === null) {
+		if (open) return null;
+		refuse(401, { message: missingMessage(accept) });
+	}
+	if (isKey(actor) && options.featureFlag === undefined && !open) refuse(403, { message: KEY_ROUTE_MESSAGE, code: 'KEY_ROUTE_NOT_OPEN' });
+	if (options.featureFlag !== undefined) {
+		const flags = await localsOf(event).flags(options.hints);
+		const unmet = unmetFlag(flags, options.featureFlag);
+		if (unmet !== null) refuseFeature(flags, unmet, options.manageRoute || '/subscription');
+	}
+	state.admitted = true;
+	return actor;
+}
+
+/** A key that `require` checked on its own (a person's token came beside it): gated by its own flag results. */
+async function admitKey(event: Pick<RequestEvent, 'locals'> & { readonly request?: Request }, key: Actor, options: RequireOptions, open: boolean): Promise<Actor> {
+	if (options.featureFlag === undefined && !open) refuse(403, { message: KEY_ROUTE_MESSAGE, code: 'KEY_ROUTE_NOT_OPEN' });
+	if (options.featureFlag !== undefined) {
+		const request = event.request as Request;
+		const workspace = workspaceNamedBy(request.headers);
+		const keyOnly = { headers: { 'x-api-key': request.headers.get('x-api-key')!.trim() } };
+		const flags = await localsOf(event).server.flags.forRequest(keyOnly, options.hints ?? {}, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
+		const unmet = unmetFlag(flags, options.featureFlag);
+		if (unmet !== null) refuseFeature(flags, unmet, options.manageRoute || '/subscription');
+	}
+	return key;
 }
 
 /**

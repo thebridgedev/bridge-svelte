@@ -18,6 +18,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
   import { onDestroy } from 'svelte';
   import { getBridge } from '../../core/client.js';
+  import { watchPayment } from '../../core/payment-watch.js';
   import { canManageBilling } from '../../core/flags.js';
   import { errorMessage, translator } from '../../core/i18n.js';
   import { billing, plans } from '../../core/stores.js';
@@ -34,6 +35,7 @@
   /** After this long a payment still not confirmed is probably waiting for the payer's bank. */
   const SLOW_MS = 45_000;
 
+  const t = translator();
   const canManage = canManageBilling();
   const facts = $derived($billing.value);
   const nameOf = (key: string): string => $plans.value?.find((p) => p.key === key)?.name ?? key;
@@ -55,7 +57,7 @@
       await getBridge().billing.keepPlan(facts.plan.key);
       await billing.refresh();
     } catch (error) {
-      keepError = errorMessage(error, translator(), 'error.generic');
+      keepError = errorMessage(error, t, 'error.generic');
     } finally {
       keeping = false;
     }
@@ -66,37 +68,30 @@
   let since = $state(0);
   let slow = $state(false);
   let arrived = $state<string | null>(null);
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let stopPolling: (() => void) | undefined;
   let slowTimer: ReturnType<typeof setTimeout> | undefined;
 
   function stopWatching(): void {
-    clearInterval(timer);
+    stopPolling?.();
     clearTimeout(slowTimer);
-    timer = undefined;
+    stopPolling = undefined;
     slowTimer = undefined;
   }
 
   // Read the facts again from Bridge (which asks the payment provider) while a payment is awaited: a live update moves it
-  // at once when there is one, and this catches the payment when live updates are off.
+  // at once when there is one, and this catches the payment when live updates are off. Every 4 seconds for the first two
+  // minutes, then every 30, and nothing while the tab is hidden (read once when it is shown again).
   function watch(): void {
     stopWatching();
     slow = false;
     since = Date.now();
     slowTimer = setTimeout(() => (slow = true), SLOW_MS);
-    const tick = async (): Promise<void> => {
-      try {
+    stopPolling = watchPayment({
+      refresh: async () => {
         await getBridge().billing.refresh();
         await billing.refresh();
-      } catch {
-        // Try again at the next tick.
-      }
-      // Every 4 seconds for the first two minutes, then every 30.
-      if (timer !== undefined && Date.now() - since > 120_000) {
-        clearInterval(timer);
-        timer = setInterval(tick, 30_000);
-      }
-    };
-    timer = setInterval(tick, 4_000);
+      },
+    });
   }
 
   $effect(() => {
@@ -125,11 +120,13 @@
   {...rest}
 >
   <div class="bridge-billing-summary-plan">
-    <span class="bridge-billing-label">Current plan</span>
+    <span class="bridge-billing-label">{t('billing.current.label')}</span>
     <SubscriptionStatus class="bridge-billing-summary-status" />
     {#if scheduled && facts?.plan}
       <span class="bridge-billing-summary-meta" data-bridge-billing-scheduled>
-        {facts.plan.name}{until ? ` until ${until}` : ''}, then {nameOf(scheduled.plan)}
+        {until
+          ? t('billing.current.scheduledUntil', { plan: facts.plan.name, date: until, next: nameOf(scheduled.plan) })
+          : t('billing.current.scheduled', { plan: facts.plan.name, next: nameOf(scheduled.plan) })}
       </span>
     {:else if meta}
       <span class="bridge-billing-summary-meta" data-bridge-billing-meta>{meta}</span>
@@ -138,7 +135,7 @@
   <div class="bridge-billing-summary-actions">
     {#if scheduled && facts?.plan && $canManage}
       <button type="button" class="bridge-btn-secondary" data-bridge-billing-keep disabled={keeping} onclick={keep}>
-        {keeping ? 'Keeping…' : `Keep ${facts.plan.name}`}
+        {keeping ? t('billing.current.keeping') : t('billing.current.keep', { plan: facts.plan.name })}
       </button>
     {/if}
     <BillingPortalButton />
@@ -152,31 +149,31 @@
     {#if paymentFailed}
       <div class="bridge-billing-summary-change" data-bridge-billing-upgrade data-state="failed" role="alert">
         <div>
-          <strong>Your payment for {nameOf(upgrading.plan)} did not go through</strong>
+          <strong>{t('billing.current.paymentFailed', { plan: nameOf(upgrading.plan) })}</strong>
           <span>
-            {$canManage ? 'Update your card to finish the upgrade.' : 'Ask the workspace owner to update the card.'}
+            {$canManage ? t('billing.current.updateCardToFinish') : t('billing.current.askOwnerCard')}
           </span>
         </div>
-        <BillingPortalButton label="Update card" />
+        <BillingPortalButton label={t('billing.updateCard')} />
       </div>
     {:else}
       <div class="bridge-billing-summary-change" data-bridge-billing-upgrade data-state={slow ? 'slow' : 'confirming'} role="status">
         <Spinner size={18} />
         <div>
-          <strong>Upgrading to {nameOf(upgrading.plan)}… confirming your payment</strong>
+          <strong>{t('billing.current.upgrading', { plan: nameOf(upgrading.plan) })}</strong>
           {#if slow}
-            <span>This is taking longer than usual. If your bank asked you to confirm the payment, do that now.</span>
+            <span>{t('billing.current.slow')}</span>
           {/if}
         </div>
         {#if slow}
-          <BillingPortalButton label="Confirm payment" />
+          <BillingPortalButton label={t('billing.current.confirmPayment')} />
         {/if}
       </div>
     {/if}
   {:else if arrived}
     <div class="bridge-billing-summary-change" data-bridge-billing-upgrade data-state="done" role="status">
-      <div><strong>You're on {arrived} now</strong></div>
-      <button type="button" class="bridge-checkout-notice-close" aria-label="Dismiss" onclick={() => (arrived = null)}>×</button>
+      <div><strong>{t('billing.onPlanNow', { plan: arrived })}</strong></div>
+      <button type="button" class="bridge-checkout-notice-close" aria-label={t('billing.dismiss')} onclick={() => (arrived = null)}>×</button>
     </div>
   {/if}
 </div>

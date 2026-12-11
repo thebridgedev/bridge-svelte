@@ -17,7 +17,9 @@
 
 # The Bridge for SvelteKit
 
-`@nebulr-group/bridge-svelte` adds sign-in in your own pages, workspaces, flag-based route guards, plans and checkout, the team panel and live updates to a SvelteKit 2 + Svelte 5 app, with one `.env` line and three files.
+`@nebulr-group/bridge-svelte` adds sign-in in your own pages, workspaces, flag-based route guards, plans and checkout, the team panel and live updates to a SvelteKit 2 or 3 app, with Svelte 5, with one `.env` line and three files.
+
+**Supported versions:** SvelteKit 2 and 3, with Svelte 5 (peer ranges `@sveltejs/kit ^2.0.0 || ^3.0.0`, `svelte ^5.0.0`). Both are built and tested from the packed package before every publish.
 
 > **This is the 1.0 alpha**, built on `@nebulr-group/bridge-auth-core` 1.0 and the new Bridge API. It installs from the `alpha` tag; `latest` stays on 0.x until 1.0.0. It runs in the browser (`ssr = false`) and signs people in with email and password.
 
@@ -65,16 +67,45 @@ export const load = bridgeBootstrap({ rules: [{ match: '/', public: true }] });
 
 In your app's settings in Bridge, add your app's address as a browser address and `https://<your app>/auth` as its email-links address. See the [Quickstart](learning/quickstart/quickstart.md).
 
+### On your server
+
+`bridgeHandle` in `src/hooks.server.ts` checks the token each call to your API carries. It needs your app's key (`bridge key create`), kept in the server's secrets as `BRIDGE_APP_KEY`, and throws as the server starts when the key is missing or empty.
+
+```ts
+// src/hooks.server.ts, SvelteKit 3
+import { BRIDGE_APP_KEY } from '$app/env/private';
+import { PUBLIC_BRIDGE_ISSUER } from '$app/env/public';
+import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDGE_APP_KEY });
+
+// src/env.ts, SvelteKit 3: a variable is read only once it is declared (`bridge app setup` writes this)
+import { defineEnvVars } from '@sveltejs/kit/env';
+export const variables = defineEnvVars({
+  PUBLIC_BRIDGE_ISSUER: { public: true },
+  BRIDGE_APP_KEY: { schema: (value) => value }, // read when the app starts, so a build needs no secret
+});
+```
+
+```ts
+// src/hooks.server.ts, SvelteKit 2 (unlike SvelteKit 3, no declaration needed)
+import { env } from '$env/dynamic/private';
+import { env as pub } from '$env/dynamic/public';
+import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+export const handle = bridgeHandle({ issuer: pub.PUBLIC_BRIDGE_ISSUER, appKey: env.BRIDGE_APP_KEY });
+```
+
+See [Your server](learning/server/server.md).
+
 ## What it gives you
 
 | Area | Pieces |
 |---|---|
-| Sign-in | `BridgeAuthRoutes` (sign-in, sign-up, verify-email, forgot-password, set-password, invite, workspaces, handoff), `SignInForm`, `SignUpForm`, `VerifyEmail`, `ForgotPassword`, `SetPassword`, `InviteLanding`, `WorkspaceChooser`, `SignOutButton`, `ProfileName` |
+| Sign-in | `BridgeAuthRoutes` (sign-in, sign-up, verify-email, forgot-password, set-password, invite, workspaces, handoff, profile, security, team), `ProfileMenu` (the top-right menu: Sign in and Sign up, or the person's menu with Profile, Security, Team, Subscription and Sign out), `SignInForm`, `SignUpForm`, `VerifyEmail`, `ForgotPassword`, `SetPassword`, `InviteLanding`, `WorkspaceChooser`, `SignOutButton`, `ProfileName` |
 | Gates | route `rules`, `FeatureFlag`, `useFlag`, `flag`, `requireFlag`, the paywall: all on flag results, never a role or the plan |
 | Billing | `BridgeBillingRoutes`, `PlanPicker`, `BillingPortalButton`, `SubscriptionStatus`, `BillingNotice`, `QuotaBanner`, `QuotaGate`, `Entitled`, `CheckoutNotice`, `UpgradeDialog`, `bridgeFetch` |
 | Team | `TeamPanel`, `MemberList`, `InviteDialog`, `InviteList`, `EditMemberDialog`, `WorkspaceForm`, `ProfileForm` |
 | State | `session`, `user`, `workspace`, `workspaces`, `me`, `flags`, `billing`, `plans`, `usage`, `liveStatus`, `getBridge()` |
-| Server | `@nebulr-group/bridge-svelte/server`: `bridgeHandle`, `requireActor`, `requireFlag`, `meter`, `flagsFor` |
+| Server | `@nebulr-group/bridge-svelte/server`: `bridgeHandle`, `require`, `requireFlag`, `meter`, `flagsFor` (`requireActor` is the deprecated older name of `require`) |
 | Hand-off | `HandoffSignIn`, `readHandoff`, `handoffSignIn`: a sign-in page for a command-line tool |
 
 All the guides: [learning/](learning/README.md).

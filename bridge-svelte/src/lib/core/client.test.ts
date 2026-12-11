@@ -14,6 +14,7 @@ import { session, signedIn, workspace, workspaces } from './stores.js';
 import { bridgeBootstrap } from '../bootstrap.js';
 import { bridgeFetch } from './fetch.js';
 import { closeUpgrade, upgradeRequest } from './upgrade.js';
+import { VERSION } from './version.js';
 
 const PASSWORD = 'correct horse battery';
 
@@ -277,5 +278,20 @@ describe('bridgeFetch and the upgrade dialog', () => {
 		});
 		await bridgeFetch(`${API}/other`);
 		expect(get(upgradeRequest)).toBeNull();
+	});
+});
+
+describe('the packages the page runs (TBP-868, TBP-1257)', () => {
+	// Bridge no longer takes a packages report: auth-core names bridge-svelte in Bridge-Client on every request with the
+	// person's token (auth-core 1.0.0-alpha.34).
+	it("names bridge-svelte, then auth-core, in Bridge-Client on every request with the person's token, and sends no report", async () => {
+		const { fake, client } = setup();
+		await client.ready;
+		await client.signIn.start({ email: 'alice@acme.test', password: PASSWORD });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const withToken = fake.requests.filter((each) => each.headers['authorization'] !== undefined);
+		expect(withToken.length).toBeGreaterThan(0);
+		for (const each of withToken) expect(each.headers['bridge-client']).toMatch(new RegExp(`^bridge-svelte/${VERSION.replace(/\./g, '\\.')} auth-core/\\S+$`));
+		expect(fake.requests.some((each) => each.path.endsWith('/packages-seen'))).toBe(false);
 	});
 });

@@ -1,6 +1,6 @@
 # Sign-in pages
 
-`<BridgeAuthRoutes />` in `src/routes/auth/[...bridge]/+page.svelte` serves every page a person signs in, signs up or recovers a password on. The plugin owns the list, so no page an email links to can be missing.
+`<BridgeAuthRoutes />` in `src/routes/auth/[...bridge]/+page.svelte` serves every page a person signs in, signs up or recovers a password on. The plugin owns the list, so no page an email links to can be missing: an app that signs people in on its own pages serves this one file, and nothing else, for Bridge's emails.
 
 | Page | What it does |
 |---|---|
@@ -14,6 +14,7 @@
 | `/auth/magic-link` | Where a sign-in link lands: signs the person in on the device that asked for it |
 | `/auth/passkey-setup` | Where a passkey setup link lands: makes a passkey on the device that asked for it, then signs the person in |
 | `/auth/handoff` | Hand-off mode only: signs in for a program on the person's machine |
+| `/auth/profile` | The signed-in person's own profile (`<MyProfile>`): their details, and Security settings with two-step verification, passkeys and changing (or setting) the password. Signed out, it signs them in first and comes back. An app with its own profile page keeps it (create `src/routes/auth/profile/+page.svelte`, or link to yours) |
 
 An unknown page under `/auth` gets your app's own 404.
 
@@ -29,6 +30,16 @@ An unknown page under `/auth` gets your app's own 404.
 ## Email links
 
 Bridge's emails link to your email-links address with the token in the fragment: `https://app.example.com/auth#bridge=verify-email&token=…`. The fragment never reaches a server log or a `Referer` header. `bridgeBootstrap` sends the browser to the matching page, and that page takes the token and clears it from the address bar.
+
+The page a link opens shows one button ("Confirm my email", "Sign in", "Set new password", "Accept invite"): nothing is used up until it is pressed, so a mail scanner that opens the link first spoils nothing. A link works once; a used or expired one says so, with a way to get a new one.
+
+**Where a link opens** is decided by your app's settings in Bridge, never by the plugin:
+
+- A sign-up, sign-in link or password reset started on one of your sites opens on that site's email-links address, so the person comes back where they started.
+- Every other email (an invite, a passkey setup link, a payment that failed, and the ones above when no site is known) opens on your app's first email-links address. With the "Your app" settings, that follows where your users sign in: on Bridge's pages, Bridge's sign-in page for your app; in your app, your email-links address, or your main address with its sign-in path when you listed none.
+- An admin's "copy reset link" in the dashboard opens on the same address, lasts one hour and is recorded in the app's log.
+
+So the one thing an app on its own pages must do is list `https://<your site>/auth` (where `[...bridge]` is mounted) as an email-links address. The pages each link opens: `verify-email` (sign-up), `magic-link` (sign-in link), `set-password` (password reset, and a paused or locked account), `passkey-setup`, `invite` (an invite or a new owner's welcome).
 
 ## Sign-in links
 
@@ -49,7 +60,7 @@ Switch passkeys on in your app's sign-in settings in Bridge, and list every page
 
 The sign-in form then shows "Sign in with a passkey", and its email field offers the person's passkeys in the browser's autofill list where the browser supports it, so one tap signs them in. The button stays for a phone (by QR code) or a security key. Every passkey asks for the person's fingerprint, face, PIN or screen lock, and works without typing an address. A person who typed their address first signs in only with that address's passkey.
 
-"Email me a link to set up a passkey" is the way to a first passkey, or back in after losing one: the link lands on `/auth/passkey-setup`, works once, for 24 hours, and only in the browser that asked for it. With `storage: 'memory'`, its one-time key alone waits in `localStorage`, as long as the link works.
+A person without a passkey signs in another way and is then offered one. The sign-in form has no link to set one up by email (since TBP-1054); an app that wants one can still ask for it headless (`passkeys.setupLink.request`, below): the link lands on `/auth/passkey-setup`, works once, for 24 hours, and only in the browser that asked for it. With `storage: 'memory'`, its one-time key alone waits in `localStorage`, as long as the link works.
 
 Signed in, `<PasskeyManager />` lists the person's passkeys (name, added, last used, whether it syncs to their other devices), adds one from this device and removes one. Adding or removing needs a recent sign-in; otherwise it asks the person to sign in again. The last way to sign in cannot be removed.
 
@@ -98,7 +109,133 @@ An invite's email lands on `/auth/invite`, which shows the workspace the invite 
 
 An invite that no longer works says why: revoked or expired (ask for a new one), or used already (sign in). An invite sent to another address says so and offers to sign out, and a member already is told so and goes on. Invites last 30 days, and sending one again stops the old link working. Invites are sent from the [team panel](../team/team.md).
 
+## The profile menu
+
+One line puts the usual top-right corner in your header:
+
+```svelte
+<script lang="ts">
+  import { ProfileMenu } from '@nebulr-group/bridge-svelte';
+</script>
+
+<header>
+  <a href="/">Acme</a>
+  <ProfileMenu />
+</header>
+```
+
+- **Signed out** it shows **Sign in** and **Sign up**.
+- **Signed in** it shows the person's initials and name. A click opens their name and email, then **Profile**, **Security**, **Team**, **Subscription** and **Sign out**.
+- **Team** shows only to people who may manage the team (the standard flag `bridge-team-manage`), **Subscription** only to people who may manage billing (`bridge-billing-manage`). Like every gate in Bridge these are flags: the menu never reads a role or the plan. An app with no billing has the billing flag off, so the row is not there.
+- **Two or more workspaces**: a row with the current workspace and **Switch** opens the list inside the menu; a click moves every tab to that workspace.
+- **On a phone** (below 480px) it shows the initials only and opens as a sheet from the bottom.
+- **The keyboard** works as in any menu: Enter, Space or the arrows open it, the arrows, Home and End move, Escape closes it and puts focus back on the button, Tab leaves. A click outside closes it.
+
+Each row opens the package's own page, so a bare `<ProfileMenu />` works with no setup: `/auth/profile`, `/auth/security` and `/auth/team` from `<BridgeAuthRoutes>`, `/subscription` from `<BridgeBillingRoutes>` (under your `auth.base` and `billing.base`). Sign out is `<SignOutButton>` (below).
+
+## Customise the profile menu
+
+![A customised profile menu: renamed rows, Security and Help centre as the app's own rows, purple through the tokens](https://raw.githubusercontent.com/thebridgedev/bridge-svelte/main/learning/sign-in/profile-menu-custom.png)
+
+The menu above is this code (the demo's `/custom/profile-menu`):
+
+```svelte
+<div class="acme-account">
+  <ProfileMenu
+    teamHref={false}
+    securityHref={null}
+    messages={{ 'profileMenu.profile': 'My account', 'profileMenu.subscription': 'Plan and invoices' }}
+  >
+    {#snippet items()}
+      <a href="/settings/security" role="menuitem" tabindex="-1" data-bridge-profile-menu-item>Security</a>
+      <a href="/help" role="menuitem" tabindex="-1" data-bridge-profile-menu-item>Help centre</a>
+    {/snippet}
+  </ProfileMenu>
+</div>
+
+<style>
+  .acme-account {
+    --bridge-primary: #7c3aed;
+    --bridge-card-radius: 4px;
+  }
+</style>
+```
+
+**Your own pages.** Give a row your own address and it opens that instead: `profileHref`, `securityHref`, `teamHref`, `subscriptionHref`, and signed out `signInHref`, `signUpHref`.
+
+```svelte
+<ProfileMenu profileHref="/settings/profile" subscriptionHref="/billing" />
+```
+
+**Hide a row.** `null` or `false` leaves it out:
+
+```svelte
+<ProfileMenu teamHref={false} subscriptionHref={false} />   <!-- Profile, Security, Sign out -->
+<ProfileMenu signUpHref={false} />                          <!-- signed out: Sign in only -->
+<ProfileMenu workspaces={false} />                          <!-- no workspace switch -->
+```
+
+Team and Subscription also follow their flags. To show them on another flag, name it: `teamFlag="team-admin"`, `subscriptionFlag="billing-view"`. Change who sees a row in Bridge (the flag's rule), not in the code.
+
+**Add your own rows.** The `items` snippet goes between the built-in rows and Sign out. Give each row `role="menuitem"`, `tabindex="-1"` and `data-bridge-profile-menu-item`, so it looks like the others and the arrow keys reach it. Gate a row the usual way, with a flag:
+
+```svelte
+<ProfileMenu>
+  {#snippet items()}
+    <a href="/settings/notifications" role="menuitem" tabindex="-1" data-bridge-profile-menu-item>Notifications</a>
+    <FeatureFlag key="reports">
+      <a href="/reports" role="menuitem" tabindex="-1" data-bridge-profile-menu-item>Reports</a>
+    </FeatureFlag>
+  {/snippet}
+</ProfileMenu>
+```
+
+**Put the rows in another order.** The built-in rows keep their order (Profile, Security, Team, Subscription). For another one, hide the rows you want to move and add them back in `items` where you want them, as the Security row in the example above.
+
+**Change the header.** The `header` snippet replaces the name and email at the top of the menu.
+
+**Change the words.** Every text is a message key, in 12 languages; set your own with `messages` on the menu, or once for the whole app in `bridgeBootstrap({ messages })`:
+
+| Key | English |
+|---|---|
+| `profileMenu.profile`, `profileMenu.security`, `profileMenu.team`, `profileMenu.subscription` | Profile, Security, Team, Subscription |
+| `profileMenu.signIn`, `profileMenu.signUp` | Sign in, Sign up |
+| `profileMenu.switch`, `profileMenu.switchWorkspace` | Switch, Switch workspace |
+| `profileMenu.open` | {name}, account menu (what a screen reader says on the button) |
+| `action.signOut` | Sign out |
+
+**Change the look.** The menu is drawn with the `--bridge-*` tokens, so it follows your [theme](../theming/theming.md): `--bridge-primary` (the initials), `--bridge-bg`, `--bridge-foreground`, `--bridge-border`, `--bridge-muted`, `--bridge-muted-bg` (hover), `--bridge-card-radius` and `--bridge-card-shadow` (the open menu), `--bridge-overlay` (behind the phone sheet). Set them on `:root`, or on a wrapper to change only the menu. A dark theme is the same tokens with dark values. For more, `class` and `style` go on the menu's root, and every part has a `data-bridge-profile-menu-*` attribute your CSS can target; CSS outside a layer always wins over Bridge's:
+
+```css
+[data-bridge-profile-avatar] { border-radius: 6px; }          /* square initials */
+[data-bridge-profile-menu-list] { min-width: 20rem; }
+```
+
+`sheet={false}` keeps the dropdown on a phone, `sheet={true}` always opens the sheet. `bind:open` opens or closes it from your code.
+
+**Build your own menu.** For something completely different, the menu is made of pieces you can use yourself:
+
+```svelte
+<script lang="ts">
+  import { me, workspace, workspaces, canManageBilling, SignOutButton, ProfileName } from '@nebulr-group/bridge-svelte';
+  const mayManageBilling = canManageBilling();
+</script>
+
+<details class="my-menu">
+  <summary><ProfileName /></summary>
+  <p>{$me.value?.email} · {$workspace?.name}</p>
+  {#if ($workspaces.value?.length ?? 0) > 1}<a href="/auth/workspaces">Switch workspace</a>{/if}
+  <a href="/auth/profile">Profile</a>
+  {#if $mayManageBilling}<a href="/subscription">Subscription</a>{/if}
+  <SignOutButton />
+</details>
+```
+
+`me` is the person (name, email), `workspace` the current workspace and `workspaces` all of theirs, `canManageBilling()` and `canManageTeam()` the standard flags, `<SignOutButton>` the sign-out (below), `<WorkspaceChooser>` the workspace list.
+
 ## Signing out and switching workspace
+
+`<ProfileMenu>` does both. To place them yourself:
 
 ```svelte
 <script lang="ts">
@@ -110,7 +247,17 @@ An invite that no longer works says why: revoked or expired (ask for a new one),
 <SignOutButton />
 ```
 
-Signing out ends the session here, in every open tab, and at Bridge. Switching workspace moves every tab to the new workspace; flag results, billing and the team panel follow.
+Signing out ends the session here, in every open tab, and at Bridge, so a copied token stops working. Then the person goes where you choose:
+
+```svelte
+<SignOutButton />                        <!-- where the app's settings on Bridge say, else the app's own sign-in page -->
+<SignOutButton redirectTo="/goodbye" />  <!-- another page of the app -->
+<SignOutButton silent />                 <!-- stay here: signed out, no page reload, show your own signed-out view -->
+```
+
+With nothing set, the person goes where the app's settings on Bridge say: the sign-out address listed among the app's addresses (an address with the "sign-out" use), or Bridge's sign-in page when the app's users sign in on Bridge's pages; otherwise the app's own sign-in page (`auth.afterSignOut`, `/auth/sign-in`). Changing it in the dashboard needs no change in the code.
+
+`redirectTo` is only ever a path on the page's own address, or an address on one of the app's browser origins as Bridge lists them (the addresses with the "browser-origin" use, read from Bridge: no list to keep in the code). Any other address is refused and the default is used, so a link can never sign somebody out and send them to another site. In your own code, `logout({ redirectTo, silent })` does the same; the `signed-out` event reaches everything that listens in every case. Switching workspace moves every tab to the new workspace; flag results, billing and the team panel follow.
 
 ## Using the forms on your own pages
 
@@ -126,7 +273,20 @@ Each page is also a component you can place anywhere: `SignInForm`, `SignUpForm`
 <SignInForm heading={null} />
 ```
 
-`SignInForm` goes to the page the person came from after signing in (else `auth.afterSignIn`), or calls `onSignIn` if you pass it. Every form takes `heading` (`null` for none), `headingSnippet`, `messages`, `class` and `style`. See [Theming](../theming/theming.md) for the four customisation rungs.
+`SignInForm` goes to the page the person came from after signing in (else `auth.afterSignIn`), or calls `onSignIn` if you pass it.
+
+**The password strength meter.** `SignUpForm`, `SetPassword` and `VerifyEmail` show how strong a new password is under the field. Leave it out with `passwordStrength={false}`, or for every form at once, and on Bridge's hosted page, switch "Password strength meter" off under Authentication → Security in the dashboard. It is also a component of its own, `PasswordStrength` (`password`, and optionally `rules`, `userInputs`), for your own form:
+
+```svelte
+<script lang="ts">
+  import { PasswordStrength } from '@nebulr-group/bridge-svelte';
+  let password = $state('');
+</script>
+
+<input type="password" bind:value={password} autocomplete="new-password" />
+<PasswordStrength {password} />
+```
+ Every form takes `heading` (`null` for none), `headingSnippet`, `messages`, `class` and `style`. See [Theming](../theming/theming.md) for the four customisation rungs.
 
 ## Your own sign-in screens
 
@@ -167,6 +327,10 @@ bridgeBootstrap({
 ```
 
 A form's own `messages` prop changes wording on that form only.
+
+## Social sign-in
+
+The forms show a button for each social provider your app switched on in Bridge (Google, Microsoft, Apple, GitHub, LinkedIn, Facebook). How to set up each one, step by step: [Social sign-in](../social-sign-in/social-sign-in.md).
 
 ## What comes later
 

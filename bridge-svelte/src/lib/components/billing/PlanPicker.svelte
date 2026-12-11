@@ -17,7 +17,8 @@
   import type { Plan, PlanChange, Price } from '@nebulr-group/bridge-auth-core';
   import { getBridge } from '../../core/client.js';
   import { canManageBilling } from '../../core/flags.js';
-  import { errorMessage, translator } from '../../core/i18n.js';
+  import { errorMessage, translator, type BridgeMessageKey } from '../../core/i18n.js';
+  import { keep, textParts } from '../../core/text-parts.js';
   import { billing, flagsStatus, plans } from '../../core/stores.js';
   import Alert from '../shared/Alert.svelte';
   import Spinner from '../shared/Spinner.svelte';
@@ -68,10 +69,22 @@
     ...rest
   }: Props = $props();
 
+  const t = translator();
   const canManage = canManageBilling();
 
   const INTERVAL_ORDER = ['day', 'week', 'month', 'year'];
-  const INTERVAL_LABELS: Record<string, string> = { day: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' };
+  const INTERVAL_LABELS: Record<string, BridgeMessageKey> = {
+    day: 'billing.interval.day',
+    week: 'billing.interval.week',
+    month: 'billing.interval.month',
+    year: 'billing.interval.year',
+  };
+  const NOT_AVAILABLE: Record<string, BridgeMessageKey> = {
+    day: 'billing.plans.notAvailable.day',
+    week: 'billing.plans.notAvailable.week',
+    month: 'billing.plans.notAvailable.month',
+    year: 'billing.plans.notAvailable.year',
+  };
 
   let picking = $state(false);
   let pickError = $state<string | null>(null);
@@ -86,8 +99,12 @@
   const facts = $derived($billing.value);
   const currentKey = $derived(facts?.plan?.key ?? null);
   const loading = $derived($plans.value === null && $plans.error === null);
-  const loadError = $derived($plans.value === null && $plans.error !== null ? errorMessage($plans.error, translator(), 'error.generic') : null);
-  const list = $derived(($plans.value ?? []).filter((p) => !p.archived || p.key === currentKey));
+  const loadError = $derived($plans.value === null && $plans.error !== null ? errorMessage($plans.error, t, 'error.generic') : null);
+  // The person who created this workspace had used the app's free plans or trials per person: no free plan and no trial.
+  const freeUsed = $derived(facts?.freeUsed === true);
+  const list = $derived(
+    ($plans.value ?? []).filter((p) => (!p.archived || p.key === currentKey) && (!freeUsed || p.key === currentKey || minAmount(p) > 0)),
+  );
   const flagsKnown = $derived($flagsStatus === 'ready' || $flagsStatus === 'error');
   // A change on its way, shown on the plan it is for, so it never rests on a message that goes away.
   const waiting = $derived(facts?.waiting ?? null);
@@ -116,11 +133,25 @@
   // Cheapest first, by each plan's cheapest price in any interval, so cards stay put on a tab switch.
   const sortedPlans = $derived([...list].sort((a, b) => minAmount(a) - minAmount(b)));
   const currentPlan = $derived(list.find((p) => p.key === currentKey) ?? null);
-  const currentPlanName = $derived(currentPlan?.name ?? facts?.plan?.name ?? 'your current plan');
+  const currentPlanName = $derived(currentPlan?.name ?? facts?.plan?.name ?? t('billing.plans.yourCurrentPlan'));
 
   function intervalLabel(interval: string): string {
-    return INTERVAL_LABELS[interval] ?? interval.charAt(0).toUpperCase() + interval.slice(1);
+    const key = INTERVAL_LABELS[interval];
+    return key === undefined ? interval.charAt(0).toUpperCase() + interval.slice(1) : t(key);
   }
+
+  /** "Not available monthly": a plan without a price in the selected interval. */
+  function notAvailable(interval: string): string {
+    const key = NOT_AVAILABLE[interval];
+    return key === undefined ? t('billing.plans.notAvailable', { interval: intervalLabel(interval).toLowerCase() }) : t(key);
+  }
+
+  /** "Switch from <current> to <new> (price).", with the two plan names in bold wherever the language puts them. */
+  const confirmParts = $derived(
+    confirmTarget
+      ? textParts(t('billing.plans.confirmBody', { ...keep(['current', 'plan']), price: formatPrice(confirmTarget.price) }), ['current', 'plan'])
+      : [],
+  );
 
   // The prices a card shows under the selected interval: one button each. A
   // free or interval-less price shows under every tab.
@@ -134,7 +165,7 @@
   }
 
   function changeNotice(plan: Plan, price: Price | undefined): string {
-    return `You're now on ${plan.name} (${formatPrice(price)}).`;
+    return t('billing.plans.changed', { plan: plan.name, price: formatPrice(price) });
   }
 
   function showSuccess(message: string): void {
@@ -182,7 +213,7 @@
     try {
       leaving = await choose(plan, price);
     } catch (error) {
-      pickError = errorMessage(error, translator(), 'error.generic');
+      pickError = errorMessage(error, t, 'error.generic');
     } finally {
       if (!leaving) picking = false;
     }
@@ -198,7 +229,7 @@
       leaving = await choose(plan, price);
       confirmTarget = null;
     } catch (error) {
-      confirmError = errorMessage(error, translator(), 'error.generic');
+      confirmError = errorMessage(error, t, 'error.generic');
     } finally {
       if (!leaving) confirmBusy = false;
     }
@@ -235,7 +266,7 @@
     <Alert variant="error">{loadError}</Alert>
     <div class="bridge-plan-empty" data-bridge-plan-empty>
       <button type="button" class="bridge-btn-primary" onclick={retryPlans} disabled={retrying}>
-        {retrying ? 'Loading…' : 'Try again'}
+        {retrying ? t('billing.loading') : t('billing.plans.retry')}
       </button>
     </div>
   {:else}
@@ -252,9 +283,7 @@
     {#if uiState === 'payment-failed'}
       <div data-bridge-plan-payment-failed class="bridge-plan-payment-failed">
         <Alert variant="error">
-          {$canManage
-            ? 'Your last payment failed. Please update your payment method to continue.'
-            : 'Your last payment failed. Ask the workspace owner to update the payment method.'}
+          {$canManage ? t('billing.plans.paymentFailed') : t('billing.plans.paymentFailedAskOwner')}
         </Alert>
         <BillingPortalButton class="bridge-plan-portal-btn" />
       </div>
@@ -265,12 +294,12 @@
         {@render emptyState()}
       {:else}
         <div class="bridge-plan-empty" data-bridge-plan-empty>
-          <p>No plans are available yet.</p>
+          <p>{t('billing.plans.empty')}</p>
         </div>
       {/if}
     {:else}
       {#snippet intervalTabs()}
-        <div class="bridge-plan-interval-tabs" data-bridge-plan-interval-tabs role="group" aria-label="Billing interval">
+        <div class="bridge-plan-interval-tabs" data-bridge-plan-interval-tabs role="group" aria-label={t('billing.plans.intervals')}>
           {#each availableIntervals as interval (interval)}
             <button
               type="button"
@@ -294,8 +323,11 @@
         {@render intervalTabs()}
       {/if}
 
+      {#if freeUsed && currentKey === null}
+        <p class="bridge-plan-manage-note" data-bridge-plan-free-used>{t('billing.plans.freeUsed')}</p>
+      {/if}
       {#if flagsKnown && !$canManage}
-        <p class="bridge-plan-manage-note" data-bridge-plan-manage-note>Ask the workspace owner to change the plan.</p>
+        <p class="bridge-plan-manage-note" data-bridge-plan-manage-note>{t('billing.plans.askOwner')}</p>
       {/if}
 
       <div class="bridge-plan-cards" data-bridge-plan-cards>
@@ -304,7 +336,7 @@
           {@const onPick = (price?: Price) => handlePick(plan, price)}
           {@const visiblePrices = pricesForInterval(plan)}
           {@const kind = pickKind(plan, currentPlan)}
-          {@const days = trialDays(plan)}
+          {@const days = freeUsed ? null : trialDays(plan)}
           {@const features = planFeatures(plan)}
           {@const isScheduled = waiting?.waitsFor === 'period_end' && waiting.plan === plan.key}
           {@const isUpgrading = waiting?.waitsFor === 'payment' && facts?.plan != null && waiting.plan === plan.key}
@@ -324,14 +356,14 @@
               class="bridge-plan-card"
             >
               {#if isCurrent}
-                <span class="bridge-plan-current-flag" data-bridge-plan-current-flag>Your plan</span>
+                <span class="bridge-plan-current-flag" data-bridge-plan-current-flag>{t('billing.plans.yourPlan')}</span>
               {:else if isScheduled}
-                <span class="bridge-plan-current-flag" data-bridge-plan-scheduled-flag>{startsAt ? `Starts ${startsAt}` : 'Starts next period'}</span>
+                <span class="bridge-plan-current-flag" data-bridge-plan-scheduled-flag>{startsAt ? t('billing.plans.starts', { date: startsAt }) : t('billing.plans.startsNextPeriod')}</span>
               {/if}
               <div class="bridge-plan-card-header">
                 <h3 class="bridge-plan-name">{plan.name}</h3>
                 {#if days !== null}
-                  <span class="bridge-plan-trial-badge">{days}-day trial</span>
+                  <span class="bridge-plan-trial-badge">{t('billing.plans.trialDays', { days })}</span>
                 {/if}
               </div>
 
@@ -342,7 +374,7 @@
                 </div>
               {:else if plan.free}
                 <div class="bridge-plan-price" data-bridge-plan-price>
-                  <span class="bridge-plan-price-amount">Free</span>
+                  <span class="bridge-plan-price-amount">{t('billing.free')}</span>
                 </div>
               {/if}
 
@@ -353,7 +385,7 @@
               {/if}
 
               {#if features.length > 0}
-                <ul class="bridge-plan-features" data-bridge-plan-features aria-label={`Included in ${plan.name}`}>
+                <ul class="bridge-plan-features" data-bridge-plan-features aria-label={t('billing.plans.included', { plan: plan.name })}>
                   {#each features as feature (feature.key)}
                     <li class="bridge-plan-feature" data-feature={feature.key}>
                       <svg class="bridge-plan-feature-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
@@ -368,17 +400,17 @@
               <div class="bridge-plan-prices">
                 {#each visiblePrices as price (`${price.interval ?? ''}:${price.currency}`)}
                   <button class={buttonClass} disabled={isCurrent || isScheduled || isUpgrading || picking || !$canManage} onclick={() => onPick(price)}>
-                    {isScheduled ? 'Scheduled' : isUpgrading ? 'Upgrading…' : pickLabel(kind, plan)}{#if visiblePrices.length > 1 && !isCurrent}{` · ${formatAmount(price.amount, price.currency)}`}{/if}
+                    {isScheduled ? t('billing.plans.scheduled') : isUpgrading ? t('billing.plans.upgrading') : pickLabel(kind, plan)}{#if visiblePrices.length > 1 && !isCurrent}{` · ${formatAmount(price.amount, price.currency)}`}{/if}
                   </button>
                 {/each}
 
                 {#if plan.prices.length === 0}
                   <button class={buttonClass} disabled={isCurrent || isScheduled || isUpgrading || picking || !$canManage} onclick={() => onPick()}>
-                    {isScheduled ? 'Scheduled' : isUpgrading ? 'Upgrading…' : pickLabel(kind, plan)}
+                    {isScheduled ? t('billing.plans.scheduled') : isUpgrading ? t('billing.plans.upgrading') : pickLabel(kind, plan)}
                   </button>
                 {:else if visiblePrices.length === 0}
                   <p class="bridge-plan-unavailable" data-bridge-plan-unavailable>
-                    Not available {intervalLabel(selectedInterval).toLowerCase()}
+                    {notAvailable(selectedInterval)}
                   </p>
                 {/if}
               </div>
@@ -403,21 +435,20 @@
       tabindex="-1"
     >
       <div class="bridge-plan-confirm">
-        <h3 id="bridge-plan-confirm-title" class="bridge-plan-confirm-title">Change plan?</h3>
+        <h3 id="bridge-plan-confirm-title" class="bridge-plan-confirm-title">{t('billing.plans.confirmTitle')}</h3>
         <p class="bridge-plan-confirm-body">
-          Switch from <strong>{currentPlanName}</strong> to
-          <strong>{confirmTarget.plan.name}</strong> ({formatPrice(confirmTarget.price)}).
+          {#each confirmParts as part}{#if 'text' in part}{part.text}{:else}<strong>{part.value === 'current' ? currentPlanName : confirmTarget.plan.name}</strong>{/if}{/each}
         </p>
-        <p class="bridge-plan-confirm-note">Any price difference shows on your next invoice.</p>
+        <p class="bridge-plan-confirm-note">{t('billing.plans.confirmNote')}</p>
         {#if confirmError}
           <Alert variant="error">{confirmError}</Alert>
         {/if}
         <div class="bridge-plan-confirm-actions">
           <button type="button" class="bridge-btn-secondary" disabled={confirmBusy} onclick={() => (confirmTarget = null)}>
-            Cancel
+            {t('billing.cancel')}
           </button>
           <button type="button" class="bridge-btn-primary" data-bridge-plan-confirm-btn disabled={confirmBusy} onclick={confirmPlanChange}>
-            {confirmBusy ? 'Switching…' : 'Confirm change'}
+            {confirmBusy ? t('billing.plans.switching') : t('billing.plans.confirmChange')}
           </button>
         </div>
       </div>

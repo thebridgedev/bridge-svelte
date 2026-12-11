@@ -17,7 +17,9 @@
 
 # The Bridge for SvelteKit
 
-`@nebulr-group/bridge-svelte` adds sign-in in your own pages, workspaces, flag-based route guards, plans and checkout, the team panel and live updates to a SvelteKit 2 + Svelte 5 app, with one `.env` line and three files.
+`@nebulr-group/bridge-svelte` adds sign-in in your own pages, workspaces, flag-based route guards, plans and checkout, the team panel and live updates to a SvelteKit 2 or 3 app, with Svelte 5, with one `.env` line and three files.
+
+**Supported versions:** SvelteKit 2 and 3, with Svelte 5 (peer ranges `@sveltejs/kit ^2.0.0 || ^3.0.0`, `svelte ^5.0.0`). Both are built and tested from the packed package before every publish.
 
 > **This is the 1.0 alpha**, built on `@nebulr-group/bridge-auth-core` 1.0 and the new Bridge API. It installs from the `alpha` tag; `latest` stays on 0.x until 1.0.0. It runs in the browser (`ssr = false`) and signs people in with email and password.
 
@@ -65,16 +67,47 @@ export const load = bridgeBootstrap({ rules: [{ match: '/', public: true }] });
 
 In your app's settings in Bridge, add your app's address as a browser address and `https://<your app>/auth` as its email-links address. See the [Quickstart](https://github.com/thebridgedev/bridge-svelte/blob/v1/learning/quickstart/quickstart.md).
 
+### On your server
+
+`bridgeHandle` in `src/hooks.server.ts` checks the token each call to your API carries. It needs your app's key (`bridge key create`), kept in the server's secrets as `BRIDGE_APP_KEY`, and throws as the server starts when the key is missing or empty.
+
+```ts
+// src/hooks.server.ts, SvelteKit 3
+import { BRIDGE_APP_KEY } from '$app/env/private';
+import { PUBLIC_BRIDGE_ISSUER } from '$app/env/public';
+import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDGE_APP_KEY });
+
+// src/env.ts, SvelteKit 3: a variable is read only once it is declared (`bridge app setup` writes this)
+import { defineEnvVars } from '@sveltejs/kit/env';
+export const variables = defineEnvVars({
+  PUBLIC_BRIDGE_ISSUER: { public: true },
+  BRIDGE_APP_KEY: { schema: (value) => value }, // read when the app starts, so a build needs no secret
+});
+```
+
+```ts
+// src/hooks.server.ts, SvelteKit 2 (unlike SvelteKit 3, no declaration needed)
+import { env } from '$env/dynamic/private';
+import { env as pub } from '$env/dynamic/public';
+import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+export const handle = bridgeHandle({ issuer: pub.PUBLIC_BRIDGE_ISSUER, appKey: env.BRIDGE_APP_KEY });
+```
+
+See [Your server](https://github.com/thebridgedev/bridge-svelte/blob/v1/learning/server/server.md).
+
 ## What it gives you
 
 | Area | Pieces |
 |---|---|
-| Sign-in | `BridgeAuthRoutes` (sign-in, sign-up, verify-email, forgot-password, set-password, invite, workspaces, handoff), `SignInForm`, `SignUpForm`, `VerifyEmail`, `ForgotPassword`, `SetPassword`, `InviteLanding`, `WorkspaceChooser`, `SignOutButton`, `ProfileName`, `RecheckDialog` with `withRecheck` and `confirmItIsYou` ("confirm it is you" instead of a sign-out) |
+| Sign-in | `BridgeAuthRoutes` (sign-in, sign-up, verify-email, forgot-password, set-password, invite, workspaces, handoff, profile, security, team), `ProfileMenu` (the top-right menu: Sign in and Sign up, or the person's menu with Profile, Security, Team, Subscription and Sign out), `SignInForm`, `SignUpForm`, `VerifyEmail`, `ForgotPassword`, `SetPassword`, `InviteLanding`, `WorkspaceChooser`, `SignOutButton`, `ProfileName`, `RecheckDialog` with `withRecheck` and `confirmItIsYou` ("confirm it is you" instead of a sign-out) |
+| Security settings | `PasskeyManager` (the person's passkeys), `ConnectedTools` (the AI assistants and command-line tools signed in to their account, each disconnected after a confirm; not shown by a server that does not list them) |
 | Gates | route `rules`, `FeatureFlag`, `useFlag`, `flag`, `requireFlag`, the paywall: all on flag results, never a role or the plan |
 | Billing | `BridgeBillingRoutes`, `PlanPicker`, `BillingPortalButton`, `SubscriptionStatus`, `BillingNotice`, `QuotaBanner`, `QuotaGate`, `Entitled`, `CheckoutNotice`, `UpgradeDialog`, `bridgeFetch` |
 | Team | `TeamPanel`, `MemberList`, `InviteDialog`, `InviteList`, `EditMemberDialog`, `WorkspaceForm`, `ProfileForm` |
 | State | `session`, `user`, `workspace`, `workspaces`, `me`, `flags`, `billing`, `plans`, `usage`, `liveStatus`, `getBridge()` |
-| Server | `@nebulr-group/bridge-svelte/server`: `bridgeHandle`, `requireActor`, `requireFlag`, `meter`, `flagsFor` |
+| Server | `@nebulr-group/bridge-svelte/server`: `bridgeHandle`, `require`, `requireFlag`, `meter`, `flagsFor` (`requireActor` is the deprecated older name of `require`) |
+| Passkeys in your own apps | `bridgeHandle` serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` for the iPhone and Android apps registered in Bridge's dashboard, so their passkeys work on your domain with nothing to host, wherever your app has no file of its own there. Run it on the site at your passkey domain; `passkeyFiles: false` leaves both paths to you |
 | Hand-off | `HandoffSignIn`, `readHandoff`, `handoffSignIn`: a sign-in page for a command-line tool |
 | Hosted mode | `hosted: {}` in the config: `/auth/sign-in` sends people to the page Bridge hosts for the app, and `/auth/callback` (`HostedCallback`) finishes the sign-in when they come back. Register the page's origin as a browser address and `https://<your app>/auth/callback` as a sign-in return |
 | Several sign-in pages | `linkAddress` in the config: which of the app's registered email-links addresses its emails link to |
@@ -83,4 +116,6 @@ All the guides: [the learning docs](https://github.com/thebridgedev/bridge-svelt
 
 ## License
 
-[MIT](https://github.com/thebridgedev/bridge-svelte/blob/main/LICENSE) © Nebulr. Built by [The Bridge](https://thebridge.dev/?utm_source=npm&utm_medium=readme&utm_campaign=bridge-svelte).
+[MIT](https://github.com/thebridgedev/bridge-svelte/blob/main/LICENSE) © Nebulr.
+
+The providers' logos on the sign-in buttons are their owners' artwork, used unchanged under each owner's brand rules; see [NOTICE](NOTICE). The passkey icon is a trademark of FIDO Alliance, Inc. Built by [The Bridge](https://thebridge.dev/?utm_source=npm&utm_medium=readme&utm_campaign=bridge-svelte).

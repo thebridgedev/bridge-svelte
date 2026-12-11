@@ -66,6 +66,11 @@ export function canManageBilling(): Readable<boolean> {
 	return derived([bridgeClient, flags], ([client]) => client !== null && client.flags.enabled(getConfig().flagKeys.billingManage));
 }
 
+/** Whether the person may read the workspace's activity (its audit log): the `auditRead` flag. */
+export function canReadActivity(): Readable<boolean> {
+	return derived([bridgeClient, flags], ([client]) => client !== null && client.flags.enabled(getConfig().flagKeys.auditRead));
+}
+
 /** Whether the person may manage the team: the `teamManage` flag. */
 export function canManageTeam(): Readable<boolean> {
 	return derived([bridgeClient, flags], ([client]) => client !== null && client.flags.enabled(getConfig().flagKeys.teamManage));

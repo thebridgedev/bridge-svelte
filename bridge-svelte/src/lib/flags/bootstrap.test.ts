@@ -46,6 +46,12 @@ function makeJwt(claims: Record<string, unknown>): string {
 // during the test; the rest is a safe stub. The store must be created INSIDE
 // the hoisted factory: bridge.ts derives from `tokenStore` at module-eval
 // time (during import), before any test-body binding would initialize.
+// `server` stands in for auth-core's server flag verdicts: null as on today's
+// bridge-api, a record as on Bridge 2027; `loaded` holds the `flags:loaded` listeners.
+const server = vi.hoisted(() => ({
+  verdicts: null as Record<string, { enabled: boolean; reason?: 'plan'; feature?: string }> | null,
+  loaded: new Set<() => void>(),
+}));
 vi.mock('../core/bridge-instance.js', async () => {
   const { writable } = await import('svelte/store');
   return {
@@ -56,6 +62,12 @@ vi.mock('../core/bridge-instance.js', async () => {
       getApiContext: () => ({ appId: 'app-1', accessToken: null }),
       refreshTokens: async () => {},
       usage: { report: () => {} },
+      getServerFeatureFlags: () => server.verdicts,
+      on: (event: string, cb: () => void) => {
+        if (event !== 'flags:loaded') return () => {};
+        server.loaded.add(cb);
+        return () => server.loaded.delete(cb);
+      },
     }),
   };
 });
@@ -108,6 +120,7 @@ vi.mock('@nebulr-group/bridge-auth-core', async (importOriginal) => {
 // Bootstrap swallows the resulting non-ok response, so a 500 is fine.
 beforeEach(() => {
   _tokenStore.set(null);
+  server.verdicts = null;
   vi.stubGlobal(
     'fetch',
     vi.fn(async () =>
@@ -123,7 +136,7 @@ beforeEach(() => {
 import { createBridgeFlags } from './bootstrap.js';
 import { AuthAttributeProvider, BillingAttributeProvider } from '@nebulr-group/bridge-auth-core';
 import { tokenStore as _mockedTokenStore } from '../core/bridge-instance.js';
-import { subscribeToFlagChanges } from './registry.js';
+import { subscribeToFlagChanges, evaluateFlag, setBridgeFlagsInstance } from './registry.js';
 import { prefetchFlagDefinitions, __resetFlagDefinitionsForTests } from '../core/flag-definitions.js';
 
 // The mocked writable, typed for test-side .set() pushes.
@@ -276,6 +289,89 @@ describe('createBridgeFlags — Phase 1 / US-13 auto-registration', () => {
     } finally {
       await bundle.stop();
       __resetFlagDefinitionsForTests();
+    }
+  });
+});
+
+// Bridge 2027's tokens carry no plan: the server resolves it. A plan rule
+// evaluated locally against the token's claims says no to a workspace that has
+// the plan, so on Bridge 2027 a flag read takes the server's verdict from the
+// signed-in bulk read. Against today's bridge-api nothing changes.
+describe('createBridgeFlags — the server decides on Bridge 2027', () => {
+  const planFlag = {
+    key: 'paid-menus',
+    state: 'on-with-rule',
+    valueType: 'boolean',
+    offValue: false,
+    onValue: true,
+    rule: {
+      branches: [{ conditions: [{ attribute: 'tenant.plan', operator: 'in', values: ['ENTERPRISE'] }], returnValue: true }],
+      otherwiseValue: false,
+      rolloutPct: 100,
+    },
+  } as Parameters<import('@nebulr-group/bridge-auth-core').BridgeFlags['hydrate']>[0][number];
+
+  const pv = (r: { passed: boolean; value: unknown }) => ({ passed: r.passed, value: r.value });
+
+  function bootstrapGlobal() {
+    const bundle = createBridgeFlags({ apiBaseUrl: 'http://test', apiKey: 'k', telemetry: { enabled: false } });
+    bundle.bridge.hydrate([planFlag]);
+    return bundle;
+  }
+
+  // flagStore, useFlag and <FeatureFlag> all read `evaluateFlag` and re-run on
+  // the change bus ('*' re-runs every reader). Their runes need Svelte's client
+  // runtime, which this node suite does not load (see index.test.ts).
+  it('Bridge 2027: flagStore\'s read follows the server verdict while the token has no plan claim', async () => {
+    const bundle = bootstrapGlobal();
+    const seen: unknown[] = [];
+    const off = subscribeToFlagChanges((key) => seen.push(key));
+    try {
+      _tokenStore.set({ accessToken: makeJwt({ sub: 'm1', mid: 'm1', tid: 'w1' }) });
+      // Before the server read lands: the local answer (no plan in the token).
+      expect(pv(evaluateFlag('paid-menus', false))).toEqual({ passed: false, value: false });
+
+      server.verdicts = { 'paid-menus': { enabled: true } };
+      seen.length = 0;
+      for (const cb of Array.from(server.loaded)) cb();
+      expect(seen).toContain('*');
+      expect(pv(evaluateFlag('paid-menus', false))).toEqual({ passed: true, value: true });
+
+      // The server's "off", with its reason, wins too.
+      server.verdicts = { 'paid-menus': { enabled: false, reason: 'plan', feature: 'paid-menus' } };
+      expect(evaluateFlag('paid-menus', false)).toEqual({ passed: false, value: false, reason: 'plan', feature: 'paid-menus' });
+    } finally {
+      off();
+      setBridgeFlagsInstance(undefined);
+      await bundle.stop();
+      expect(server.loaded.size).toBe(0);
+    }
+  });
+
+  it('per-call attributes, non-boolean reads and flags the server did not answer stay local', async () => {
+    const bundle = bootstrapGlobal();
+    try {
+      _tokenStore.set({ accessToken: makeJwt({ sub: 'm1', tid: 'w1' }) });
+      server.verdicts = { 'paid-menus': { enabled: true }, other: { enabled: true } };
+      expect(pv(evaluateFlag('paid-menus', false, { attributes: { 'tenant.plan': 'FREE' } }))).toEqual({ passed: false, value: false });
+      expect(pv(evaluateFlag('unknown', false))).toEqual({ passed: false, value: false });
+      expect(evaluateFlag('paid-menus', 'x').passed).toBe(false);
+    } finally {
+      setBridgeFlagsInstance(undefined);
+      await bundle.stop();
+    }
+  });
+
+  it("today's bridge-api (no server verdicts): the local evaluation against the token's claims, unchanged", async () => {
+    const bundle = bootstrapGlobal();
+    try {
+      _tokenStore.set({ accessToken: makeJwt({ sub: 'm1', tid: 'w1' }) });
+      expect(pv(evaluateFlag('paid-menus', false))).toEqual({ passed: false, value: false });
+      _tokenStore.set({ accessToken: makeJwt({ sub: 'm1', tid: 'w1', plan: 'ENTERPRISE' }) });
+      expect(pv(evaluateFlag('paid-menus', false))).toEqual({ passed: true, value: true });
+    } finally {
+      setBridgeFlagsInstance(undefined);
+      await bundle.stop();
     }
   });
 });

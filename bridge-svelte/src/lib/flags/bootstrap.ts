@@ -30,6 +30,7 @@ import {
   type AuthJwtClaims,
   BillingAttributeProvider,
   useBridge,
+  type FlagEvalResult,
 } from '@nebulr-group/bridge-auth-core';
 
 import { setBridgeFlagsInstance, notifyFlagChanged, notifyAllFlagsChanged } from './registry.js';
@@ -247,6 +248,29 @@ export function createBridgeFlags(config: CreateBridgeFlagsConfig = {}): BridgeF
     originalRemove(key);
     notifyFlagChanged(key, _BUMP_SENTINEL);
   };
+  // Bridge 2027 — its tokens carry no plan (the server resolves it), so a local
+  // evaluation of a plan rule against the token's claims says no to a workspace
+  // that has the plan. There a boolean flag read without per-call attributes
+  // takes the server's verdict from the signed-in bulk read the route guard
+  // already makes (auth-core `getServerFeatureFlags()`), refreshed whenever that
+  // read is. The local evaluation still runs, for telemetry and usage. Against
+  // today's bridge-api there are no server verdicts and nothing changes.
+  const originalFlag = bridge.flag.bind(bridge);
+  bridge.flag = (<T,>(key: string, defaultValue: T, context?: Parameters<BridgeFlags['flag']>[2]) => {
+    const local = originalFlag<T>(key, defaultValue, context);
+    if (context || typeof defaultValue !== 'boolean') return local;
+    const verdict = serverVerdictOf(key);
+    if (!verdict) return local;
+    return verdict.enabled
+      ? { passed: true, value: true as T }
+      : {
+          passed: false,
+          value: false as T,
+          ...(verdict.reason ? { reason: verdict.reason } : {}),
+          ...(verdict.feature ? { feature: verdict.feature } : {}),
+        };
+  }) as BridgeFlags['flag'];
+
   const originalHydrate = bridge.hydrate.bind(bridge);
   bridge.hydrate = (flags) => {
     originalHydrate(flags);
@@ -370,8 +394,18 @@ export function createBridgeFlags(config: CreateBridgeFlagsConfig = {}): BridgeF
     useBridge().entitlementsStore.subscribe(onBillingStoreChange),
   ];
 
+  // A new server read (page load, a route check after the cache was dropped)
+  // may change the verdicts: re-render every reader.
+  let unsubscribeServerFlags: () => void = () => {};
+  try {
+    unsubscribeServerFlags = getBridgeAuth().on('flags:loaded', () => notifyAllFlagsChanged()) ?? (() => {});
+  } catch {
+    // No BridgeAuth (standalone harness) or an older auth-core: local evaluation only.
+  }
+
   const stop = async (): Promise<void> => {
     unsubscribeAuth();
+    unsubscribeServerFlags();
     for (const off of unsubscribeBilling) off();
     unsubscribeOpen();
     evaluationCounter?.stop();
@@ -389,6 +423,19 @@ export function createBridgeFlags(config: CreateBridgeFlagsConfig = {}): BridgeF
 }
 
 // ── helpers ─────────────────────────────────────────────────────────────────
+
+type ServerVerdict = { enabled: boolean; reason?: FlagEvalResult<unknown>['reason']; feature?: string };
+
+/** The server's verdict for `key` on Bridge 2027, or undefined (today's bridge-api, signed out, unknown flag). */
+function serverVerdictOf(key: string): ServerVerdict | undefined {
+  try {
+    const auth = getBridgeAuth() as { getServerFeatureFlags?: () => Record<string, ServerVerdict> | null };
+    const verdicts = typeof auth.getServerFeatureFlags === 'function' ? auth.getServerFeatureFlags() : null;
+    return verdicts && Object.prototype.hasOwnProperty.call(verdicts, key) ? verdicts[key] : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const _BUMP_SENTINEL = Symbol('bridge.flags.bump');
 

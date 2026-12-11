@@ -12,7 +12,11 @@ import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
 import { rules } from '$lib/rules';
 
 const issuer = publicEnv.PUBLIC_BRIDGE_ISSUER;
-const session = publicEnv.PUBLIC_DEMO_SESSION === 'true' ? { secret: env.BRIDGE_SESSION_SECRET ?? '' } : undefined;
+// PUBLIC_DEMO_SESSION_BASE moves the session routes (default /auth/session), for an app whose registered return is
+// another path (/auth makes it /auth/callback).
+const base = publicEnv.PUBLIC_DEMO_SESSION_BASE;
+const session =
+	publicEnv.PUBLIC_DEMO_SESSION === 'true' ? { secret: env.BRIDGE_SESSION_SECRET ?? '', ...(base ? { base } : {}) } : undefined;
 
 export const handle: Handle = issuer
 	? bridgeHandle({ issuer, appKey: env.BRIDGE_APP_KEY, ...(session === undefined ? {} : { session, rules }) })

@@ -15,5 +15,7 @@ export const load = bridgeBootstrap({
 	// PUBLIC_DEMO_STORAGE=memory keeps the session in the page's memory only: nothing in the browser's storage.
 	storage: env.PUBLIC_DEMO_STORAGE === 'memory' ? 'memory' : 'local',
 	// PUBLIC_DEMO_HOSTED=true signs people in on the page Bridge hosts for the app, and back at /auth/callback.
-	...(env.PUBLIC_DEMO_HOSTED === 'true' ? { hosted: {} } : {})
+	...(env.PUBLIC_DEMO_HOSTED === 'true' ? { hosted: {} } : {}),
+	// The page asks the server for its tokens where hooks.server.ts put the session routes.
+	...(env.PUBLIC_DEMO_SESSION_BASE ? { serverSession: env.PUBLIC_DEMO_SESSION_BASE } : {})
 });

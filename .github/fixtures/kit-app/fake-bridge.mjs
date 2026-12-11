@@ -5,7 +5,9 @@ import { createFakeIssuer } from '@nebulr-group/bridge-auth-core/testing';
 
 const port = Number(process.env.FAKE_BRIDGE_PORT ?? 4799);
 const origin = `http://localhost:${port}`;
-const issuer = createFakeIssuer({ origin, appId: 'app-test' });
+// The app's server signs people in with a sign-in request (the server sign-in session, TBP-1318): its return is listed.
+const app = `http://127.0.0.1:${process.env.APP_PORT ?? 4173}`;
+const issuer = createFakeIssuer({ origin, appId: 'app-test', returns: [`${app}/auth/session/callback`] });
 
 createServer(async (req, res) => {
 	const cors = {

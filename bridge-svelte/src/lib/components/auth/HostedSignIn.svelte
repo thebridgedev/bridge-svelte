@@ -7,7 +7,8 @@
   import type { Snippet } from 'svelte';
   import { onDestroy, onMount } from 'svelte';
   import { page } from '$app/state';
-  import { readReturnTo, stashReturnTo } from '@nebulr-group/bridge-auth-core';
+  import { BridgeError, readReturnTo, stashReturnTo } from '@nebulr-group/bridge-auth-core';
+  import { hostedPageOn, startServerSignIn } from '../../core/server-sign-in.js';
   import { getBridge, peekConfig } from '../../core/client.js';
   import { leaveFor } from '../../core/leave.js';
   import type { BridgeMessages } from '../../core/config.js';
@@ -35,6 +36,14 @@
 
   onMount(async () => {
     try {
+      // Server session mode (TBP-1318): the app's server starts the sign-in on Bridge's page and finishes it at its callback.
+      if (config?.serverSession) {
+        const started = await startServerSignIn(config.serverSession, readReturnTo(page.url.href, config.returnToParam) ?? config.afterSignIn);
+        const to = hostedPageOn(started, form);
+        if (to === null) throw new BridgeError('misconfigured', 'Bridge lists no hosted sign-in page for this app.');
+        stopLeaving = leaveFor(to);
+        return;
+      }
       const hosted = config?.hosted ?? {};
       const redirectUri = given ?? hosted.redirectUri ?? new URL(`${config?.authBase ?? '/auth'}/callback`, location.origin).toString();
       // Where to go once signed in survives the trip to Bridge's page, in this tab.

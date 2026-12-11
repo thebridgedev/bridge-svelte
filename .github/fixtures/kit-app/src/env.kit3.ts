@@ -3,5 +3,6 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 
 export const variables = defineEnvVars({
-	BRIDGE_APP_KEY: { schema: (value) => value }
+	BRIDGE_APP_KEY: { schema: (value) => value },
+	BRIDGE_SESSION_SECRET: { schema: (value) => value }
 });

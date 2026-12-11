@@ -74,7 +74,7 @@ describe('the sign-in page', () => {
 		expect(routes).toContain("t('phone.off')");
 		expect(routes).toContain('hostedPhoneFirst');
 		// Bridge's hosted page signs in for other apps' requests: it never offers it.
-		expect(routes).toContain('config?.signInRequests ? null : undefined');
+		expect(routes).toContain('config?.signInRequests || config?.serverSession ? null : undefined');
 	});
 
 	it('has its words in every language', () => {

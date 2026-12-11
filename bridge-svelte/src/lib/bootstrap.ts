@@ -3,19 +3,27 @@
  * Bridge client, sends email links to their pages, and guards every
  * navigation.
  *
+ * An app that renders pages on the server (`ssr` on, SvelteKit's default) runs the server sign-in session
+ * (TBP-1318): `bridgeHandle({ session: { secret } })` in hooks.server.ts, and the root `+layout.server.ts` passes the
+ * session state (never a token) to this load:
+ *
  * ```ts
+ * // src/routes/+layout.server.ts
+ * export const load = ({ locals }) => ({ session: locals.bridge.session });
+ *
  * // src/routes/+layout.ts
-import { bridgeBootstrap } from '@nebulr-group/bridge-svelte';
- * export const ssr = false;
+ * import { bridgeBootstrap } from '@nebulr-group/bridge-svelte';
  * export const load = bridgeBootstrap({ rules: [{ match: '/', public: true }] });
  * ```
+ *
+ * An app with `export const ssr = false` in its root +layout.ts needs neither: the page holds the session itself.
  */
 import { error, redirect } from '@sveltejs/kit';
 // SvelteKit 3 names this module `$app/env/public` and keeps `$env/dynamic/public` working (it warns), without types for it.
 // @ts-ignore -- typed on SvelteKit 2, untyped on 3
 import { env } from '$env/dynamic/public';
 import { signInPageHeld as leakOfferHeld } from './core/sign-in-hold.js';
-import { readEmailLink, readReturnTo, type Bridge } from '@nebulr-group/bridge-auth-core';
+import { readEmailLink, readReturnTo, type Bridge, type SessionState } from '@nebulr-group/bridge-auth-core';
 import { get } from 'svelte/store';
 import { startClient } from './core/client.js';
 import { resolveConfig, type BridgeConfig, type ResolvedConfig } from './core/config.js';
@@ -25,8 +33,16 @@ import { authPageAt, isCatchAll, isUnder, pageForLink, parseBillingPage, ROUTE_P
 
 /** What the root layout's load gives every page. */
 export interface BridgeLayoutData {
-	/** The page's Bridge client. */
+	/**
+	 * The page's Bridge client. It runs in the browser: while a page renders on the server, any use of it throws, and
+	 * `session` says who is signed in.
+	 */
 	readonly bridge: Bridge;
+	/**
+	 * In server session mode, who is signed in as the server read it from the verified token (never a token): what a
+	 * page renders on the server. Absent when the page holds the session itself.
+	 */
+	readonly session?: SessionState;
 }
 
 /** The parts of a SvelteKit load event bridgeBootstrap reads. */
@@ -34,8 +50,33 @@ export interface BridgeLoadEvent {
 	readonly url: URL;
 	readonly params: Partial<Record<string, string>>;
 	readonly route: { readonly id: string | null };
+	/** What the root `+layout.server.ts` gave: `session` in server session mode. */
+	readonly data?: Readonly<Record<string, unknown>> | null;
 	depends(...deps: `${string}:${string}`[]): void;
 }
+
+/** Why a page cannot render on the server here, and the two fixes (TBP-1318). */
+const NO_SERVER_SESSION =
+	'[bridge] This page renders on the server (ssr is on), so the server signs people in: an app with ssr on now needs a ' +
+	"session secret. In hooks.server.ts pass session: { secret: [your session secret] } to bridgeHandle (the app's own " +
+	'secret, at least 32 characters, kept in the server\'s secrets, separate from the app key), and in the root ' +
+	'+layout.server.ts return { session: locals.bridge.session }. Or add `export const ssr = false` to the root +layout.ts ' +
+	'to keep the session in the page.';
+
+/** The session state the server passed, if it did: the server runs the sign-in session. */
+function serverStateOf(data: BridgeLoadEvent['data']): SessionState | null {
+	const state = data?.['session'] as SessionState | null | undefined;
+	return state !== null && typeof state === 'object' && typeof state.status === 'string' ? state : null;
+}
+
+/** Stands in for the page's client while a page renders on the server, where there is none: any use says so. */
+const SERVER_RENDER_CLIENT = new Proxy({} as Bridge, {
+	get(_target, key) {
+		// Looked at by tooling (`await`, inspection, serialisation): nothing there.
+		if (typeof key === 'symbol' || key === 'then' || key === 'toJSON') return undefined;
+		throw new Error(`[bridge] The page's Bridge client runs in the browser (bridge.${key} was read while the page rendered on the server). On the server, read who is signed in from data.session, or event.locals.bridge in a server load.`);
+	},
+});
 
 /** Load dependencies `<BridgeBootstrap>` invalidates, so the guard runs again. */
 export const SESSION_DEPENDENCY = 'bridge:session';
@@ -123,14 +164,21 @@ async function guard(client: Bridge, config: ResolvedConfig, url: URL): Promise<
  */
 export function bridgeBootstrap(options: BridgeConfig = {}) {
 	return async function load(event: BridgeLoadEvent): Promise<BridgeLayoutData> {
+		const serverState = serverStateOf(event.data);
+		// What the root +layout.server.ts gave goes on to the page with Bridge's own.
+		const given = event.data ?? {};
 		if (typeof window === 'undefined') {
-			throw new Error('[bridge] bridgeBootstrap runs in the browser. Add `export const ssr = false` to your root +layout.ts.');
+			// A page rendered on the server: only in server session mode, where the hook has already decided the page by the
+			// rules (bridgeHandle) and says who is signed in. The client starts in the browser.
+			if (serverState === null) throw new Error(NO_SERVER_SESSION);
+			return { ...given, bridge: SERVER_RENDER_CLIENT, session: serverState };
 		}
 		event.depends(SESSION_DEPENDENCY, FLAGS_DEPENDENCY);
 		// Bridge inherits the app's font; only a page still in the browser's default serif gets a system stack. Checked on
 		// every navigation, so a stylesheet that arrives later takes it away again.
 		fallBackFromBrowserFont();
-		const config = resolveConfig(options, env.PUBLIC_BRIDGE_ISSUER);
+		// Server session mode is the default once the server says it runs one (Q5).
+		const config = resolveConfig(options.serverSession === undefined && serverState !== null ? { ...options, serverSession: true } : options, env.PUBLIC_BRIDGE_ISSUER);
 		const client = startClient(config);
 		const { url } = event;
 		// Matched as the router resolves the route: decoded, without a trailing slash.
@@ -168,7 +216,7 @@ export function bridgeBootstrap(options: BridgeConfig = {}) {
 				error(403, 'Forbidden');
 			// eslint-disable-next-line no-fallthrough
 			case 'allow':
-				return { bridge: client };
+				return { ...given, bridge: client, ...(serverState === null ? {} : { session: serverState }) };
 		}
 	};
 }

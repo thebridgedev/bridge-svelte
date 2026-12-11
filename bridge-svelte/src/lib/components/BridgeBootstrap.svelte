@@ -14,7 +14,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { onDestroy } from 'svelte';
-  import { afterNavigate, goto, invalidate } from '$app/navigation';
+  import { afterNavigate, goto, invalidate, invalidateAll } from '$app/navigation';
   import { withReturnTo } from '@nebulr-group/bridge-auth-core';
   import { authPageAt } from '../core/routes.js';
   import { navigating } from '$app/state';
@@ -45,14 +45,22 @@
   // An invalidation is a navigation to the current address, and a later navigation replaces one under way: a sign-in's
   // own `goto` would be lost to the flag results that arrive just after it. So the guard waits for a navigation to end.
   const waiting = new Set<string>();
+  /**
+   * Runs the guard again. In server session mode a change of session (a sign-out, a workspace switch) loads the server's
+   * data again too: the hook decides the page by the rules and gives the layout the new session state.
+   */
+  function rerun(dependency: string) {
+    if (dependency === SESSION_DEPENDENCY && $bridgeConfig?.serverSession) void invalidateAll();
+    else void invalidate(dependency);
+  }
   function guardAgain(dependency: string) {
     if (navigating.to !== null) waiting.add(dependency);
-    else void invalidate(dependency);
+    else rerun(dependency);
   }
   afterNavigate(() => {
     const due = [...waiting];
     waiting.clear();
-    for (const dependency of due) void invalidate(dependency);
+    for (const dependency of due) rerun(dependency);
   });
 
   let stops: (() => void)[] = [];

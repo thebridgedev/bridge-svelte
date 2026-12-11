@@ -31,7 +31,8 @@
   import Spinner from '../shared/Spinner.svelte';
   import { peekConfig } from '../../core/client.js';
   import type { BridgeMessages } from '../../core/config.js';
-  import { translator } from '../../core/i18n.js';
+  import { errorMessage, translator } from '../../core/i18n.js';
+  import { useServerSignIn } from '../../core/server-sign-in.js';
   import { parseAuthPage, ROUTE_PARAM, type AuthPage } from '../../core/routes.js';
   import { me, session, signedIn } from '../../core/stores.js';
   import MyProfile from '../profile/MyProfile.svelte';
@@ -83,7 +84,7 @@
    * How the app shows "Sign in with your phone" (TBP-1216), null when it has it off; undefined while asked. A page that signs
    * in for other apps' requests (Bridge's hosted page) never offers it: the code would sign in this page, not the app.
    */
-  let phone = $state<PhoneSignIn | null | undefined>(config?.signInRequests ? null : undefined);
+  let phone = $state<PhoneSignIn | null | undefined>(config?.signInRequests || config?.serverSession ? null : undefined);
   let tvLike = $state(false);
   let usesEmail = $state(emailChosen());
   onMount(() => {
@@ -92,7 +93,8 @@
     getBridge()
       .signIn.options()
       .then((found) => {
-        phone = phoneSignInOf(found);
+        // In server session mode the phone's code would sign in this page, not the app's server: not offered.
+        phone = config?.serverSession ? null : phoneSignInOf(found);
         if (!asks) return;
         const place = signInPlaceOf(found);
         if (place !== null) hostedReturn = new URL(place.returnPath, location.origin).toString();
@@ -125,6 +127,24 @@
     void goto(withReturnTo(`${authBase}/sign-in`, `${page.url.pathname}${page.url.search}`, config?.returnToParam), { replaceState: true });
   });
 
+  /**
+   * Server session mode (TBP-1318): the app's server starts the sign-in, and the forms sign in on its request, so a
+   * finished sign-in goes to the server's callback with the code. 'ready' once the request is in use; a message when it
+   * could not start.
+   */
+  const serverBase = config?.serverSession ?? null;
+  let serverRequest = $state<'starting' | 'ready' | { failed: string }>(serverBase === null ? 'ready' : 'starting');
+  // Not reactive: the effect runs again as the page settles, and one page view starts one sign-in, not one per run.
+  let serverStarted = false;
+  $effect(() => {
+    if (serverBase === null || serverRequest !== 'starting' || (current !== 'sign-in' && current !== 'sign-up') || onHosted !== false || config?.hosted) return;
+    if (serverStarted) return;
+    serverStarted = true;
+    useServerSignIn(getBridge(), serverBase, readReturnTo(page.url.href, config?.returnToParam) ?? config?.afterSignIn ?? '/')
+      .then(() => (serverRequest = 'ready'))
+      .catch((error: unknown) => (serverRequest = { failed: errorMessage(error, t, 'error.unavailable') }));
+  });
+
   function afterSwitch() {
     void goto(readReturnTo(page.url.href, config?.returnToParam) ?? config?.afterSignIn ?? '/', { invalidateAll: true });
   }
@@ -152,6 +172,14 @@
     <HostedSignIn headingSnippet={pageHeading} {messages} />
   {:else if (p === 'sign-in' || p === 'sign-up') && onHosted}
     <HostedSignIn headingSnippet={pageHeading} {messages} page={p} redirectUri={hostedReturn} />
+  {:else if (p === 'sign-in' || p === 'sign-up') && serverRequest !== 'ready'}
+    {#if serverRequest === 'starting'}
+      <div class="bridge-auth-settling" data-bridge-auth-settling><Spinner size={24} /></div>
+    {:else}
+      <AuthFormWrapper heading={t('login.heading')} headingSnippet={pageHeading} data-bridge-server-sign-in="failed">
+        <Alert variant="error">{serverRequest.failed}</Alert>
+      </AuthFormWrapper>
+    {/if}
   {:else if p === 'sign-in'}
     <SignInForm headingSnippet={pageHeading} {messages} />
   {:else if p === 'callback'}

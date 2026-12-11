@@ -98,6 +98,14 @@ export interface BridgeConfig {
 	/** Hints flag rules may read, such as a country or a page. Who the person is always comes from their token. */
 	readonly hints?: Readonly<Record<string, Hint>>;
 	/**
+	 * Server session mode (TBP-1318): the app's server holds the session (`bridgeHandle({ session })` in
+	 * `hooks.server.ts`), and this page takes only 5-minute access tokens from it. Sign-in starts on the server, the
+	 * forms sign in on its request (or Bridge's hosted page does), and nothing is kept in the browser's storage. `true`
+	 * for the routes at `/auth/session`, or the path the server's `session.base` names. `storage` does not apply.
+	 * @default true when the root `+layout.server.ts` passes `session` (an app that renders pages on the server), else false
+	 */
+	readonly serverSession?: boolean | string;
+	/**
 	 * The flags the plugin's own screens gate on. Bridge keeps four standard
 	 * flags for every app; name your own here to use those instead.
 	 */
@@ -197,6 +205,8 @@ export interface ResolvedConfig {
 	readonly signInRequests: boolean;
 	readonly linkAddress: string | undefined;
 	readonly hosted: { readonly redirectUri?: string; readonly linkAddress?: string } | null;
+	/** Where the server's session routes are, in server session mode; null when the page holds the session itself. */
+	readonly serverSession: string | null;
 }
 
 /** A path without a trailing slash, `''` for the root. */
@@ -233,6 +243,13 @@ export function checkIssuer(issuer: string | undefined): string {
 	}
 	// Passed on exactly as given: the issuer's metadata must name the same string.
 	return issuer.trim();
+}
+
+function serverSessionOf(value: BridgeConfig['serverSession']): string | null {
+	if (value === undefined || value === false) return null;
+	if (value === true) return '/auth/session';
+	if (typeof value !== 'string') throw new Error(`[bridge] serverSession is true, or the path of the server's session routes such as /auth/session; got "${String(value)}".`);
+	return base(value, '/auth/session');
 }
 
 function storageOf(value: BridgeConfig['storage']): 'local' | 'memory' {
@@ -273,5 +290,6 @@ export function resolveConfig(config: BridgeConfig, envIssuer: string | undefine
 		signInRequests: config.handoff?.requests === true,
 		linkAddress: config.linkAddress,
 		hosted: config.hosted ?? null,
+		serverSession: serverSessionOf(config.serverSession),
 	};
 }

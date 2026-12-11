@@ -1,13 +1,23 @@
 // The app's server checks the token each API call carries, through Bridge.
 // BRIDGE_APP_KEY (the app's own key, server-side only) is needed to check tokens and count usage: bridgeHandle refuses
 // to start without it. On SvelteKit 3 it must be declared in src/env.ts (scripts/test-kit.sh writes one).
+//
+// With PUBLIC_DEMO_SESSION=true the demo renders pages on the server and runs the server sign-in session: the server
+// signs people in itself and keeps the session in cookies the page cannot read. BRIDGE_SESSION_SECRET is the app's own
+// secret that seals them (at least 32 characters, separate from the app key); without it bridgeHandle refuses to start.
 import { env } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
 import type { Handle } from '@sveltejs/kit';
 import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+import { rules } from '$lib/rules';
 
 const issuer = publicEnv.PUBLIC_BRIDGE_ISSUER;
+// PUBLIC_DEMO_SESSION_BASE moves the session routes (default /auth/session), for an app whose registered return is
+// another path (/auth makes it /auth/callback).
+const base = publicEnv.PUBLIC_DEMO_SESSION_BASE;
+const session =
+	publicEnv.PUBLIC_DEMO_SESSION === 'true' ? { secret: env.BRIDGE_SESSION_SECRET ?? '', ...(base ? { base } : {}) } : undefined;
 
 export const handle: Handle = issuer
-	? bridgeHandle({ issuer, appKey: env.BRIDGE_APP_KEY })
+	? bridgeHandle({ issuer, appKey: env.BRIDGE_APP_KEY, ...(session === undefined ? {} : { session, rules }) })
 	: ({ event, resolve }) => resolve(event);

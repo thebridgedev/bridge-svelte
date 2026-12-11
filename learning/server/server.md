@@ -1,6 +1,6 @@
 # Your server
 
-`@nebulr-group/bridge-svelte/server` checks the token each call to your API carries, reads flag results for the caller, and counts usage. Import it only from `hooks.server.ts`, `+server.ts` and `+page.server.ts`: it refuses to load in a browser, so your app key never reaches a page.
+`@nebulr-group/bridge-svelte/server` checks the token each call to your API carries, reads flag results for the caller, counts usage, and, for pages rendered on the server, runs the sign-in session. Import it only from `hooks.server.ts`, `+server.ts` and `+page.server.ts`: it refuses to load in a browser, so your app key never reaches a page.
 
 ## Checking tokens
 
@@ -59,10 +59,73 @@ export {};
 - A request carrying a Bridge credential (a bearer token your issuer issued, or a Bridge key in `x-api-key`) is checked before any route runs. A bad or ended one is answered 401. While Bridge cannot be checked, the answer is 503, never yes.
 - Any other `Authorization` header is yours: basic auth in front of a staging site, or a webhook's own bearer secret, goes on unchecked with `actor: null`.
 - Routes with credentials of their own can be left out entirely: `bridgeHandle({ issuer, skip: (event) => event.url.pathname.startsWith('/api/cron') })`.
-- Checks follow your app's revocation list, so a session that ended or a member who was removed is refused within seconds, not when the token expires. Writes (`POST`, `PUT`, `PATCH`, `DELETE`) are checked against a list at most 30 seconds old.
+- Checks follow your app's revocation list, so a session that ended or a member who was removed is refused within seconds, not when the token expires. The server polls the list every 5 seconds (every 60 seconds after a minute with no requests) and refreshes a list more than 10 seconds old before it checks, so the refusal comes within about 10 seconds. While Bridge cannot be reached, writes (`POST`, `PUT`, `PATCH`, `DELETE`) are refused once the list is more than 90 seconds behind, and other calls once it is more than 5 minutes behind (503, never yes).
 - A request with no credential goes on with `actor: null`.
 
 Call your API from the browser with `bridgeFetch`, which adds the person's token. See [Billing](../billing/billing.md) for what it does with a plan-limit refusal.
+
+## Pages rendered on the server: the sign-in session
+
+SvelteKit renders pages on the server unless the root `+layout.ts` says `export const ssr = false`. An app that keeps `ssr` on runs the **server sign-in session** (TBP-1318): the server signs the person in itself and keeps the session in two cookies the page cannot read, so load functions, `+page.server.ts` and the very first page after sign-in know who is signed in. **An app with `ssr` on needs a session secret**: without one, `bridgeHandle` refuses to start, and a page rendered on the server says how to fix it.
+
+The session secret is your app's own, separate from the app key: at least 32 characters (32 random bytes, base64, is a good one), kept in the server's secrets. It seals the cookies; changing the app key signs nobody out. Pass a list to rotate it: the first seals, every one opens, so put a new one first and drop the old one after 30 days.
+
+```ts
+// src/hooks.server.ts (SvelteKit 3; declare BRIDGE_SESSION_SECRET in src/env.ts as BRIDGE_APP_KEY is)
+import { BRIDGE_APP_KEY, BRIDGE_SESSION_SECRET } from '$app/env/private';
+import { PUBLIC_BRIDGE_ISSUER } from '$app/env/public';
+import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+import { rules } from '$lib/rules';
+
+export const handle = bridgeHandle({
+  issuer: PUBLIC_BRIDGE_ISSUER,
+  appKey: BRIDGE_APP_KEY,
+  session: { secret: [BRIDGE_SESSION_SECRET] },
+  rules, // the same rules as bridgeBootstrap's
+});
+```
+
+On SvelteKit 2 (unlike SvelteKit 3, no declaration), read both from `$env/dynamic/private` as above.
+
+```ts
+// src/lib/rules.ts: one list for the server and the page
+import type { RouteRule } from '@nebulr-group/bridge-svelte';
+export const rules: RouteRule[] = [{ match: '/', public: true }];
+
+// src/routes/+layout.server.ts: who is signed in, never a token
+export const load = ({ locals }) => ({ session: locals.bridge.session });
+
+// src/routes/+layout.ts: no `ssr = false`
+import { bridgeBootstrap } from '@nebulr-group/bridge-svelte';
+import { rules } from '$lib/rules';
+export const load = bridgeBootstrap({ rules });
+```
+
+Register `https://<your app>/auth/session/callback` as a sign-in return of your app (on `http://localhost` any port works for an app in Development mode).
+
+What `bridgeHandle` does then, on every request:
+
+- It answers the session routes under `/auth/session` (`start`, `callback`, `token`, `workspace`, `sign-out`). Your sign-in pages (`BridgeAuthRoutes`) start each sign-in there, and your forms or Bridge's hosted page sign in on the server's request. The page never holds a refresh token and never trades a code.
+- It opens the session: renews the access token when it has less than a minute left (the refresh token is replaced each time), checks it like any bearer (signature, expiry, your revocation list) and writes the cookies on the response. A session ended anywhere, or a member removed, is refused within seconds and its cookies are cleared.
+- It puts the access token on the request as an ordinary bearer, so `require(event)`, `flagsFor(event)` and `meter` work exactly as for a bearer. A request that brings its own `Authorization` or `x-api-key` is checked as before: its credential wins over the cookies.
+- It decides each page before it loads, by `rules` and `defaultAccess` (the same keys and first-match order as `bridgeBootstrap`): a signed-out visitor to a protected page is sent to `/auth/sign-in` with the page to come back to, and never gets its HTML or data. A client-side navigation asks the server only for pages with a server load (`+page.server.ts`, `+layout.server.ts`), so the server decides those the same way; a navigation to a page without one is left to the page's own guard (`bridgeBootstrap`'s rules), as without the session. A page whose flag is off goes to its rule's `redirectTo`. The paywall stays with the page, which reads the workspace's billing facts first. API routes are not redirected: they decide with `require(event)`.
+- It refuses a write that is known only by the cookies (`POST`, `PUT`, `PATCH`, `DELETE` without `Authorization` or `x-api-key`) unless it comes from your own origin: `403 cross-site`.
+
+`event.locals.bridge.session` is who is signed in, read from the verified token: `{ status: 'signed-in', user: { id, email, emailVerified }, workspace: { id, standing } }`, or `{ status: 'signed-out', reason }` (`never-signed-in`, or `session-ended` when the cookies were refused). It is `null` without `session`. Pass it to the page, never a token: a token is never part of rendered output.
+
+```ts
+// src/routes/account/+page.server.ts
+import { require } from '@nebulr-group/bridge-svelte/server';
+export const load = async (event) => {
+  const caller = await require(event); // the hook already sent a signed-out visitor to sign in
+  const session = event.locals.bridge.session;
+  return { email: session?.status === 'signed-in' ? session.user.email : null, workspace: caller.workspaceId };
+};
+```
+
+In the browser, `bridgeBootstrap` sees the session state and switches the page's client to server session mode on its own (`serverSession`, which you can also set: `true`, or the path of your server's `session.base`). The page takes 5-minute access tokens from `/auth/session/token` for Bridge's components and Live, keeps nothing in `localStorage`, and signs out through the server. While a page renders on the server, `data.session` says who is signed in; the page's client (`data.bridge`, `getBridge()`) starts in the browser, so Bridge's components fill in once the page has started there. "Sign in with your phone" is not offered in session mode.
+
+On `http://localhost` the cookies are `bridge-rt-<h>` and `bridge-at-<h>` without `Secure`; anywhere else they are `__Host-bridge-rt-<h>` and `__Host-bridge-at-<h>`, and plain `http` refuses to start a session. Behind a proxy that hides your public address, pass `session: { secret, origin: 'https://app.example.com' }`.
 
 ## Protecting a route and counting usage
 

@@ -21,7 +21,7 @@
 
 **Supported versions:** SvelteKit 2 and 3, with Svelte 5 (peer ranges `@sveltejs/kit ^2.0.0 || ^3.0.0`, `svelte ^5.0.0`). Both are built and tested from the packed package before every publish.
 
-> **This is the 1.0 alpha**, built on `@nebulr-group/bridge-auth-core` 1.0 and the new Bridge API. It installs from the `alpha` tag; `latest` stays on 0.x until 1.0.0. It runs in the browser (`ssr = false`) and signs people in with email and password.
+> **This is the 1.0 alpha**, built on `@nebulr-group/bridge-auth-core` 1.0 and the new Bridge API. It installs from the `alpha` tag; `latest` stays on 0.x until 1.0.0. It runs in the browser (`ssr = false`), or renders pages on the server with the server sign-in session (SvelteKit's default `ssr`: **an app with `ssr` on now needs a session secret**, see below).
 
 **[The Bridge](https://thebridge.dev/?utm_source=github&utm_medium=readme&utm_campaign=bridge-svelte)** is a hosted backend for SaaS apps: sign-in, multi-tenant workspaces, Stripe subscriptions with plan limits, and feature flags, managed from one dashboard.
 
@@ -44,6 +44,8 @@ import { bridgeBootstrap } from '@nebulr-group/bridge-svelte';
 export const ssr = false;
 export const load = bridgeBootstrap({ rules: [{ match: '/', public: true }] });
 ```
+
+This app renders in the browser (`ssr = false`). To render pages on the server, drop that line and run the [server sign-in session](#pages-rendered-on-the-server).
 
 ```svelte
 <!-- src/routes/+layout.svelte -->
@@ -95,6 +97,20 @@ export const handle = bridgeHandle({ issuer: pub.PUBLIC_BRIDGE_ISSUER, appKey: e
 ```
 
 See [Your server](learning/server/server.md).
+
+### Pages rendered on the server
+
+With `ssr` on (SvelteKit's default), the server signs people in itself (TBP-1318): the session lives in two cookies the page cannot read, so load functions and the first page after sign-in know who is signed in, and a signed-out visitor never gets a protected page's HTML. **An app with `ssr` on now needs a session secret**: your app's own, at least 32 characters, separate from the app key (`BRIDGE_SESSION_SECRET` below). Without it `bridgeHandle` refuses to start (never while SvelteKit builds).
+
+```ts
+// src/hooks.server.ts (SvelteKit 3: declare BRIDGE_SESSION_SECRET in src/env.ts as BRIDGE_APP_KEY is)
+export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDGE_APP_KEY, session: { secret: [BRIDGE_SESSION_SECRET] }, rules });
+
+// src/routes/+layout.server.ts: who is signed in (never a token), for bridgeBootstrap
+export const load = ({ locals }) => ({ session: locals.bridge.session });
+```
+
+`rules` are the same as `bridgeBootstrap`'s (share one list). Register `https://<your app>/auth/session/callback` as a sign-in return. Load functions read `event.locals.bridge.session`; `require(event)` and `flagsFor(event)` work as before. See [Your server](learning/server/server.md#pages-rendered-on-the-server-the-sign-in-session).
 
 ## What it gives you
 

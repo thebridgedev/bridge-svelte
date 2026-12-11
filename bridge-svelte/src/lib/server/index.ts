@@ -105,8 +105,11 @@ export interface BridgeLocals {
 
 export interface BridgeHandleOptions extends BridgeServerOptions {
 	/**
-	 * Check writes strictly: refuse unless the revocation list is at most 30
-	 * seconds behind. @default true for POST, PUT, PATCH and DELETE
+	 * Check writes strictly. The server polls the app's revocation list every 5 seconds (every 60 seconds after a minute
+	 * with no requests), and a check first refreshes a list more than 10 seconds old, so an ended session or a removed
+	 * member is refused within about 10 seconds. While Bridge cannot be reached, a strict check refuses (503) once the
+	 * list is more than 90 seconds behind; any other check, once it is more than 5 minutes behind (auth-core's defaults:
+	 * `revocationIntervalMs`, `strictLagMs`, `maxLagMs`). @default true for POST, PUT, PATCH and DELETE
 	 */
 	readonly strictWrites?: boolean;
 	/**

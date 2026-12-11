@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.37 (was 1.0.0-alpha.36): the server sign-in session (TBP-1320).
+
+### Added
+
+- **Pages rendered on the server know who is signed in: the server sign-in session (TBP-1318).** `bridgeHandle({ issuer, appKey, session: { secret }, rules, defaultAccess })` answers the session routes under `/auth/session` (`start`, `callback`, `token`, `workspace`, `sign-out`), opens the session on every request (renewing the access token, checking it against the revocation list, writing the two HttpOnly cookies through `event.cookies`), puts the access token on the request as an ordinary bearer, and decides each page load (and each client-side navigation's data request) by the same route rules as `bridgeBootstrap` before it loads: a signed-out visitor never gets a protected page's HTML or data. `event.locals.bridge.session` is who is signed in, read from the verified token, never a token; pass it from the root `+layout.server.ts` (`({ locals }) => ({ session: locals.bridge.session })`). `require(event)`, `flagsFor(event)` and `meter` are unchanged, and a request's own bearer or key still wins over the cookies. A write known only by the cookies from another origin is refused `403 cross-site`.
+- `bridgeBootstrap({ serverSession })`: the page takes 5-minute access tokens from the app's server (`true`, or the server's `session.base`). On by default once the root `+layout.server.ts` passes the session state. In session mode the sign-in and sign-up pages start each sign-in on the server and sign in on its request (the app's own forms, or Bridge's hosted page); "Sign in with your phone" is not offered there.
+- Refusals from `bridgeHandle` carry `code` and `message` (`revoked`, `expired`, …), as auth-core's and bridge-nestjs's do.
+
+### Changed
+
+- **An app with `ssr` on now needs a session secret (Q5).** Session mode is the default for an app that renders pages on the server: `bridgeBootstrap` no longer asks for `export const ssr = false`; a page rendered on the server needs `session: { secret }` in `bridgeHandle` and the session state from `+layout.server.ts`, and says so when they are missing. Without the secret, `bridgeHandle` refuses to start (never while SvelteKit builds). An app with `ssr = false` is unchanged. The secret is the app's own (at least 32 characters, separate from the app key, a list to rotate it). Register `https://<your app>/auth/session/callback` as a sign-in return.
+- `BridgeBootstrap` loads the server's data again after a sign-out or a workspace switch in session mode, so the server decides the page again.
+
 ## [1.0.0-alpha.44] - 2026-12-11
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.36 (was 1.0.0-alpha.34).

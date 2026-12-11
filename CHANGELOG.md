@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.44] - 2026-12-11
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.36 (was 1.0.0-alpha.34).
+
+### Fixed
+
+- **A workspace key keeps working on the server after its workspace or the app changes plan (TBP-1321, from auth-core).** After a plan change, `require(event)` and the key check in `bridgeHandle` refused that workspace's keys for good with `401 revoked` ("Access to the workspace changed; a new credential is needed."), while Bridge accepted the same key. auth-core 1.0.0-alpha.36 no longer applies billing cutoffs to a key Bridge checks live. A revoked key, a personal key whose maker lost access, and every key of a suspended or deleted workspace are still refused; a person's token is still refused after a plan change until it is renewed. No change in this package's code. auth-core 1.0.0-alpha.35 (management client `packages`, `bridgeClientFetch`) comes along; this package does not use either.
+
 ## [1.0.0-alpha.43] - 2026-12-10
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.34 (unchanged).

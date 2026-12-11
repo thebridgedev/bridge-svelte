@@ -36,4 +36,21 @@ test.describe('@TBP-741 the app from the packed package', () => {
 		// 500 here means bridgeHandle refused to start: the key did not reach it (on SvelteKit 3, src/env.ts).
 		expect(response.status()).toBe(401);
 	});
+
+	test('@TBP-1318 the server session: a protected page is refused before any HTML, a public one renders on the server', async ({ request, browser }) => {
+		// In session mode the hook decides the page by the rules before it loads.
+		const page = await request.get('/account', { maxRedirects: 0, headers: { accept: 'text/html' } });
+		expect(page.status()).toBe(307);
+		expect(page.headers()['location']).toBe('/auth/sign-in?redirectUri=%2Faccount');
+		// Rendered on the server with the session state (JavaScript off: nothing runs in the browser).
+		const plain = await browser.newContext({ javaScriptEnabled: false });
+		const tab = await plain.newPage();
+		await tab.goto('/server-page');
+		await expect(tab.getByTestId('server-page')).toHaveText('Rendered on the server: signed-out');
+		await plain.close();
+		// The page starts sign-in on the app's server: the start route answers a request for the forms.
+		const start = await request.post('/auth/session/start', { data: { returnTo: '/account' }, headers: { origin: new URL(test.info().project.use.baseURL ?? 'http://127.0.0.1:4173').origin } });
+		expect(start.status()).toBe(200);
+		expect(typeof (await start.json()).request).toBe('string');
+	});
 });

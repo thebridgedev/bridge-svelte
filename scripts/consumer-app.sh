@@ -61,8 +61,8 @@ npm install --no-audit --no-fund --save-dev "${DEPS[@]}"
 npm install --no-audit --no-fund "$PACKED" ${BRIDGE_AUTH_CORE:+"@nebulr-group/bridge-auth-core@$BRIDGE_AUTH_CORE"}
 node -e 'const k=require("@sveltejs/kit/package.json").version; if (!k.startsWith(process.argv[1] + ".")) { console.error(`expected SvelteKit ${process.argv[1]}, got ${k}`); process.exit(1); } console.log(`SvelteKit ${k}`)' "$KIT"
 
-echo "==> SvelteKit $KIT: build (without the app key: a build needs no secret)"
-env -u BRIDGE_APP_KEY npm run build
+echo "==> SvelteKit $KIT: build (without the app key or the session secret: a build needs no secret)"
+env -u BRIDGE_APP_KEY -u BRIDGE_SESSION_SECRET npm run build
 
 # TBP-1288: without the app key, bridgeHandle refuses to start with its own error instead of refusing every token.
 echo "==> SvelteKit $KIT: without BRIDGE_APP_KEY the server refuses to start"
@@ -76,8 +76,23 @@ if ! grep -q 'bridgeHandle has no app key' no-key.log; then
   echo "the app stopped without BRIDGE_APP_KEY, but not with bridgeHandle's no-app-key error" >&2; tail -20 no-key.log >&2; exit 1
 fi
 
-# A test key, not a secret: the fake Bridge serves no revocation list, and the smoke test sends no token.
+# TBP-1318: the app renders pages on the server, so it runs the server sign-in session; without its session secret the
+# server refuses to start, with auth-core's own message.
+echo "==> SvelteKit $KIT: without BRIDGE_SESSION_SECRET the server refuses to start"
+env -u BRIDGE_SESSION_SECRET BRIDGE_APP_KEY=consumer-app-test-key ./node_modules/.bin/vite preview > no-secret.log 2>&1 & nosecret=$!; pids+=($nosecret)
+for _ in $(seq 1 120); do kill -0 "$nosecret" 2>/dev/null || break; sleep 0.5; done
+if kill -0 "$nosecret" 2>/dev/null; then
+  kill "$nosecret" 2>/dev/null || true
+  echo "the app started without BRIDGE_SESSION_SECRET; bridgeHandle should refuse to" >&2; tail -20 no-secret.log >&2; exit 1
+fi
+if ! grep -q 'session mode needs a secret' no-secret.log; then
+  echo "the app stopped without BRIDGE_SESSION_SECRET, but not with the no-secret error" >&2; tail -20 no-secret.log >&2; exit 1
+fi
+
+# A test key and a test session secret, not secrets: the fake Bridge serves no revocation list, and the smoke test
+# signs nobody in.
 export BRIDGE_APP_KEY=consumer-app-test-key
+export BRIDGE_SESSION_SECRET=consumer-app-test-session-secret-0123456789
 
 echo "==> SvelteKit $KIT: start the app and the fake Bridge"
 node fake-bridge.mjs & pids+=($!)

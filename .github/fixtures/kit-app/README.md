@@ -5,7 +5,9 @@ does, and is built, started and smoke-tested on SvelteKit 2 and 3 before every p
 `.github/workflows/consumer-app.yml`). It talks to a fake Bridge (`fake-bridge.mjs`, auth-core's own test issuer served
 over HTTP), so it needs no stage app and no secret.
 
-- `+layout.ts`: `bridgeBootstrap` with one public page; everything else needs a sign-in.
+- `+layout.ts`: `bridgeBootstrap` with the rules in `lib/rules.ts` (two public pages; everything else needs a sign-in).
+  Pages render on the server, so the app runs the server sign-in session (TBP-1318): `+layout.server.ts` passes the
+  session state, and `server-page` is rendered on the server with it.
 - `auth/[...bridge]`: `BridgeAuthRoutes`.
 - `account`: a protected page with `ProfileName`, `SignOutButton` and `FeatureFlag`.
 - `hooks.server.ts` and `api/caller`: `bridgeHandle` with the app key, and an endpoint that `require`s a caller. On
@@ -13,6 +15,9 @@ over HTTP), so it needs no stage app and no secret.
   (`hooks.server.kit3.ts`); the script swaps both in.
 - `smoke/smoke.spec.ts`: the sign-in page renders its form; the protected page sends a signed-out visitor to sign-in;
   the API answers a call with no token 401, so the server started with its key.
+- `hooks.server.ts` also passes `session: { secret: BRIDGE_SESSION_SECRET }` and the rules; the smoke test checks that a
+  protected page is refused before any HTML, that `server-page` renders with JavaScript off, and that sign-in starts on
+  the server. The script also checks that the app refuses to start without `BRIDGE_SESSION_SECRET`.
 - The script also starts the app once without `BRIDGE_APP_KEY` and checks that `bridgeHandle` refuses to start with its
   `[bridge] bridgeHandle has no app key` error (TBP-1288).
 

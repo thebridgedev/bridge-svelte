@@ -62,7 +62,7 @@ export function startClient(config: ResolvedConfig, extra?: Partial<BridgeOption
 	const previous = get(configStore);
 	setAppCopy(config.locale, config.messages);
 	configStore.set(config);
-	if (current !== null && previous?.issuer === config.issuer && previous.storage === config.storage) return current;
+	if (current !== null && previous?.issuer === config.issuer && previous.storage === config.storage && previous.serverSession === config.serverSession) return current;
 	current?.destroy();
 	const client = createBridge({
 		issuer: config.issuer,
@@ -77,6 +77,8 @@ export function startClient(config: ResolvedConfig, extra?: Partial<BridgeOption
 		// Memory: the refresh token and the visitor id stay in this page. A sign-up's verifier waits in localStorage
 		// for its email link, which opens in a new tab, for the link's 15 minutes at most, and is removed once used.
 		...(config.storage === 'memory' ? { storage: memoryStorage(), signUpStorage: localStorageAdapter() } : {}),
+		// Server session mode: the app's server holds the session; this page takes 5-minute access tokens from it.
+		...(config.serverSession === null ? {} : { serverSession: config.serverSession }),
 		...(config.linkAddress === undefined ? {} : { linkAddress: config.linkAddress }),
 		// A payer comes back from checkout and the billing portal to the subscription page, which confirms the payment there.
 		billingReturn: () => (typeof location === 'undefined' ? undefined : `${location.origin}${config.billingBase}`),

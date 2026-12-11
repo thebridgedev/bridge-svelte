@@ -134,8 +134,12 @@
    */
   const serverBase = config?.serverSession ?? null;
   let serverRequest = $state<'starting' | 'ready' | { failed: string }>(serverBase === null ? 'ready' : 'starting');
+  // Not reactive: the effect runs again as the page settles, and one page view starts one sign-in, not one per run.
+  let serverStarted = false;
   $effect(() => {
     if (serverBase === null || serverRequest !== 'starting' || (current !== 'sign-in' && current !== 'sign-up') || onHosted !== false || config?.hosted) return;
+    if (serverStarted) return;
+    serverStarted = true;
     useServerSignIn(getBridge(), serverBase, readReturnTo(page.url.href, config?.returnToParam) ?? config?.afterSignIn ?? '/')
       .then(() => (serverRequest = 'ready'))
       .catch((error: unknown) => (serverRequest = { failed: errorMessage(error, t, 'error.unavailable') }));

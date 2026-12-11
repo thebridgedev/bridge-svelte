@@ -61,7 +61,7 @@
 		"@sveltejs/kit": "^2.0.0 || ^3.0.0"
 	},
 	"dependencies": {
-		"@nebulr-group/bridge-auth-core": "1.0.0-alpha.36",
+		"@nebulr-group/bridge-auth-core": "1.0.0-alpha.37",
 		"@zxcvbn-ts/core": "3.0.4",
 		"@zxcvbn-ts/language-common": "3.0.4",
 		"country-flag-icons": "^1.6.20",

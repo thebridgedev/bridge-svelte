@@ -48,20 +48,24 @@
 // in dev) without types for it, as bootstrap.ts does with `$env/dynamic/public`.
 // @ts-ignore -- typed on SvelteKit 2, untyped on 3
 import { building } from '$app/environment';
-import { error, json, type RequestEvent } from '@sveltejs/kit';
+import { error, json, redirect, type RequestEvent } from '@sveltejs/kit';
+import type { SessionState } from '@nebulr-group/bridge-auth-core';
 import {
+	BridgeRefusal,
 	createBridgeServer,
 	FlagSet,
 	type Actor,
 	type BridgeServer,
 	type BridgeServerOptions,
 	type Hint,
+	type ServerSessionOptions,
 } from '@nebulr-group/bridge-auth-core/server';
 import { readCredentials } from '@nebulr-group/bridge-auth-core/verifier';
-import type { FlagRequirement } from '../core/config.js';
+import type { FlagRequirement, RouteRule } from '../core/config.js';
 import { VERSION } from '../core/version.js';
 import { deprecated } from './deprecated.js';
 import { isPasskeyFileRequest, passkeyFileServer, type PasskeyFileServer, type PasskeyFilesAnswer } from './passkey-files.js';
+import { decidePage, pageLoadOf, pageNeedsFlags, pageRules, sessionStateOf, writeCookies, type CookieWriter } from './session.js';
 
 export type { Actor, BridgeServerOptions };
 export { FlagSet };
@@ -90,6 +94,13 @@ export interface BridgeLocals {
 	meter(metric: string, quantity?: number, options?: { readonly id?: string; readonly workspace?: string }): void;
 	/** The server client, for anything else. */
 	readonly server: BridgeServer;
+	/**
+	 * Who is signed in, for load functions, read from the verified token (never a token): `signed-in` with the user and
+	 * workspace, or `signed-out` with why. Null when `bridgeHandle` runs without `session`. Pass it to the page from the
+	 * root `+layout.server.ts` (`({ locals }) => ({ session: locals.bridge.session })`), which is how `bridgeBootstrap`
+	 * knows the server signs people in.
+	 */
+	readonly session: SessionState | null;
 }
 
 export interface BridgeHandleOptions extends BridgeServerOptions {
@@ -117,13 +128,52 @@ export interface BridgeHandleOptions extends BridgeServerOptions {
 	 * @default true
 	 */
 	readonly passkeyFiles?: boolean;
+	/**
+	 * The server sign-in session (TBP-1318), for an app that renders pages on the server (`ssr` on, SvelteKit's default):
+	 * the server signs the person in itself and keeps the session in two cookies the page cannot read, so load functions
+	 * and the first page after sign-in know who is signed in. `secret` is the app's own list of secrets that seal the
+	 * cookies (at least one, each at least 32 characters, separate from the app key; the first seals, every one opens).
+	 * `bridgeHandle` then answers the session routes under `base` (`/auth/session`), opens the session on every request,
+	 * writes the cookies, puts `event.locals.bridge.session` on the request and sends page loads where `rules` say.
+	 * Without a secret it refuses to start (never while SvelteKit builds). Leave it out only for an app with
+	 * `ssr = false`, whose page holds the session itself.
+	 */
+	readonly session?: ServerSessionOptions;
+	/**
+	 * In session mode, the page rules the server applies before a page loads: the same rules, keys and first-match order
+	 * as `bridgeBootstrap({ rules })` (D1), so a signed-out visitor never gets a protected page's HTML or data. Share one
+	 * array between both. API routes are not affected: they decide with `require(event)`.
+	 */
+	readonly rules?: readonly RouteRule[];
+	/** In session mode, whether a page no rule matches needs a signed-in person, as in `bridgeBootstrap`. @default 'protected' */
+	readonly defaultAccess?: 'protected' | 'public';
 }
 
 const servers = new Map<string, { server: BridgeServer; fetch: unknown }>();
 
+/** The request's headers with the session's access token as its bearer. */
+function withAuthorization(headers: Headers, authorization: string): Headers {
+	const copy = new Headers(headers);
+	copy.set('authorization', authorization);
+	return copy;
+}
+
+/** A response with the session's Set-Cookie lines added (copied first when its headers cannot change). */
+function withCookieLines(response: Response, lines: readonly string[]): Response {
+	if (lines.length === 0) return response;
+	let out = response;
+	try {
+		for (const line of lines) out.headers.append('set-cookie', line);
+	} catch {
+		out = new Response(response.body, response);
+		for (const line of lines) out.headers.append('set-cookie', line);
+	}
+	return out;
+}
+
 /** One server client per issuer and key, for the life of the process. */
 function serverFor(options: BridgeServerOptions): BridgeServer {
-	const id = `${options.issuer}|${options.appKey ?? ''}`;
+	const id = `${options.issuer}|${options.appKey ?? ''}|${options.session === undefined ? '' : JSON.stringify(options.session)}`;
 	const known = servers.get(id);
 	let server = known !== undefined && known.fetch === options.fetch ? known.server : undefined;
 	if (server === undefined) {
@@ -189,11 +239,21 @@ function carriesBridgeCredential(request: Request, issuer: string): boolean {
 	return readCredentials(request.headers).some((credential) => credential.type === 'key' || issuerOf(credential.value) === issuer);
 }
 
-function refusal(status: number, detail: string): Response {
+function refusal(status: number, detail: string, code?: string | null): Response {
 	const headers: Record<string, string> = { 'content-type': 'application/problem+json' };
 	if (status === 401) headers['www-authenticate'] = 'Bearer';
 	if (status === 503) headers['retry-after'] = '5';
-	return json({ type: 'about:blank', title: status === 401 ? 'Unauthorized' : 'Service Unavailable', status, detail }, { status, headers });
+	// `code` and `message` as auth-core's and bridge-nestjs's refusals carry them (`revoked`, `expired`, ...).
+	return json({ type: 'about:blank', title: status === 401 ? 'Unauthorized' : 'Service Unavailable', status, detail, message: detail, ...(code ? { code } : {}) }, { status, headers });
+}
+
+/** The client's address, which sign-in starts are limited by; none where the adapter cannot tell (prerendering). */
+function addressOf(event: RequestEvent): string | undefined {
+	try {
+		return event.getClientAddress();
+	} catch {
+		return undefined;
+	}
 }
 
 /** Why `bridgeHandle` will not start without the app key, and the fix for each SvelteKit major (TBP-1288). */
@@ -219,25 +279,70 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 	// Without the app key the revocation list cannot be read and every token would be refused: say so when the app starts,
 	// not as a 401 on each call. Skipped while SvelteKit builds (prerendering loads the hooks without the server's secrets).
 	if (!building && (typeof options.appKey !== 'string' || options.appKey.trim() === '')) throw new Error(NO_APP_KEY);
-	const { strictWrites = true, skip, passkeyFiles = true, ...serverOptions } = options;
+	const { strictWrites = true, skip, passkeyFiles = true, rules, defaultAccess, ...given } = options;
+	// While SvelteKit builds, the server's secrets are not there: no session is made (and none is refused).
+	const { session: sessionOptions, ...withoutSession } = given;
+	const serverOptions: BridgeServerOptions = building || sessionOptions === undefined ? withoutSession : given;
 	const server = serverFor(serverOptions);
+	const sessionOn = serverOptions.session !== undefined;
+	const pages = sessionOn ? pageRules(rules, defaultAccess, options.issuer) : null;
 	const files = passkeyFiles ? passkeyFilesOf(server) : null;
 	const handle: Handle = async ({ event, resolve }) => {
 		let actor: Actor | null = null;
 		// Read for the workspace check on a person's write: a gate on this request uses it, not a second call.
 		let checkedFlags: FlagSet | null = null;
-		if (skip?.(event) !== true && carriesBridgeCredential(event.request, options.issuer)) {
+		const skipped = skip?.(event) === true;
+		const page = sessionOn ? pageLoadOf(event.request, event.url, (event as { isDataRequest?: boolean }).isDataRequest) : null;
+		// The session's access token, as the request's bearer; null without a session (or when the request brings its own).
+		let sessionAuthorization: string | null = null;
+		let sessionEnded = false;
+		// The session's Set-Cookie lines: SvelteKit adds event.cookies to what resolve answers and to a thrown redirect,
+		// not to a Response this hook answers itself, so those get the lines here.
+		let lines: readonly string[] = [];
+		const answer = (response: Response): Response => withCookieLines(response, lines);
+		if (sessionOn) {
+			// The session routes (start, callback, token, workspace, sign-out) are auth-core's, whatever `skip` says.
+			const answered = await server.session.handle(event.request, { address: addressOf(event) });
+			if (answered !== null) return answered;
+			if (!skipped) {
+				let resolved: Awaited<ReturnType<BridgeServer['session']['resolve']>>;
+				try {
+					resolved = await server.session.resolve(event.request);
+				} catch (failure) {
+					// 403 cross-site for a write known only by the cookies; 503 while Bridge cannot renew the token.
+					if (failure instanceof BridgeRefusal) return failure.response();
+					throw failure;
+				}
+				if (resolved !== null) {
+					// Through event.cookies, so the lines reach every answer: the page, a redirect, an error page.
+					writeCookies((event as unknown as { cookies: CookieWriter }).cookies, resolved.setCookie);
+					lines = resolved.setCookie;
+					sessionEnded = resolved.actor === null;
+					// A page load with an ended session renders signed out (and the rules send it to sign in); an API call
+					// carries the old token on, so the check answers 401 `revoked` as for any bearer.
+					sessionAuthorization = page !== null && sessionEnded ? null : resolved.authorization;
+				}
+			}
+		}
+		// What the checks and flag reads see: the request, with the session's token as its bearer.
+		const credentialed = sessionAuthorization === null ? event.request : { headers: withAuthorization(event.request.headers, sessionAuthorization), method: event.request.method };
+		if (!skipped && (sessionAuthorization !== null || carriesBridgeCredential(event.request, options.issuer))) {
 			const strict = strictWrites && WRITES.has(event.request.method);
-			const checked = await server.check(event.request, { strict });
+			const checked = await server.check(credentialed, { strict });
 			if (!checked.ok) {
 				// A write the workspace refuses (not active, locked for payment) keeps its own 403 or 402 and problem, as
 				// bridge-nestjs answers it (TBP-1165): the browser can say why, where a 401 would only renew the token.
 				const kept = checked.error.status === 402 || checked.error.status === 403 ? checked.error.problem : null;
-				if (kept) return json(kept, { status: checked.error.status, headers: { 'content-type': 'application/problem+json' } });
-				return refusal(checked.error.status === 503 ? 503 : 401, checked.error.message);
+				if (kept) return answer(json(kept, { status: checked.error.status, headers: { 'content-type': 'application/problem+json' } }));
+				// A page load whose session token is refused renders signed out; the rules decide the page.
+				if (!(page !== null && sessionAuthorization !== null && checked.error.status !== 503)) {
+					return answer(refusal(checked.error.status === 503 ? 503 : 401, checked.error.message, checked.error.code));
+				}
+				sessionEnded = true;
+			} else {
+				actor = checked.actor;
+				checkedFlags = checked.flags ?? null;
 			}
-			actor = checked.actor;
-			checkedFlags = checked.flags ?? null;
 		}
 		let flags: Promise<FlagSet> | null = null;
 		const state: RequestState = { actor, admitted: actor === null || !isKey(actor) };
@@ -252,7 +357,7 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 				if (actor === null && carriesBridgeCredential(event.request, options.issuer)) return Promise.resolve(new FlagSet());
 				const workspace = actor !== null && isKey(actor) ? workspaceNamedBy(event.request.headers) : undefined;
 				const noHints = hints === undefined || Object.keys(hints).length === 0;
-				flags ??= noHints && checkedFlags !== null ? Promise.resolve(checkedFlags) : server.flags.forRequest(event.request, hints, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
+				flags ??= noHints && checkedFlags !== null ? Promise.resolve(checkedFlags) : server.flags.forRequest(actor === null ? event.request : credentialed, hints, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
 				return flags;
 			},
 			meter(metric, quantity, countOptions) {
@@ -260,9 +365,18 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 				if (!state.admitted) error(403, KEY_REFUSAL);
 				server.usage.count(state.actor, metric, quantity, countOptions);
 			},
+			session: sessionOn ? sessionStateOf(actor, actor === null ? null : sessionAuthorization ?? event.request.headers.get('authorization'), sessionEnded) : null,
 		};
 		states.set(locals, state);
 		(event.locals as { bridge?: BridgeLocals }).bridge = locals;
+		// In session mode a page is decided before it loads, by the same rules as the browser's guard: a signed-out
+		// visitor never gets a protected page's HTML or data. Thrown, so SvelteKit answers a navigation's data request too.
+		if (pages !== null && page !== null && !skipped && locals.session !== null) {
+			const flagResults = pageNeedsFlags(pages, page) ? await locals.flags() : null;
+			const decision = decidePage(pages, event.url, page, locals.session, { enabled: (key) => flagResults?.enabled(key) ?? false });
+			if (decision.type === 'sign-in' || decision.type === 'redirect') redirect(307, decision.to);
+			if (decision.type === 'forbidden') error(403, 'Forbidden');
+		}
 		return resolve(event);
 	};
 	if (files === null) return handle;

@@ -61,7 +61,11 @@ export function isCredentialFreeBridgeRoute(url: string, apiBaseUrl?: string): b
       base = '';
     }
     const rest = base && path.startsWith(base) ? path.slice(base.length) : path;
-    return rest === '/realtime/config' || rest.startsWith('/auth/');
+    if (rest.startsWith('/auth/')) return true;
+    // Live's config and today's realtime status report (a public route whose CORS answer allows no
+    // Authorization), whether the app's base is the API's root or its `/legacy` (TBP-1279).
+    const today = rest.startsWith('/legacy/') ? rest.slice('/legacy'.length) : rest;
+    return today === '/realtime/config' || today === '/account/auth/realtime-status';
   } catch {
     return false;
   }

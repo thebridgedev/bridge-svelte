@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { takeMagicLinkToken } from '@nebulr-group/bridge-auth-core';
+  import { takeMagicLinkToken, takeEmailLinkToken } from '@nebulr-group/bridge-auth-core';
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import type { AppConfig, FederationConnection, MessageOverrides } from '@nebulr-group/bridge-auth-core';
@@ -15,6 +15,7 @@
   import MfaChallenge from './MfaChallenge.svelte';
   import MfaSetup from './MfaSetup.svelte';
   import TenantSelector from './TenantSelector.svelte';
+  import ForgotPassword from './ForgotPassword.svelte';
   import PasskeyLogin from './PasskeyLogin.svelte';
   import PasskeyRequestSetupLink from './PasskeyRequestSetupLink.svelte';
   import { authErrorMessage, isOriginNotAllowed } from './shared/auth-error.js';
@@ -85,7 +86,9 @@
 
   const t = $derived(getTranslator(messages));
 
-  type Step = 'credentials' | 'forgot-password' | 'magic-link' | 'passkey-request';
+  type Step = 'credentials' | 'forgot-password' | 'set-password' | 'magic-link' | 'passkey-request';
+  // A password-reset link from Bridge's email (`#bridge=reset-password&token=…`) opens the set-password step.
+  let resetToken = $state<string | null>(null);
 
   let step = $state<Step>('credentials');
   let email = $state('');
@@ -233,6 +236,14 @@
     // render when it resolves.
     void ensureAppConfig();
 
+    // Bridge 2027's password-reset link lands on the sign-in page: show the set-password step.
+    const reset = takeEmailLinkToken('reset-password');
+    if (reset) {
+      resetToken = reset;
+      step = 'set-password';
+      return;
+    }
+
     // TBP-918: today's ?bridge_magic_link_token or Bridge 2027's #bridge=magic-link&token=, taken off the URL.
     const magicToken = takeMagicLinkToken();
     if (!magicToken) return;
@@ -295,6 +306,14 @@
       <span>{t('login.submitting')}</span>
     </div>
   </AuthFormWrapper>
+
+{:else if step === 'set-password' && resetToken}
+  <ForgotPassword
+    token={resetToken}
+    {messages}
+    loginHref={typeof window === 'undefined' ? '/login' : window.location.pathname}
+    onError={handleChildError}
+  />
 
 <!-- Inline forgot password -->
 {:else if step === 'forgot-password'}

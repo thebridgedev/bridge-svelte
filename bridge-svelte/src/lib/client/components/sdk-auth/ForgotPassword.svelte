@@ -2,6 +2,8 @@
   import type { Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import type { MessageOverrides } from '@nebulr-group/bridge-auth-core';
+  import { takeEmailLinkToken } from '@nebulr-group/bridge-auth-core';
+  import { onMount } from 'svelte';
   import { getBridgeAuth } from '../../../core/bridge-instance.js';
   import { getTranslator } from '../../stores/i18n.js';
   import { authErrorMessage } from './shared/auth-error.js';
@@ -61,7 +63,14 @@
   let passwordReset = $state(false);
   let showPasswords = $state(false);
 
-  const isSetMode = $derived(!!token);
+  // Bridge 2027 emails the reset link as `#bridge=reset-password&token=…`: without a
+  // token from the page's route, the one in the address is read (and taken off it).
+  let linkToken = $state<string | null>(null);
+  onMount(() => {
+    if (!token) linkToken = takeEmailLinkToken('reset-password');
+  });
+  const resetToken = $derived(token || linkToken || '');
+  const isSetMode = $derived(!!resetToken);
 
   // In a success state ("Password set" / the email-sent alert) the form heading
   // is redundant, so suppress it. Otherwise use the override (if provided) or
@@ -116,7 +125,7 @@
 
     loading = true;
     try {
-      await getBridgeAuth().updatePassword(token!, password);
+      await getBridgeAuth().updatePassword(resetToken, password);
       passwordReset = true;
       onComplete?.();
     } catch (err: any) {

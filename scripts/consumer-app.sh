@@ -81,6 +81,10 @@ npm install --no-audit --no-fund "$PACKED" ${BRIDGE_AUTH_CORE:+"@nebulr-group/br
 node -e 'const k=require("@sveltejs/kit/package.json").version; if (!k.startsWith(process.argv[1] + ".")) { console.error(`expected SvelteKit ${process.argv[1]}, got ${k}`); process.exit(1); } console.log(`SvelteKit ${k}`)' "$KIT"
 PREVIEW=(./node_modules/.bin/vite preview --host 127.0.0.1 --port "$APP_PORT" --strictPort)
 
+# The starter's own type check, as a developer runs it on the fresh app: the README's files must pass it.
+echo "==> SvelteKit $KIT: the starter's type check (npm run check)"
+npm run check
+
 echo "==> SvelteKit $KIT: build (without the app key or the session secret: a build needs no secret)"
 env -u BRIDGE_APP_KEY -u BRIDGE_SESSION_SECRET npm run build
 

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.46] - 2026-12-16
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.37 (unchanged).
+
+### Fixed
+
+- **The README's server sign-in session passes a fresh app's type check (TBP-1341).** In an app made by `sv create`, `npm run check` failed on the README's `+layout.server.ts` with `Property 'bridge' does not exist on type 'Locals'`: the README never said to type `locals.bridge`. It now shows the `src/app.d.ts` lines (`interface Locals { bridge: BridgeLocals }`), as the server guide already did. No change in the package's code. The packed-package test now makes its app with Svelte's own starter (sv 0.17 for SvelteKit 2, sv 1 for SvelteKit 3) and runs the starter's `npm run check` on it, on every pull request, before every publish and nightly.
+
 ## [1.0.0-alpha.45] - 2026-12-11
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.37 (was 1.0.0-alpha.36): the server sign-in session (TBP-1320).

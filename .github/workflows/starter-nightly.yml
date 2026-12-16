@@ -1,0 +1,22 @@
+# Nightly (TBP-1341): the app from the packed package, made by the framework's own starter (sv create) on SvelteKit 2
+# and 3, so a change in what a fresh SvelteKit app looks like is found the next morning, not by a developer.
+name: Starter app nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App from the packed package
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: ['2', '3']
+    uses: ./.github/workflows/consumer-app.yml
+    with:
+      framework-version: ${{ matrix.kit }}

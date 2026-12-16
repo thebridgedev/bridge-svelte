@@ -1,6 +1,7 @@
 # Supported versions (TBP-825): bridge-svelte supports SvelteKit 2 and 3 with Svelte 5, and proves it on both before
 # every publish and on every pull request: the type check, the unit tests and the demo build on each (scripts/test-kit.sh),
-# and a real app built from the packed package, started and smoke-tested on each (TBP-741, consumer-app.yml).
+# and a real app made by sv create, built from the packed package, started and smoke-tested on each (TBP-741, TBP-1341,
+# consumer-app.yml; also nightly, starter-nightly.yml).
 # publish-pipeline.yml needs this workflow, so a failure on either version blocks the publish.
 name: Supported versions
 

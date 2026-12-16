@@ -52,6 +52,11 @@ export function initBridge(config: BridgeAuthConfig): BridgeAuth {
 
   _instance = new BridgeAuth(config);
 
+  // Bridge 2027's invite link goes on to Bridge's hosted page, which accepts it.
+  if (typeof window !== 'undefined') {
+    _instance.openInviteLink().catch((err) => logger.warn('[bridge-instance] invite link could not be opened:', err));
+  }
+
   // Seed stores from current auth-core state
   const existingTokens = _instance.getTokens();
   if (existingTokens) {

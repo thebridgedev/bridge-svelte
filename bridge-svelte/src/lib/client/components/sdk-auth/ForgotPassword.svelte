@@ -17,6 +17,12 @@
     onError?: (error: Error) => void;
     loginHref?: string;
     /**
+     * Called by "Back to login" instead of following `loginHref`. LoginForm
+     * passes it when it shows this step itself: the link would point at the
+     * page already open, and a link to the current page changes nothing.
+     */
+    onBackToLogin?: () => void;
+    /**
      * Override the built-in heading ("Set new password" / "Reset your password").
      * Pass `null`/`''` to render no heading and use your own page title.
      */
@@ -43,6 +49,7 @@
     onComplete,
     onError,
     loginHref = '/login',
+    onBackToLogin,
     heading = undefined,
     headingSnippet,
     description = undefined,
@@ -145,6 +152,14 @@
   {style}
   {...rest}
 >
+  {#snippet backLink()}
+    {#if onBackToLogin}
+      <a href={loginHref} onclick={(e) => { e.preventDefault(); onBackToLogin(); }}>{t('action.backToLogin')}</a>
+    {:else}
+      <a href={loginHref}>{t('action.backToLogin')}</a>
+    {/if}
+  {/snippet}
+
   {#if error}
     <Alert variant="error">{error}</Alert>
   {/if}
@@ -153,7 +168,7 @@
     {#if passwordReset}
       <h2 class="bridge-success-heading">{t('forgot.successHeading')}</h2>
       <div class="bridge-form-footer">
-        <a href={loginHref}>{t('action.backToLogin')}</a>
+        {@render backLink()}
       </div>
     {:else}
       <form onsubmit={(e) => { e.preventDefault(); handleSetPassword(); }}>
@@ -205,7 +220,7 @@
     {#if emailSent}
       <Alert variant="success">{t('forgot.emailSent')}</Alert>
       <div class="bridge-form-footer">
-        <a href={loginHref}>{t('action.backToLogin')}</a>
+        {@render backLink()}
       </div>
     {:else}
       <form onsubmit={(e) => { e.preventDefault(); handleSendLink(); }}>
@@ -225,7 +240,7 @@
         </button>
       </form>
       <div class="bridge-form-footer">
-        <a href={loginHref}>{t('action.backToLogin')}</a>
+        {@render backLink()}
       </div>
     {/if}
   {/if}

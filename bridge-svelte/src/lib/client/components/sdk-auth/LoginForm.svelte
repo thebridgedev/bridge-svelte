@@ -312,6 +312,7 @@
     token={resetToken}
     {messages}
     loginHref={typeof window === 'undefined' ? '/login' : window.location.pathname}
+    onBackToLogin={() => { resetToken = null; goBackToCredentials(); }}
     onError={handleChildError}
   />
 

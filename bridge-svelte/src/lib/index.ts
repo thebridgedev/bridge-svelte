@@ -29,6 +29,9 @@ export {
   ensureAppConfig,
   subscriptionStore,
   loadSubscription,
+  pendingInviteStore,
+  takePendingInvite,
+  joinInviteAfterSignIn,
 } from './core/bridge-instance.js';
 export type { SubscriptionState } from './core/bridge-instance.js';
 

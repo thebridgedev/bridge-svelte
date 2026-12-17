@@ -144,6 +144,14 @@
   }
 </script>
 
+{#snippet backLink()}
+  {#if onBackToLogin}
+    <a href={loginHref} onclick={(e) => { e.preventDefault(); onBackToLogin(); }}>{t('action.backToLogin')}</a>
+  {:else}
+    <a href={loginHref}>{t('action.backToLogin')}</a>
+  {/if}
+{/snippet}
+
 <AuthFormWrapper
   heading={wrapperHeading}
   headingSnippet={passwordReset || emailSent ? undefined : headingSnippet}
@@ -152,14 +160,6 @@
   {style}
   {...rest}
 >
-  {#snippet backLink()}
-    {#if onBackToLogin}
-      <a href={loginHref} onclick={(e) => { e.preventDefault(); onBackToLogin(); }}>{t('action.backToLogin')}</a>
-    {:else}
-      <a href={loginHref}>{t('action.backToLogin')}</a>
-    {/if}
-  {/snippet}
-
   {#if error}
     <Alert variant="error">{error}</Alert>
   {/if}

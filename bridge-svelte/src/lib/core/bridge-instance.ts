@@ -5,7 +5,7 @@
  * It creates a single BridgeAuth instance and wires its events to Svelte stores
  * so that consumers can keep using `$auth.isAuthenticated`, `$profileStore.profile`, etc.
  */
-import { BridgeAuth, type AppConfig, type AuthState, type BridgeAuthConfig, type Plan, type Profile, type SubscriptionStatus, type TenantUser, type TokenSet } from '@nebulr-group/bridge-auth-core';
+import { BridgeAuth, takeEmailLinkToken, type AppConfig, type AuthState, type BridgeAuthConfig, type Plan, type Profile, type SubscriptionStatus, type TenantUser, type TokenSet } from '@nebulr-group/bridge-auth-core';
 import { derived, get, writable, type Readable, type Writable } from 'svelte/store';
 import { logger } from '../shared/logger.js';
 
@@ -26,6 +26,30 @@ const _tenantUsers: Writable<TenantUser[]> = writable([]);
 const _isAuthenticated: Readable<boolean> = derived(_tokens, ($t) => !!$t?.accessToken);
 const _isOnboarded: Readable<boolean> = derived(_profile, ($p) => $p?.onboarded ?? false);
 const _hasMultiTenantAccess: Readable<boolean> = derived(_profile, ($p) => $p?.multiTenantAccess ?? false);
+
+// ── Invite links (Bridge 2027) ────────────────────────────────────────────────
+
+const _pendingInvite: Writable<string | null> = writable(null);
+let _joinOnSignIn: string | null = null;
+
+function joinWithInvite(token: string): void {
+  _instance!.acceptInvite(token).catch((err) => logger.warn('[bridge-instance] the invite could not be accepted:', err));
+}
+
+/** The invite link the page was opened with, while nobody is signed in; LoginForm shows its step. */
+export const pendingInviteStore: Readable<string | null> = _pendingInvite;
+
+/** Take the pending invite (it is acted on once). */
+export function takePendingInvite(): string | null {
+  const token = get(_pendingInvite);
+  _pendingInvite.set(null);
+  return token;
+}
+
+/** Accept this invite as soon as the person has signed in (they already have an account). */
+export function joinInviteAfterSignIn(token: string): void {
+  _joinOnSignIn = token;
+}
 
 // ── Ready gate ─────────────────────────────────────────────────────────────────
 
@@ -52,9 +76,12 @@ export function initBridge(config: BridgeAuthConfig): BridgeAuth {
 
   _instance = new BridgeAuth(config);
 
-  // Bridge 2027's invite link goes on to Bridge's hosted page, which accepts it.
+  // Bridge 2027's invite link (`#bridge=invite&token=…`): someone signed in joins at once;
+  // anyone else gets LoginForm's invite step, which reads it from pendingInviteStore.
   if (typeof window !== 'undefined') {
-    _instance.openInviteLink().catch((err) => logger.warn('[bridge-instance] invite link could not be opened:', err));
+    const invite = takeEmailLinkToken('invite');
+    if (invite && _instance.getTokens()?.accessToken) joinWithInvite(invite);
+    else if (invite) _pendingInvite.set(invite);
   }
 
   // Seed stores from current auth-core state
@@ -70,6 +97,10 @@ export function initBridge(config: BridgeAuthConfig): BridgeAuth {
   // Wire auth-core events → Svelte stores
   _instance.on('auth:login', (tokens) => {
     _tokens.set(tokens);
+    // An invite for someone who had to sign in first is accepted once they have.
+    const join = _joinOnSignIn;
+    _joinOnSignIn = null;
+    if (join) joinWithInvite(join);
     _instance!.getProfile().then((p) => _profile.set(p ?? null)).catch((err) => logger.warn('[bridge-instance] profile fetch failed:', err));
   });
 

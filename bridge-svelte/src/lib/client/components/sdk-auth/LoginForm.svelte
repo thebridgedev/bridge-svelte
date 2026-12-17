@@ -4,7 +4,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
   import type { AppConfig, FederationConnection, MessageOverrides } from '@nebulr-group/bridge-auth-core';
   import { onMount } from 'svelte';
-  import { getBridgeAuth, authState, appConfigStore, ensureAppConfig } from '../../../core/bridge-instance.js';
+  import { getBridgeAuth, authState, appConfigStore, ensureAppConfig, takePendingInvite } from '../../../core/bridge-instance.js';
   import { getConfig } from '../../stores/config.store.js';
   import { getTranslator } from '../../stores/i18n.js';
   import AuthFormWrapper from './shared/AuthFormWrapper.svelte';
@@ -16,6 +16,8 @@
   import MfaSetup from './MfaSetup.svelte';
   import TenantSelector from './TenantSelector.svelte';
   import ForgotPassword from './ForgotPassword.svelte';
+  import FinishSignUp from './FinishSignUp.svelte';
+  import AcceptInvite from './AcceptInvite.svelte';
   import PasskeyLogin from './PasskeyLogin.svelte';
   import PasskeyRequestSetupLink from './PasskeyRequestSetupLink.svelte';
   import { authErrorMessage, isOriginNotAllowed } from './shared/auth-error.js';
@@ -86,9 +88,12 @@
 
   const t = $derived(getTranslator(messages));
 
-  type Step = 'credentials' | 'forgot-password' | 'set-password' | 'magic-link' | 'passkey-request';
+  type Step = 'credentials' | 'forgot-password' | 'set-password' | 'finish-signup' | 'invite' | 'magic-link' | 'passkey-request';
   // A password-reset link from Bridge's email (`#bridge=reset-password&token=…`) opens the set-password step.
   let resetToken = $state<string | null>(null);
+  // Bridge 2027's sign-up link (`#bridge=verify-email`) and invite link (`#bridge=invite`) finish here too.
+  let signUpToken = $state<string | null>(null);
+  let inviteToken = $state<string | null>(null);
 
   let step = $state<Step>('credentials');
   let email = $state('');
@@ -244,6 +249,20 @@
       return;
     }
 
+    const signUp = takeEmailLinkToken('verify-email');
+    if (signUp) {
+      signUpToken = signUp;
+      step = 'finish-signup';
+      return;
+    }
+
+    const invite = takePendingInvite();
+    if (invite) {
+      inviteToken = invite;
+      step = 'invite';
+      return;
+    }
+
     // TBP-918: today's ?bridge_magic_link_token or Bridge 2027's #bridge=magic-link&token=, taken off the URL.
     const magicToken = takeMagicLinkToken();
     if (!magicToken) return;
@@ -313,6 +332,22 @@
     {messages}
     loginHref={typeof window === 'undefined' ? '/login' : window.location.pathname}
     onBackToLogin={() => { resetToken = null; goBackToCredentials(); }}
+    onError={handleChildError}
+  />
+
+{:else if step === 'finish-signup' && signUpToken}
+  <FinishSignUp
+    token={signUpToken}
+    {messages}
+    onSignIn={() => { signUpToken = null; goBackToCredentials(); }}
+    onError={handleChildError}
+  />
+
+{:else if step === 'invite' && inviteToken}
+  <AcceptInvite
+    token={inviteToken}
+    {messages}
+    onSignIn={() => { inviteToken = null; goBackToCredentials(); }}
     onError={handleChildError}
   />
 

@@ -56,7 +56,7 @@
   import DeviceApproval from './DeviceApproval.svelte';
   import DeviceSignIn from './DeviceSignIn.svelte';
   import { chooseEmail, emailChosen, firstView, isCodePage, isTvLike, phoneSignInOf, type PhoneSignIn } from '../../core/phone-sign-in.js';
-  import { mismatchOf, mismatchText, warnMismatch } from '../../core/sign-in-mismatch.js';
+  import { mismatchBlocks, mismatchOf, mismatchText, warnMismatch } from '../../core/sign-in-mismatch.js';
   import type { SignInMismatch } from '@nebulr-group/bridge-auth-core';
 
   interface Props {
@@ -90,9 +90,11 @@
   let tvLike = $state(false);
   let usesEmail = $state(emailChosen());
   /**
-   * Whether the app's "Users sign in" setting and this code disagree: then the sign-in page says so (the developer's
-   * message in development, "Sign-in isn't set up yet." otherwise) instead of handing over to a page that cannot sign
-   * anyone in. Undefined while asked; never on a page that signs in for other apps.
+   * Whether the app's "Users sign in" setting and this code disagree (one console warning either way). A hosted page that
+   * is off: the sign-in pages say so instead of handing over to it (the developer's message in development, "Sign-in
+   * isn't set up yet." otherwise). The code's `hosted` while the app signs in on its own pages: the developer's message
+   * in development; in production the page hands over as before. Undefined while asked; never on a page that signs in
+   * for other apps.
    */
   const checksSetting = !config?.signInRequests;
   let mismatch = $state<SignInMismatch | null | undefined>(checksSetting ? undefined : null);
@@ -159,6 +161,11 @@
       .catch((error: unknown) => (serverRequest = { failed: errorMessage(error, t, 'error.unavailable') }));
   });
 
+  /** Whether this page hands over to Bridge's hosted page, as the branches below decide. */
+  function handsOver(p: AuthPage): boolean {
+    return p === 'sign-in' ? Boolean(config?.hosted || onHosted) : p === 'sign-up' && Boolean(onHosted);
+  }
+
   function afterSwitch() {
     void goto(readReturnTo(page.url.href, config?.returnToParam) ?? config?.afterSignIn ?? '/', { invalidateAll: true });
   }
@@ -171,7 +178,7 @@
   {@const pageHeading = heading ? boundHeading : undefined}
   {#if ((p === 'sign-in' || p === 'sign-up') && (onHosted === null || mismatch === undefined)) || ((p === 'phone' || (p === 'sign-in' && (config?.hosted || onHosted))) && phone === undefined)}
     <div class="bridge-auth-settling" data-bridge-auth-settling><Spinner size={24} /></div>
-  {:else if (p === 'sign-in' && mismatch) || (p === 'sign-up' && mismatch === 'hosted-page-off')}
+  {:else if mismatch && mismatchBlocks(mismatch, handsOver(p))}
     <AuthFormWrapper heading={t('login.heading')} headingSnippet={pageHeading} data-bridge-sign-in-mismatch={mismatch}>
       <Alert variant="error">{mismatchText(mismatch, t)}</Alert>
     </AuthFormWrapper>

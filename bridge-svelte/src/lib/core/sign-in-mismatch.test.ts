@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { signsInOnHostedPage } from '@nebulr-group/bridge-auth-core';
 import { translator } from './i18n.js';
 import { PLUGIN_LOCALES } from './messages.js';
-import { inDevelopment, mismatchOf, mismatchText, resetMismatchWarnings, warnMismatch } from './sign-in-mismatch.js';
+import { inDevelopment, mismatchBlocks, mismatchOf, mismatchText, resetMismatchWarnings, warnMismatch } from './sign-in-mismatch.js';
 
 // TBP-1354: the app's "Users sign in" setting and the code disagree. The developer sees which setting to change; people
 // signing in to a live app see only that sign-in isn't set up yet; nobody is sent anywhere else.
@@ -27,14 +27,26 @@ describe('case 1: set to Bridge\'s pages, the hosted page off, the code shows th
 		expect(mismatchOf({ signIn: onHosted, hosted: pageOn }, undefined)).toBeNull();
 		// An older Bridge that does not say whether the page is on: unknown, no message, as before.
 		expect(mismatchOf({ signIn: onHosted }, undefined)).toBeNull();
+		// Whatever the code says: with `hosted` too, the hand-over cannot work.
+		expect(mismatchOf(options, {})).toBe('hosted-page-off');
 	});
 
-	it('development: the developer\'s message', () => {
+	it('development: the page shows the developer\'s message instead of handing over', () => {
+		expect(mismatchBlocks('hosted-page-off', true, true)).toBe(true);
 		expect(mismatchText('hosted-page-off', t, true)).toBe(CASE_1);
 	});
 
-	it('production: only that sign-in isn\'t set up yet', () => {
+	it('production: the page shows only that sign-in isn\'t set up yet, and warns', () => {
+		expect(mismatchBlocks('hosted-page-off', true, false)).toBe(true);
 		expect(mismatchText('hosted-page-off', t, false)).toBe("Sign-in isn't set up yet.");
+		const said: string[] = [];
+		warnMismatch('hosted-page-off', (m) => said.push(m));
+		expect(said).toEqual([`[bridge] ${CASE_1}`]);
+	});
+
+	it('a page that hands over to nothing goes on as before', () => {
+		expect(mismatchBlocks('hosted-page-off', false, true)).toBe(false);
+		expect(mismatchBlocks('hosted-page-off', false, false)).toBe(false);
 	});
 
 	it('changes no routing: the setting still answers "the hosted page"', () => {
@@ -53,12 +65,17 @@ describe('case 2: set to the app\'s own pages, the code passes `hosted`', () => 
 		expect(mismatchOf({ hosted: pageOff }, {})).toBeNull();
 	});
 
-	it('development: the developer\'s message', () => {
+	it('development: the sign-in page shows the developer\'s message instead of handing over', () => {
+		expect(mismatchBlocks('code-uses-hosted', true, true)).toBe(true);
 		expect(mismatchText('code-uses-hosted', t, true)).toBe(CASE_2);
 	});
 
-	it('production: only that sign-in isn\'t set up yet', () => {
-		expect(mismatchText('code-uses-hosted', t, false)).toBe("Sign-in isn't set up yet.");
+	it('production: the page hands over exactly as before, and warns once', () => {
+		expect(mismatchBlocks('code-uses-hosted', true, false)).toBe(false);
+		const said: string[] = [];
+		warnMismatch('code-uses-hosted', (m) => said.push(m));
+		warnMismatch('code-uses-hosted', (m) => said.push(m));
+		expect(said).toEqual([`[bridge] ${CASE_2}`]);
 	});
 
 	it('changes no routing', () => {
@@ -99,6 +116,7 @@ describe('the sign-in page shows it', () => {
 	it('before any hand-over to Bridge\'s page, never on a page that signs in for other apps', () => {
 		const notice = routes.indexOf('data-bridge-sign-in-mismatch');
 		expect(notice).toBeGreaterThan(-1);
+		expect(routes).toContain('mismatchBlocks(');
 		expect(notice).toBeLessThan(routes.indexOf('<HostedSignIn'));
 		expect(routes).toContain('const checksSetting = !config?.signInRequests;');
 		expect(routes).toContain('mismatch = mismatchOf(found, config?.hosted);');

@@ -56,6 +56,8 @@
   import DeviceApproval from './DeviceApproval.svelte';
   import DeviceSignIn from './DeviceSignIn.svelte';
   import { chooseEmail, emailChosen, firstView, isCodePage, isTvLike, phoneSignInOf, type PhoneSignIn } from '../../core/phone-sign-in.js';
+  import { mismatchOf, mismatchText, warnMismatch } from '../../core/sign-in-mismatch.js';
+  import type { SignInMismatch } from '@nebulr-group/bridge-auth-core';
 
   interface Props {
     /** Replaces everything around the form, on every page. */
@@ -87,14 +89,25 @@
   let phone = $state<PhoneSignIn | null | undefined>(config?.signInRequests || config?.serverSession ? null : undefined);
   let tvLike = $state(false);
   let usesEmail = $state(emailChosen());
+  /**
+   * Whether the app's "Users sign in" setting and this code disagree: then the sign-in page says so (the developer's
+   * message in development, "Sign-in isn't set up yet." otherwise) instead of handing over to a page that cannot sign
+   * anyone in. Undefined while asked; never on a page that signs in for other apps.
+   */
+  const checksSetting = !config?.signInRequests;
+  let mismatch = $state<SignInMismatch | null | undefined>(checksSetting ? undefined : null);
   onMount(() => {
     tvLike = isTvLike();
-    if (!asks && phone === null) return;
+    if (!asks && phone === null && !checksSetting) return;
     getBridge()
       .signIn.options()
       .then((found) => {
         // In server session mode the phone's code would sign in this page, not the app's server: not offered.
         phone = config?.serverSession ? null : phoneSignInOf(found);
+        if (checksSetting) {
+          mismatch = mismatchOf(found, config?.hosted);
+          if (mismatch !== null) warnMismatch(mismatch);
+        }
         if (!asks) return;
         const place = signInPlaceOf(found);
         if (place !== null) hostedReturn = new URL(place.returnPath, location.origin).toString();
@@ -103,6 +116,7 @@
       .catch(() => {
         phone = null;
         onHosted = false;
+        mismatch = null;
       });
   });
   /**
@@ -155,8 +169,12 @@
     {@render heading?.(p)}
   {/snippet}
   {@const pageHeading = heading ? boundHeading : undefined}
-  {#if ((p === 'sign-in' || p === 'sign-up') && onHosted === null) || ((p === 'phone' || (p === 'sign-in' && (config?.hosted || onHosted))) && phone === undefined)}
+  {#if ((p === 'sign-in' || p === 'sign-up') && (onHosted === null || mismatch === undefined)) || ((p === 'phone' || (p === 'sign-in' && (config?.hosted || onHosted))) && phone === undefined)}
     <div class="bridge-auth-settling" data-bridge-auth-settling><Spinner size={24} /></div>
+  {:else if (p === 'sign-in' && mismatch) || (p === 'sign-up' && mismatch === 'hosted-page-off')}
+    <AuthFormWrapper heading={t('login.heading')} headingSnippet={pageHeading} data-bridge-sign-in-mismatch={mismatch}>
+      <Alert variant="error">{mismatchText(mismatch, t)}</Alert>
+    </AuthFormWrapper>
   {:else if p === 'phone'}
     {#if phone === null}
       <AuthFormWrapper heading={t('phone.heading')} headingSnippet={pageHeading} data-bridge-phone-off>

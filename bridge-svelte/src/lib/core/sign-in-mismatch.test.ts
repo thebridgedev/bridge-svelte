@@ -14,7 +14,7 @@ const pageOff = { page: false, programs: true, start: null } as const;
 const pageOn = { page: true, programs: true, start: HOSTED } as const;
 
 const t = translator();
-const CASE_1 = "This app is set to sign people in on Bridge's hosted page, but that page is off for it, and this project shows the sign-in pages in the app. Change Your app → Users sign in → In your app.";
+const CASE_1 = "This app is set to sign people in on Bridge's hosted page, but that page is off for it. Change Your app → Users sign in → In your app.";
 const CASE_2 = "This app is set to sign people in on your own pages, but this project sends them to Bridge's hosted page. Change Your app → Users sign in → On Bridge's pages, or remove `hosted` from the code.";
 
 afterEach(() => resetMismatchWarnings());

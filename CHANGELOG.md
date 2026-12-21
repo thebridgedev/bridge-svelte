@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.48] - 2026-12-21
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.39 (unchanged). Protecting SvelteKit API routes (TBP-1363), as the guide "Protecting SvelteKit API routes" describes.
+
+### Added
+
+- **API routes, form actions and server loads follow the same rules as your pages (TBP-1363).** `bridgeHandle({ rules, defaultAccess })` applies `bridgeBootstrap`'s rules, keys and first-match order (D1) to every request to your server before your code runs, not only to page loads in session mode. Every API route (`+server.ts`) and form action is protected unless a rule makes it public (`{ match: '/api/webhooks/*', public: true }`); a rule's `featureFlag` must be on for the caller. Share one list: `src/lib/bridge.rules.ts`, given to both. A refused API call or form action gets a problem (`application/problem+json`) with the bodies `require(event)` gives: 401 with no token (`WWW-Authenticate: Bearer`) or an ended session (`code: revoked`), 403 `FEATURE_OFF` when the flag is off, 402 `FEATURE_NOT_IN_PLAN` when the flag needs a plan the workspace isn't on (so `bridgeFetch` offers the upgrade), 503 with `Retry-After: 5` while Bridge cannot check the token (a flag Bridge cannot answer for is off, so its route is refused 403, as `require` answers it). In session mode (ssr on) a page or server load is sent to sign-in (307; the page says "Your session ended" when it did), to the rule's `redirectTo` when its flag is off, else 403, and gets 503 while Bridge cannot be reached. A Bridge key on a route whose rule names no flag goes on to the route, where `require(event, { featureFlag })` decides it, as before; a rule's `featureFlag` that is on for the key lets it in. Never refused by the rules: `skip` routes, CORS preflights (`OPTIONS`), the passkey files, and anything while SvelteKit builds.
+- **`bridgeHandle({ rules })` is the whole setup.** The issuer comes from `PUBLIC_BRIDGE_ISSUER` and the app key from `BRIDGE_APP_KEY` through SvelteKit's environment (`$env/dynamic/public` and `$env/dynamic/private`; on SvelteKit 3 declare both in `src/env.ts`). An `issuer` or `appKey` you pass still wins. Without an issuer it refuses to start and says how to set one (never while SvelteKit builds).
+- **No `app.d.ts` step.** The server entry types `event.locals.bridge` itself (`App.Locals { bridge: BridgeLocals }`), for every app that imports it. An `app.d.ts` that already declares `bridge: BridgeLocals` keeps working.
+
+### Changed
+
+- **Protected by default on the server.** An app whose `bridgeHandle` had no `rules` let every request without a credential reach its routes, which then decided with `require(event)`. Now such a request is refused 401 unless a rule makes the route public (or `defaultAccess: 'public'`): add your public API routes (health checks, webhooks with their own secret) to the rules, or leave them out with `skip`. `require(event)`, `requireFlag`, `flagsFor` and `meter` are unchanged, and so are the refusals `require` gives. While the package is alpha this ships without a deprecation step, as the guide the owner approved describes.
+- **A page in session mode whose flag is off and whose rule names no `redirectTo` is refused 403** on the server, as the guide's table says (it was sent to the app's home after sign-in). The browser's guard is unchanged.
+
+### Not changed
+
+- Without the session (`ssr = false`), SvelteKit sends no token with a page load or a server load's data request (the token is in the browser), so the server cannot tell who is signed in there: `bridgeBootstrap`'s guard decides pages in the browser, and a server load checks with `require(event)`, as before. Refusing those requests would send a signed-in person to sign-in and straight back in a loop. API routes called with `bridgeFetch` carry the token and are decided by the rules.
+
 ## [1.0.0-alpha.47] - 2026-12-21
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.39 (was alpha.38): the server sign-in session's clear answer when Bridge refuses a sign-in (TBP-1355, TBP-1360).

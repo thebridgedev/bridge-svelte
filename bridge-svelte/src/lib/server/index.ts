@@ -1,17 +1,17 @@
 /**
  * @nebulr-group/bridge-svelte/server
  *
- * For your SvelteKit server: check the token a request carries, read flag
- * results for the caller, and count usage ("count this"). Import it only from
+ * For your SvelteKit server: protect every request with the same route rules as
+ * your pages, check the token a request carries, read flag results for the
+ * caller, and count usage ("count this"). Import it only from
  * `hooks.server.ts`, `+server.ts` and `+page.server.ts`; it refuses to load in
  * a browser, so the app key never reaches a page.
  *
  * ```ts
- * // src/hooks.server.ts on SvelteKit 3 (declare BRIDGE_APP_KEY in src/env.ts first, below)
- * import { BRIDGE_APP_KEY } from '$app/env/private';
- * import { PUBLIC_BRIDGE_ISSUER } from '$app/env/public';
+ * // src/hooks.server.ts: the issuer from PUBLIC_BRIDGE_ISSUER, the key from BRIDGE_APP_KEY
  * import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
- * export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDGE_APP_KEY });
+ * import { rules } from '$lib/bridge.rules';
+ * export const handle = bridgeHandle({ rules });
  *
  * // src/env.ts on SvelteKit 3: a variable is read only once the app declares it
  * import { defineEnvVars } from '@sveltejs/kit/env';
@@ -19,12 +19,6 @@
  *   PUBLIC_BRIDGE_ISSUER: { public: true },
  *   BRIDGE_APP_KEY: { schema: (value) => value }, // read when the app starts, so a build needs no secret
  * });
- *
- * // src/hooks.server.ts on SvelteKit 2 (reads .env as it is)
- * import { env } from '$env/dynamic/private';
- * import { env as pub } from '$env/dynamic/public';
- * import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
- * export const handle = bridgeHandle({ issuer: pub.PUBLIC_BRIDGE_ISSUER, appKey: env.BRIDGE_APP_KEY });
  *
  * // src/routes/api/reports/+server.ts
  * import { require, meter } from '@nebulr-group/bridge-svelte/server';
@@ -34,6 +28,10 @@
  *   ...
  * };
  * ```
+ *
+ * Every API route (`+server.ts`), form action, server `load` and page is
+ * protected unless a rule makes it public: the rules, keys and first-match order
+ * are `bridgeBootstrap`'s (D1). Share one list between both.
  *
  * A request that comes with a Bridge key is protected by default: it reaches
  * an endpoint only through a `featureFlag` the key's privileges match, or one
@@ -48,6 +46,12 @@
 // in dev) without types for it, as bootstrap.ts does with `$env/dynamic/public`.
 // @ts-ignore -- typed on SvelteKit 2, untyped on 3
 import { building } from '$app/environment';
+// SvelteKit 3 names these `$app/env/public` and `$app/env/private` and keeps the old names working (it warns), without
+// types for them, as bootstrap.ts does. On SvelteKit 3 the app declares both variables in src/env.ts.
+// @ts-ignore -- typed on SvelteKit 2, untyped on 3
+import { env as publicEnv } from '$env/dynamic/public';
+// @ts-ignore -- typed on SvelteKit 2, untyped on 3
+import { env as privateEnv } from '$env/dynamic/private';
 import { error, json, redirect, type RequestEvent } from '@sveltejs/kit';
 import type { SessionState } from '@nebulr-group/bridge-auth-core';
 import {
@@ -61,7 +65,8 @@ import {
 	type ServerSessionOptions,
 } from '@nebulr-group/bridge-auth-core/server';
 import { readCredentials } from '@nebulr-group/bridge-auth-core/verifier';
-import type { FlagRequirement, RouteRule } from '../core/config.js';
+import type { FlagRequirement, ResolvedConfig, RouteRule } from '../core/config.js';
+import { findRule, normalizePath } from '../core/guard.js';
 import { VERSION } from '../core/version.js';
 import { deprecated } from './deprecated.js';
 import { isPasskeyFileRequest, passkeyFileServer, type PasskeyFileServer, type PasskeyFilesAnswer } from './passkey-files.js';
@@ -69,6 +74,16 @@ import { decidePage, pageLoadOf, pageNeedsFlags, pageRules, sessionStateOf, writ
 
 export type { Actor, BridgeServerOptions };
 export { FlagSet };
+
+/** `event.locals.bridge`, typed for every app that imports this entry: no app.d.ts step. */
+declare global {
+	// eslint-disable-next-line @typescript-eslint/no-namespace -- SvelteKit's own way to type locals
+	namespace App {
+		interface Locals {
+			bridge: BridgeLocals;
+		}
+	}
+}
 
 /**
  * A SvelteKit `handle` hook. Declared here because SvelteKit 2 exports the type from `@sveltejs/kit` and SvelteKit 3 from
@@ -103,7 +118,14 @@ export interface BridgeLocals {
 	readonly session: SessionState | null;
 }
 
-export interface BridgeHandleOptions extends BridgeServerOptions {
+export interface BridgeHandleOptions extends Omit<BridgeServerOptions, 'issuer'> {
+	/** The issuer, from the app's settings in Bridge. @default the `PUBLIC_BRIDGE_ISSUER` environment variable */
+	readonly issuer?: string;
+	/**
+	 * The app's key (`bridge key create`), kept on the server. It lets the server hear about ended sessions within
+	 * seconds. @default the `BRIDGE_APP_KEY` environment variable
+	 */
+	readonly appKey?: string;
 	/**
 	 * Check writes strictly. The server polls the app's revocation list every 5 seconds (every 60 seconds after a minute
 	 * with no requests), and a check first refreshes a list more than 10 seconds old, so an ended session or a removed
@@ -143,12 +165,24 @@ export interface BridgeHandleOptions extends BridgeServerOptions {
 	 */
 	readonly session?: ServerSessionOptions;
 	/**
-	 * In session mode, the page rules the server applies before a page loads: the same rules, keys and first-match order
-	 * as `bridgeBootstrap({ rules })` (D1), so a signed-out visitor never gets a protected page's HTML or data. Share one
-	 * array between both. API routes are not affected: they decide with `require(event)`.
+	 * The route rules, applied to every request before your code runs: API routes (`+server.ts`), form actions, server
+	 * `load` functions and pages. The same rules, keys and first-match order as `bridgeBootstrap({ rules })` (D1): share
+	 * one array between both. A route no rule makes public needs a signed-in caller, and a rule's `featureFlag` must be on.
+	 *
+	 * An API call or form action that is refused gets a problem (`application/problem+json`): 401 with no credential or
+	 * an ended session, 403 `FEATURE_OFF` when the flag is off, 402 `FEATURE_NOT_IN_PLAN` when the flag needs a plan the
+	 * workspace is not on, 503 (`Retry-After: 5`) while Bridge cannot be reached. A page or server `load` is sent to
+	 * sign-in (307; "Your session ended" when it did), to the rule's `redirectTo` when its flag is off (else 403), and
+	 * gets 503 while Bridge cannot be reached. Pages and server loads are decided here in session mode (`session`, ssr
+	 * on). Without the session (`ssr = false`) the browser holds the token and SvelteKit sends none with a page or a
+	 * server load: `bridgeBootstrap`'s guard decides pages in the browser, and a server load checks with `require(event)`.
+	 *
+	 * A Bridge key on a route whose rule names no flag goes on to the route, where `require(event, { featureFlag })`
+	 * decides it; a rule's `featureFlag` that is on for the key lets it in. `skip` routes, CORS preflights (`OPTIONS`)
+	 * and the passkey files are never refused.
 	 */
 	readonly rules?: readonly RouteRule[];
-	/** In session mode, whether a page no rule matches needs a signed-in person, as in `bridgeBootstrap`. @default 'protected' */
+	/** Whether a route no rule matches needs a signed-in caller, as in `bridgeBootstrap`. @default 'protected' */
 	readonly defaultAccess?: 'protected' | 'public';
 }
 
@@ -267,35 +301,67 @@ const NO_APP_KEY =
 	'`BRIDGE_APP_KEY: { schema: (value) => value }` to defineEnvVars in src/env.ts (`bridge app setup` does it) and ' +
 	"import it from '$app/env/private'. On SvelteKit 2, read it from '$env/dynamic/private'.";
 
+/** An environment variable, or undefined where SvelteKit will not give it (prerendering) or it is empty. */
+function envValue(env: Readonly<Record<string, string | undefined>> | undefined, name: string): string | undefined {
+	try {
+		const value = env?.[name];
+		return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+const NO_ISSUER =
+	"[bridge] bridgeHandle has no issuer. Set PUBLIC_BRIDGE_ISSUER to the issuer from your app's settings in Bridge " +
+	'(`bridge app setup` writes it to .env), or pass `issuer`. On SvelteKit 3, declare PUBLIC_BRIDGE_ISSUER in src/env.ts ' +
+	'first (defineEnvVars, public: true).';
+
+/** A refusal as a problem (`application/problem+json`), with the body `require` gives for the same refusal. */
+function problem(status: number, body: Record<string, unknown> & { message: string }): Response {
+	const title = status === 402 ? 'Payment required' : status === 403 ? 'Forbidden' : status === 401 ? 'Unauthorized' : 'Service Unavailable';
+	return json({ type: 'about:blank', title, status, detail: body.message, ...body }, { status, headers: { 'content-type': 'application/problem+json' } });
+}
+
 /**
- * The `handle` for `hooks.server.ts`. A request that carries a Bridge
- * credential (a token this issuer issued, or a Bridge key) is checked before
- * any route runs: a bad or ended one is answered 401, and one that cannot be
- * checked right now 503. Any other request goes on with `actor: null`,
- * including one with an `Authorization` header that is not Bridge's; protect
- * a route with `requireActor`, and leave routes out with `skip`.
+ * The `handle` for `hooks.server.ts`. Every request is checked before any route runs.
  *
- * Throws when `appKey` is missing or empty (except while SvelteKit builds),
- * so a server that could check no token never starts quietly.
+ * A request that carries a Bridge credential (a token this issuer issued, or a Bridge key) is checked first: a bad or
+ * ended one is answered 401, and one that cannot be checked right now 503. An `Authorization` header that is not
+ * Bridge's is left to the app. Then the route `rules` decide (see {@link BridgeHandleOptions.rules}): every API route,
+ * form action, server load and page is protected unless a rule makes it public. Leave routes out with `skip`.
+ *
+ * The issuer comes from `PUBLIC_BRIDGE_ISSUER` and the key from `BRIDGE_APP_KEY` unless given. Throws when the key is
+ * missing or empty (except while SvelteKit builds), so a server that could check no token never starts quietly.
  */
-export function bridgeHandle(options: BridgeHandleOptions): Handle {
+export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
+	// Explicit options win; the environment is read as the hooks load (never the private one while SvelteKit builds).
+	const issuer = options.issuer ?? envValue(publicEnv, 'PUBLIC_BRIDGE_ISSUER');
+	const appKey = options.appKey ?? (building ? undefined : envValue(privateEnv, 'BRIDGE_APP_KEY'));
+	if (issuer === undefined) {
+		// Prerendering may load the hooks without the environment: nothing is checked while SvelteKit builds.
+		if (building) return ({ event, resolve }) => resolve(event);
+		throw new Error(NO_ISSUER);
+	}
 	// Without the app key the revocation list cannot be read and every token would be refused: say so when the app starts,
 	// not as a 401 on each call. Skipped while SvelteKit builds (prerendering loads the hooks without the server's secrets).
-	if (!building && (typeof options.appKey !== 'string' || options.appKey.trim() === '')) throw new Error(NO_APP_KEY);
-	const { strictWrites = true, skip, passkeyFiles = true, rules, defaultAccess, ...given } = options;
+	if (!building && (typeof appKey !== 'string' || appKey.trim() === '')) throw new Error(NO_APP_KEY);
+	const { strictWrites = true, skip, passkeyFiles = true, rules, defaultAccess, issuer: _issuer, appKey: _appKey, ...rest } = options;
+	const given: BridgeServerOptions = { ...rest, issuer, ...(appKey === undefined ? {} : { appKey }) };
 	// While SvelteKit builds, the server's secrets are not there: no session is made (and none is refused).
 	const { session: sessionOptions, ...withoutSession } = given;
 	const serverOptions: BridgeServerOptions = building || sessionOptions === undefined ? withoutSession : given;
 	const server = serverFor(serverOptions);
 	const sessionOn = serverOptions.session !== undefined;
-	const pages = sessionOn ? pageRules(rules, defaultAccess, options.issuer) : null;
+	// The rules for every request, with bridgeBootstrap's defaults (where the sign-in page is, where a person lands).
+	const config = pageRules(rules, defaultAccess, issuer);
 	const files = passkeyFiles ? passkeyFilesOf(server) : null;
 	const handle: Handle = async ({ event, resolve }) => {
 		let actor: Actor | null = null;
 		// Read for the workspace check on a person's write: a gate on this request uses it, not a second call.
 		let checkedFlags: FlagSet | null = null;
 		const skipped = skip?.(event) === true;
-		const page = sessionOn ? pageLoadOf(event.request, event.url, (event as { isDataRequest?: boolean }).isDataRequest) : null;
+		const dataRequest = (event as { isDataRequest?: boolean }).isDataRequest === true;
+		const page = pageLoadOf(event.request, event.url, dataRequest);
 		// The session's access token, as the request's bearer; null without a session (or when the request brings its own).
 		let sessionAuthorization: string | null = null;
 		let sessionEnded = false;
@@ -329,7 +395,7 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 		}
 		// What the checks and flag reads see: the request, with the session's token as its bearer.
 		const credentialed = sessionAuthorization === null ? event.request : { headers: withAuthorization(event.request.headers, sessionAuthorization), method: event.request.method };
-		if (!skipped && (sessionAuthorization !== null || carriesBridgeCredential(event.request, options.issuer))) {
+		if (!skipped && (sessionAuthorization !== null || carriesBridgeCredential(event.request, issuer))) {
 			const strict = strictWrites && WRITES.has(event.request.method);
 			const checked = await server.check(credentialed, { strict });
 			if (!checked.ok) {
@@ -357,7 +423,7 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 			flags(hints) {
 				// A credential nothing checked (a `skip` route) is never forwarded: it may be a key
 				// from someone else's Bridge app, and that app's flag results would come back.
-				if (actor === null && carriesBridgeCredential(event.request, options.issuer)) return Promise.resolve(new FlagSet());
+				if (actor === null && carriesBridgeCredential(event.request, issuer)) return Promise.resolve(new FlagSet());
 				const workspace = actor !== null && isKey(actor) ? workspaceNamedBy(event.request.headers) : undefined;
 				const noHints = hints === undefined || Object.keys(hints).length === 0;
 				flags ??= noHints && checkedFlags !== null ? Promise.resolve(checkedFlags) : server.flags.forRequest(actor === null ? event.request : credentialed, hints, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
@@ -372,13 +438,31 @@ export function bridgeHandle(options: BridgeHandleOptions): Handle {
 		};
 		states.set(locals, state);
 		(event.locals as { bridge?: BridgeLocals }).bridge = locals;
-		// In session mode a page is decided before it loads, by the same rules as the browser's guard: a signed-out
-		// visitor never gets a protected page's HTML or data. Thrown, so SvelteKit answers a navigation's data request too.
-		if (pages !== null && page !== null && !skipped && locals.session !== null) {
-			const flagResults = pageNeedsFlags(pages, page) ? await locals.flags() : null;
-			const decision = decidePage(pages, event.url, page, locals.session, { enabled: (key) => flagResults?.enabled(key) ?? false });
-			if (decision.type === 'sign-in' || decision.type === 'redirect') redirect(307, decision.to);
-			if (decision.type === 'forbidden') error(403, 'Forbidden');
+		// The rules, before any code of the app's runs. Never for a `skip` route, a CORS preflight (it carries no
+		// credential by design), the passkey files (phones fetch them signed out) or while SvelteKit builds.
+		const exempt = skipped || building || event.request.method === 'OPTIONS' || isPasskeyFileRequest(event.request.method, event.url.pathname);
+		if (!exempt && page !== null) {
+			// A page or a server load, in session mode: decided by the same rules and code as the browser's guard. Thrown,
+			// so SvelteKit answers a navigation's data request too. Without the session (ssr off) the server cannot know
+			// who is signed in on a page load: the page's shell runs none of the app's server code and bridgeBootstrap's
+			// guard decides it in the browser, where the token is; a server load's data request never carries the token
+			// (SvelteKit's own fetch sends none), so it is left to the load's own require(event), as before. Sending it to
+			// sign-in would loop: the browser's guard sends a signed-in person straight back.
+			if (sessionOn && locals.session !== null) {
+				const flagResults = pageNeedsFlags(config, page) ? await locals.flags() : null;
+				const decision = decidePage(config, event.url, page, locals.session, { enabled: (key) => flagResults?.enabled(key) ?? false });
+				if (decision.type === 'sign-in') redirect(307, decision.to);
+				if (decision.type === 'redirect') {
+					if (decision.reason === 'flag' && findRule(normalizePath(page), config.rules)?.redirectTo === undefined) error(403, 'Forbidden');
+					redirect(307, decision.to);
+				}
+				if (decision.type === 'forbidden') error(403, 'Forbidden');
+			}
+		} else if (!exempt) {
+			// An API route or a form action: a problem, never a redirect.
+			const refused = await callRefusal(config, event.url.pathname, state.actor, locals);
+			if (refused !== null) return answer(refused);
+			if (state.actor !== null && findRule(normalizePath(event.url.pathname), config.rules)?.featureFlag !== undefined) state.admitted = true;
 		}
 		return resolve(event);
 	};
@@ -485,24 +569,50 @@ function unmetFlag(flags: FlagSet, requirement: FlagRequirement): string | null 
 }
 
 /** 402 `FEATURE_NOT_IN_PLAN` when the plan keeps the flag off, 403 `FEATURE_OFF` otherwise, as bridge-nestjs answers. */
-function refuseFeature(flags: FlagSet, flag: string, manageRoute: string): never {
+function featureRefusal(flags: FlagSet, flag: string, manageRoute: string): { status: 402 | 403; body: Record<string, unknown> & { message: string } } {
 	const reason = flags.reason(flag);
 	if (reason.entitlement !== null || reason.why === 'plan') {
 		const message = reason.entitlement !== null ? `Your plan does not include '${reason.entitlement}'. Upgrade to use it.` : 'Your plan does not allow this. Upgrade to use it.';
-		refuse(402, {
-			code: 'FEATURE_NOT_IN_PLAN',
-			type: reason.entitlement !== null ? 'urn:bridge:problem:entitlement-missing' : 'urn:bridge:problem:limit-reached',
-			title: 'Payment required',
+		return {
 			status: 402,
-			detail: message,
-			message,
-			flag,
-			...(reason.entitlement === null ? { reason: 'limit_reached' } : { feature: reason.entitlement, entitlement: reason.entitlement }),
-			...(reason.why === null ? {} : { why: reason.why }),
-			fix: manageRoute,
-		});
+			body: {
+				code: 'FEATURE_NOT_IN_PLAN',
+				type: reason.entitlement !== null ? 'urn:bridge:problem:entitlement-missing' : 'urn:bridge:problem:limit-reached',
+				title: 'Payment required',
+				status: 402,
+				detail: message,
+				message,
+				flag,
+				...(reason.entitlement === null ? { reason: 'limit_reached' } : { feature: reason.entitlement, entitlement: reason.entitlement }),
+				...(reason.why === null ? {} : { why: reason.why }),
+				fix: manageRoute,
+			},
+		};
 	}
-	refuse(403, { code: 'FEATURE_OFF', message: `Feature flag '${flag}' is not enabled`, flag, ...(reason.why === null ? {} : { why: reason.why }), fix: 'This feature is not available to this caller.' });
+	return { status: 403, body: { code: 'FEATURE_OFF', message: `Feature flag '${flag}' is not enabled`, flag, ...(reason.why === null ? {} : { why: reason.why }), fix: 'This feature is not available to this caller.' } };
+}
+
+function refuseFeature(flags: FlagSet, flag: string, manageRoute: string): never {
+	const { status, body } = featureRefusal(flags, flag, manageRoute);
+	refuse(status, body);
+}
+
+/**
+ * The rules' answer to an API call or form action, as `require` decides it: null to go on, or the refusal as a problem.
+ * No caller on a route no rule makes public: 401. A rule's `featureFlag` off for the caller: 403 `FEATURE_OFF`, or 402
+ * `FEATURE_NOT_IN_PLAN` when the plan is why. A key on a route whose rule names no flag goes on: the route's own
+ * `require` decides it (`locals.bridge.actor` stays null for it until then).
+ */
+async function callRefusal(config: ResolvedConfig, path: string, actor: Actor | null, locals: BridgeLocals): Promise<Response | null> {
+	const rule = findRule(normalizePath(path), config.rules);
+	const open = rule?.public ?? config.defaultAccess === 'public';
+	if (actor === null) return open ? null : refusal(401, missingMessage('any'));
+	if (rule?.featureFlag === undefined) return null;
+	const flags = await locals.flags();
+	const unmet = unmetFlag(flags, rule.featureFlag);
+	if (unmet === null) return null;
+	const { status, body } = featureRefusal(flags, unmet, '/subscription');
+	return problem(status, body);
 }
 
 /**

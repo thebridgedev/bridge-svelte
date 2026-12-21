@@ -1,4 +1,5 @@
-// The app's server checks the token each API call carries, through Bridge.
+// The app's server checks the token each API call carries, through Bridge, and applies the same route rules as the
+// pages to every API route and form action (and, in session mode, to pages and server loads).
 // BRIDGE_APP_KEY (the app's own key, server-side only) is needed to check tokens and count usage: bridgeHandle refuses
 // to start without it. On SvelteKit 3 it must be declared in src/env.ts (scripts/test-kit.sh writes one).
 //
@@ -19,5 +20,5 @@ const session =
 	publicEnv.PUBLIC_DEMO_SESSION === 'true' ? { secret: env.BRIDGE_SESSION_SECRET ?? '', ...(base ? { base } : {}) } : undefined;
 
 export const handle: Handle = issuer
-	? bridgeHandle({ issuer, appKey: env.BRIDGE_APP_KEY, ...(session === undefined ? {} : { session, rules }) })
+	? bridgeHandle({ issuer, appKey: env.BRIDGE_APP_KEY, rules, ...(session === undefined ? {} : { session }) })
 	: ({ event, resolve }) => resolve(event);

@@ -37,6 +37,16 @@ test.describe('@TBP-741 the app from the packed package', () => {
 		expect(response.status()).toBe(401);
 	});
 
+	test('@TBP-1363 the rules protect every API route: a problem before the route runs, and a public one answers', async ({ request }) => {
+		// bridgeHandle({ rules }) alone: the issuer and the key came from the environment.
+		const refused = await request.get('/api/caller');
+		expect(refused.status()).toBe(401);
+		expect(refused.headers()['content-type']).toBe('application/problem+json');
+		const health = await request.get('/api/health');
+		expect(health.status()).toBe(200);
+		expect(await health.json()).toEqual({ ok: true });
+	});
+
 	test('@TBP-1318 the server session: a protected page is refused before any HTML, a public one renders on the server', async ({ request, browser }) => {
 		// In session mode the hook decides the page by the rules before it loads.
 		const page = await request.get('/account', { maxRedirects: 0, headers: { accept: 'text/html' } });

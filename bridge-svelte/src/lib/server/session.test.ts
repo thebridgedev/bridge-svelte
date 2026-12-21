@@ -466,10 +466,29 @@ describe('server session: pages, decided before they load (bridge-svelte rows)',
 		expect(on.response.status).toBe(200);
 	});
 
-	it('leaves API calls to require(event): no redirect, a 401 with the reason', async () => {
+	it('refuses an API call with no session by the rules (TBP-1363): no redirect, a 401 problem, and the route never runs', async () => {
 		const bridge = await sessionStandIn();
 		const ran = await kit(handleFor(bridge), requestTo('/api/me', null, { headers: { accept: 'application/json' } }));
 		expect(ran.response.status).toBe(401);
+		expect(ran.response.headers.get('content-type')).toBe('application/problem+json');
+		expect(ran.resolved).toBe(false);
+	});
+
+	it('sends a page whose flag is off and whose rule names no redirectTo to 403 (TBP-1363)', async () => {
+		const { handle, jar } = await signedIn({ rules: [{ match: '/', public: true }, { match: '/payroll', featureFlag: 'payroll' }] });
+		const ran = await kit(handle, requestTo('/payroll', jar, { headers: html }), { route: 'page' });
+		expect(ran.response.status).toBe(403);
+		expect(ran.resolved).toBe(false);
+	});
+
+	it('decides a form action by the rules with the session: through when signed in, a 401 problem without (TBP-1363)', async () => {
+		const { handle, jar } = await signedIn();
+		const form = { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html' } };
+		expect((await kit(handle, requestTo('/dashboard?/save', jar, form), { route: 'page' })).response.status).toBe(200);
+		const refused = await kit(handle, requestTo('/dashboard?/save', null, form), { route: 'page' });
+		expect(refused.response.status).toBe(401);
+		expect(refused.response.headers.get('content-type')).toBe('application/problem+json');
+		expect(refused.resolved).toBe(false);
 	});
 
 	it('takes defaultAccess: public pages unless a rule says otherwise', async () => {

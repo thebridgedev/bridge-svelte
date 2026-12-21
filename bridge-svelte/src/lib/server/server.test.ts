@@ -2,13 +2,15 @@
  * The server helpers against tokens and revocation lists signed exactly like
  * Bridge's (auth-core's fixtures), so the 401s and 503s are the real ones.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP, makeKeyRing, mint, tamper, type KeyRing } from '../../../test-fixtures/signed/fixtures.js';
 import { fakeRevocationList, makeLaneKey, type LaneKey } from '../../../test-fixtures/signed/revocation-fixtures.js';
 import { isHttpError } from '@sveltejs/kit';
 import { bridgeHandle, flagsFor, meter, require, requireActor, requireFlag, type RequireOptions } from './index.js';
 import { forgetDeprecations } from './deprecated.js';
 import { setBuilding } from '../../../test-stubs/app-environment.js';
+import { env as publicEnv } from '../../../test-stubs/env-public.js';
+import { env as privateEnv } from '../../../test-stubs/env-private.js';
 
 const ORIGIN = 'https://bridge.test';
 const ISSUER = `${ORIGIN}/identity-access/apps/${APP}`;
@@ -55,7 +57,9 @@ async function issuer(options: { listNow?: () => number; workspaceFlags?: boolea
 			const person = new Request(input, init).headers.get('authorization')?.startsWith('Bearer ') === true;
 			// The workspace's own flags, which a person's write is checked against (active and paid).
 			const workspace = person && options.workspaceFlags === true ? [{ key: 'bridge-workspace-active', value: true, reason: 'STATIC' }, { key: 'bridge-workspace-paid', value: true, reason: 'STATIC' }] : [];
-			return Response.json({ flags: [{ key: 'reports', value: person || (known?.reports ?? false), reason: 'TARGETING_MATCH' }, ...workspace] });
+			// `exports` is a plan feature no one's plan has: off, with the entitlement that would turn it on.
+			const exports = { key: 'exports', value: false, reason: 'TARGETING_MATCH', metadata: { why: 'plan', entitlement: 'exports' } };
+			return Response.json({ flags: [{ key: 'reports', value: person || (known?.reports ?? false), reason: 'TARGETING_MATCH' }, exports, ...workspace] });
 		}
 		if (url === INTROSPECT) {
 			const { token } = (await new Request(input, init).json()) as { token: string };
@@ -145,9 +149,9 @@ describe('bridgeHandle', () => {
 		expect(write.resolve).not.toHaveBeenCalled();
 	});
 
-	it('leaves Authorization that is not Bridge\'s to the app: basic auth, a route\'s own bearer secret', async () => {
+	it('leaves Authorization that is not Bridge\'s to the app on a public route: basic auth, a route\'s own bearer secret', async () => {
 		const { fetchFn } = await issuer();
-		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn, rules: [{ match: '/api/*', public: true }] });
 		for (const authorization of ['Basic dXNlcjpwYXNz', 'Bearer cron-secret-123', `Bearer ${'x'.repeat(10)}.${btoa(JSON.stringify({ iss: 'https://elsewhere.test' }))}.sig`]) {
 			const event = eventFor({ authorization });
 			const { response, resolve } = await run(handle, event);
@@ -167,8 +171,8 @@ describe('bridgeHandle', () => {
 		expect((await run(handle, eventFor({ authorization: `Bearer ${forged}` }, 'POST', '/api/tickets'))).response.status).toBe(401);
 	});
 
-	it('lets a request without a credential through with no actor', async () => {
-		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: offline, discoveryRetryMs: 60000 });
+	it('lets a request without a credential through with no actor on a public route', async () => {
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: offline, discoveryRetryMs: 60000, defaultAccess: 'public' });
 		const event = eventFor();
 		const { response } = await run(handle, event);
 		expect(await response.text()).toBe('ok');
@@ -367,7 +371,8 @@ describe('require (naming table D3): the one server sign-in check, deciding as e
 		({ fetchFn, ring } = await issuer());
 	});
 	async function call(headers: Record<string, string>, options: RequireOptions = {}, method = 'GET') {
-		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn });
+		// On a route the rules make public, so require decides alone (the rules have tests of their own).
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn, defaultAccess: 'public' });
 		const event = eventFor(headers, method);
 		let answer: { status: number; body: Record<string, unknown> } = { status: 0, body: {} };
 		await handle({
@@ -430,5 +435,185 @@ describe('require (naming table D3): the one server sign-in check, deciding as e
 		expect(warn.mock.calls.filter(([message]) => String(message).includes('requireActor'))).toHaveLength(1);
 		expect(String(warn.mock.calls[0]?.[0])).toContain('use require(event');
 		warn.mockRestore();
+	});
+});
+
+describe('route rules on every request (TBP-1363): API routes, form actions, server loads', () => {
+	const RULES = [
+		{ match: '/pricing', public: true },
+		{ match: '/api/health', public: true },
+		{ match: '/api/webhooks/*', public: true },
+		{ match: '/api/reports/*', featureFlag: 'reports' },
+		{ match: '/api/payroll', featureFlag: 'payroll' },
+		{ match: '/api/exports', featureFlag: 'exports' },
+		{ match: '/reports', featureFlag: 'payroll', redirectTo: '/pricing' },
+		{ match: '/payroll', featureFlag: 'payroll' },
+	];
+	let fetchFn: typeof fetch;
+	let ring: KeyRing;
+	let handle: ReturnType<typeof bridgeHandle>;
+	beforeEach(async () => {
+		// The workspace is active and paid, so a person's write is decided by the rules alone.
+		({ fetchFn, ring } = await issuer({ workspaceFlags: true }));
+		handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn, rules: RULES });
+	});
+	afterEach(() => {
+		setBuilding(false);
+		for (const env of [publicEnv, privateEnv]) for (const key of Object.keys(env)) delete env[key];
+	});
+	const person = async () => ({ authorization: `Bearer ${await personToken(ring)}` });
+	const problemOf = async (response: Response) => ({ status: response.status, type: response.headers.get('content-type'), body: (await response.json()) as Record<string, unknown> });
+	/** A page load or a server load, as SvelteKit sends it. */
+	function pageEvent(path: string, headers: Record<string, string> = {}, dataRequest = false) {
+		return { ...eventFor({ accept: 'text/html', ...headers }, 'GET', path), isDataRequest: dataRequest };
+	}
+	async function thrown(promise: Promise<unknown>): Promise<unknown> {
+		try {
+			await promise;
+		} catch (failure) {
+			return failure;
+		}
+		return null;
+	}
+
+	it('protects every API route by default: no token is a 401 problem, and the route never runs', async () => {
+		for (const method of ['GET', 'POST', 'DELETE']) {
+			const { response, resolve } = await run(handle, eventFor({}, method, '/api/invoices/42'));
+			expect(resolve, method).not.toHaveBeenCalled();
+			const refused = await problemOf(response);
+			expect(refused).toMatchObject({ status: 401, type: 'application/problem+json', body: { status: 401, title: 'Unauthorized', message: expect.stringContaining('needs a credential') } });
+			expect(response.headers.get('www-authenticate')).toBe('Bearer');
+		}
+	});
+
+	it('lets a signed-in person through to the route', async () => {
+		const event = eventFor(await person(), 'GET', '/api/invoices/42');
+		const { response, resolve } = await run(handle, event);
+		expect(response.status).toBe(200);
+		expect(resolve).toHaveBeenCalledOnce();
+		expect((event.locals['bridge'] as { actor: { id: string } }).actor.id).toBe('usr-alice');
+	});
+
+	it('lets anyone through a route a rule makes public, with a wildcard too', async () => {
+		for (const path of ['/api/health', '/api/webhooks/stripe', '/api/webhooks/github/push']) {
+			const { response, resolve } = await run(handle, eventFor({}, 'POST', path));
+			expect(response.status, path).toBe(200);
+			expect(resolve).toHaveBeenCalledOnce();
+		}
+	});
+
+	it('takes defaultAccess: public, so only what the rules protect is protected', async () => {
+		const open = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn, rules: [{ match: '/api/admin/*', public: false }], defaultAccess: 'public' });
+		expect((await run(open, eventFor({}, 'GET', '/api/anything'))).response.status).toBe(200);
+		expect((await run(open, eventFor({}, 'GET', '/api/admin/users'))).response.status).toBe(401);
+	});
+
+	it('a flag the rule names: through when on, 403 FEATURE_OFF when off, 402 FEATURE_NOT_IN_PLAN when the plan is why', async () => {
+		expect((await run(handle, eventFor(await person(), 'GET', '/api/reports/monthly'))).response.status).toBe(200);
+		const off = await run(handle, eventFor(await person(), 'GET', '/api/payroll'));
+		expect(off.resolve).not.toHaveBeenCalled();
+		expect(await problemOf(off.response)).toMatchObject({ status: 403, type: 'application/problem+json', body: { status: 403, code: 'FEATURE_OFF', flag: 'payroll', message: "Feature flag 'payroll' is not enabled" } });
+		const plan = await run(handle, eventFor(await person(), 'POST', '/api/exports'));
+		expect(plan.resolve).not.toHaveBeenCalled();
+		expect(await problemOf(plan.response)).toMatchObject({
+			status: 402,
+			type: 'application/problem+json',
+			body: { status: 402, code: 'FEATURE_NOT_IN_PLAN', type: 'urn:bridge:problem:entitlement-missing', flag: 'exports', entitlement: 'exports', fix: '/subscription' },
+		});
+	});
+
+	it('gives the same refusal bodies as require(event, { featureFlag })', async () => {
+		const viaRequire = async (flag: string) => {
+			const open = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn, defaultAccess: 'public' });
+			const event = eventFor(await person(), 'GET', '/api/x');
+			let body: Record<string, unknown> = {};
+			await open({ event, resolve: async () => {
+				try {
+					await require(event as never, { featureFlag: flag });
+				} catch (failure) {
+					if (isHttpError(failure)) body = failure.body as unknown as Record<string, unknown>;
+				}
+				return new Response(null);
+			} } as never);
+			return body;
+		};
+		for (const [flag, path] of [['payroll', '/api/payroll'], ['exports', '/api/exports']] as const) {
+			const fromRules = (await problemOf((await run(handle, eventFor(await person(), 'GET', path))).response)).body;
+			expect(fromRules).toMatchObject(await viaRequire(flag));
+		}
+	});
+
+	it('answers 401 once the session has ended, and 503 with Retry-After 5 while Bridge cannot check the token', async () => {
+		const { ring: ended, list, fetchFn: endedFetch } = await issuer();
+		const watching = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: endedFetch, revocationIntervalMs: 20, rules: RULES });
+		const token = await personToken(ended);
+		await list.revoke('identity-access', { kind: 'session', id: 'ses-1' });
+		let response = (await run(watching, eventFor({ authorization: `Bearer ${token}` }, 'GET', '/api/invoices'))).response;
+		for (let tries = 0; response.status === 200 && tries < 100; tries += 1) {
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			response = (await run(watching, eventFor({ authorization: `Bearer ${token}` }, 'GET', '/api/invoices'))).response;
+		}
+		expect(await problemOf(response)).toMatchObject({ status: 401, type: 'application/problem+json', body: { code: 'revoked' } });
+
+		const down = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: offline, discoveryRetryMs: 60000, rules: RULES });
+		const unreachable = await run(down, eventFor(await person(), 'GET', '/api/invoices'));
+		expect(unreachable.response.status).toBe(503);
+		expect(unreachable.response.headers.get('retry-after')).toBe('5');
+		expect(unreachable.resolve).not.toHaveBeenCalled();
+	});
+
+	it('refuses a form action like an API route: a problem, never a redirect', async () => {
+		const form = { 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html' };
+		const { response, resolve } = await run(handle, eventFor(form, 'POST', '/account?/save'));
+		expect(resolve).not.toHaveBeenCalled();
+		expect(await problemOf(response)).toMatchObject({ status: 401, type: 'application/problem+json' });
+		const flagged = await run(handle, eventFor({ ...form, ...(await person()) }, 'POST', '/payroll?/approve'));
+		expect(await problemOf(flagged.response)).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF' } });
+		expect((await run(handle, eventFor({ ...form, ...(await person()) }, 'POST', '/account?/save'))).response.status).toBe(200);
+	});
+
+	it('a key: on to the route where no rule names a flag (require decides), let in by a rule flag on for it, 403 when off', async () => {
+		const plain = eventFor({ 'x-api-key': 'key-holder' }, 'GET', '/api/invoices');
+		const { response, resolve } = await run(handle, plain);
+		expect(response.status).toBe(200);
+		expect(resolve).toHaveBeenCalledOnce();
+		expect((plain.locals['bridge'] as { actor: unknown }).actor).toBeNull();
+		const gated = eventFor({ 'x-api-key': 'key-holder' }, 'GET', '/api/reports/monthly');
+		expect((await run(handle, gated)).response.status).toBe(200);
+		expect((gated.locals['bridge'] as { actor: { kind: string } }).actor.kind).toBe('app_key');
+		expect(await problemOf((await run(handle, eventFor({ 'x-api-key': 'key-bare' }, 'GET', '/api/reports/monthly'))).response)).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF' } });
+	});
+
+	it('without the session (ssr off): pages and server loads are left to the browser guard and require(event), as before', async () => {
+		const page = await run(handle, pageEvent('/account'));
+		expect(page.resolve).toHaveBeenCalledOnce();
+		const load = pageEvent('/account', {}, true);
+		expect((await run(handle, load)).resolve).toHaveBeenCalledOnce();
+		expect((await thrown(require(load as never))) as { status: number }).toMatchObject({ status: 401 });
+	});
+
+	it('never refuses a skip route, a CORS preflight, the passkey files, or anything while SvelteKit builds', async () => {
+		const skipping = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: fetchFn, rules: RULES, passkeyFiles: false, skip: (event) => event.url.pathname.startsWith('/api/cron') });
+		expect((await run(skipping, eventFor({}, 'POST', '/api/cron/nightly'))).response.status).toBe(200);
+		expect((await run(skipping, eventFor({}, 'OPTIONS', '/api/invoices'))).response.status).toBe(200);
+		expect((await run(skipping, eventFor({}, 'GET', '/.well-known/assetlinks.json'))).response.status).toBe(200);
+		setBuilding(true);
+		expect((await run(skipping, eventFor({}, 'GET', '/api/invoices'))).response.status).toBe(200);
+	});
+
+	it('reads the issuer from PUBLIC_BRIDGE_ISSUER and the key from BRIDGE_APP_KEY; explicit options win', async () => {
+		publicEnv['PUBLIC_BRIDGE_ISSUER'] = ISSUER;
+		privateEnv['BRIDGE_APP_KEY'] = 'app-key-1';
+		const fromEnv = bridgeHandle({ rules: RULES, fetch: fetchFn });
+		expect((await run(fromEnv, eventFor(await person(), 'GET', '/api/invoices'))).response.status).toBe(200);
+		expect((await run(fromEnv, eventFor({}, 'GET', '/api/invoices'))).response.status).toBe(401);
+		// An explicit issuer wins: a token from the environment's issuer is not this one's, so it is not Bridge's here.
+		const explicit = bridgeHandle({ issuer: 'https://other.test/identity-access/apps/x', rules: RULES, fetch: fetchFn });
+		expect((await run(explicit, eventFor(await person(), 'GET', '/api/invoices'))).response.status).toBe(401);
+		delete privateEnv['BRIDGE_APP_KEY'];
+		expect(() => bridgeHandle({ rules: RULES })).toThrow(/no app key/);
+		expect(() => bridgeHandle({ rules: RULES, appKey: 'given', fetch: offline, discoveryRetryMs: 60000 })).not.toThrow();
+		delete publicEnv['PUBLIC_BRIDGE_ISSUER'];
+		expect(() => bridgeHandle({ rules: RULES, appKey: 'given', fetch: offline })).toThrow(/no issuer.*PUBLIC_BRIDGE_ISSUER/);
 	});
 });

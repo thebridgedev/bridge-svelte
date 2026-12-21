@@ -17,6 +17,7 @@ export default defineConfig({
 			'$app/navigation': stub('app-navigation.ts'),
 			'$app/state': stub('app-state.ts'),
 			'$env/dynamic/public': stub('env-public.ts'),
+			'$env/dynamic/private': stub('env-private.ts'),
 		},
 	},
 	test: {

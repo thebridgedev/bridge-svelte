@@ -108,6 +108,15 @@ export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDG
 
 // src/routes/+layout.server.ts: who is signed in (never a token), for bridgeBootstrap
 export const load = ({ locals }) => ({ session: locals.bridge.session });
+
+// src/app.d.ts: tells TypeScript about locals.bridge (without it, `npm run check` fails on the line above)
+import type { BridgeLocals } from '@nebulr-group/bridge-svelte/server';
+declare global {
+  namespace App {
+    interface Locals { bridge: BridgeLocals }
+  }
+}
+export {};
 ```
 
 `rules` are the same as `bridgeBootstrap`'s (share one list). Register `https://<your app>/auth/session/callback` as a sign-in return. Load functions read `event.locals.bridge.session`; `require(event)` and `flagsFor(event)` work as before. See [Your server](https://github.com/thebridgedev/bridge-svelte/blob/v1/learning/server/server.md#pages-rendered-on-the-server-the-sign-in-session).

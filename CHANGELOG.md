@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.47] - 2026-12-21
+
+On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.39 (was alpha.38): the server sign-in session's clear answer when Bridge refuses a sign-in (TBP-1355, TBP-1360).
+
+### Fixed
+
+- **A sign-in that Bridge refuses says why (TBP-1355).** With the server sign-in session (`bridgeHandle({ session })`), when Bridge refuses the sign-in request, for example because `https://<your app>/auth/session/callback` is not registered as a sign-in return, `/auth/session/start` now answers 500 `misconfigured` with Bridge's reason and what to fix ("Bridge refused… register <callback>"), and says so in the server log, instead of 503 "Bridge cannot be reached". From auth-core 1.0.0-alpha.39; no change in this package's code.
+- **The README's server sign-in session passes a fresh app's type check (TBP-1341).** In an app made by `sv create`, `npm run check` failed on the README's `+layout.server.ts` with `Property 'bridge' does not exist on type 'Locals'`: the README never said to type `locals.bridge`. It now shows the `src/app.d.ts` lines (`interface Locals { bridge: BridgeLocals }`), as the server guide already did. No change in the package's code. The packed-package test now makes its app with Svelte's own starter (sv 0.17 for SvelteKit 2, sv 1 for SvelteKit 3) and runs the starter's `npm run check` on it, on every pull request, before every publish and nightly.
+
 ## [1.0.0-alpha.46] - 2026-12-18
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.38 (was 1.0.0-alpha.37): `signInMismatch` (TBP-1354).

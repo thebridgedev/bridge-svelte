@@ -176,7 +176,7 @@ export interface BridgeHandleOptions extends Omit<BridgeServerOptions, 'issuer' 
 	 * an ended session, 403 `FEATURE_OFF` when the flag is off, 402 `FEATURE_NOT_IN_PLAN` when the flag needs a plan the
 	 * workspace is not on, 503 (`Retry-After: 5`) while Bridge cannot be reached. A page or server `load` is sent to
 	 * sign-in (307; "Your session ended" when it did), to the rule's `redirectTo` when its flag is off (else 403), and
-	 * gets 503 while Bridge cannot be reached. An app with server code of its own runs the session (`session`), so pages
+	 * gets 503 while Bridge cannot be reached. With SSR on the app runs the session (`session`), so pages
 	 * and server loads are decided here. Without it, API routes still take the token `bridgeFetch` sends, pages stay with
 	 * `bridgeBootstrap`'s guard in the browser, and a protected server load or form action, which SvelteKit sends with no
 	 * token, is refused 401 saying it needs the server session (a warning says so once per route in development).

@@ -109,7 +109,7 @@ if kill -0 "$nosecret" 2>/dev/null; then
   kill "$nosecret" 2>/dev/null || true
   echo "the app started without BRIDGE_SESSION_SECRET; bridgeHandle should refuse to" >&2; tail -20 no-secret.log >&2; exit 1
 fi
-if ! grep -q 'session mode needs a secret' no-secret.log; then
+if ! grep -qE 'session mode needs a secret|BRIDGE_SESSION_SECRET, which is empty' no-secret.log; then
   echo "the app stopped without BRIDGE_SESSION_SECRET, but not with the no-secret error" >&2; tail -20 no-secret.log >&2; exit 1
 fi
 

@@ -45,7 +45,7 @@
 // `building` is in `$app/environment` on SvelteKit 2 and in `$app/env` on 3, which keeps the old name working (it warns
 // in dev) without types for it, as bootstrap.ts does with `$env/dynamic/public`.
 // @ts-ignore -- typed on SvelteKit 2, untyped on 3
-import { building } from '$app/environment';
+import { building, dev } from '$app/environment';
 // SvelteKit 3 names these `$app/env/public` and `$app/env/private` and keeps the old names working (it warns), without
 // types for them, as bootstrap.ts does. On SvelteKit 3 the app declares both variables in src/env.ts.
 // @ts-ignore -- typed on SvelteKit 2, untyped on 3
@@ -118,7 +118,7 @@ export interface BridgeLocals {
 	readonly session: SessionState | null;
 }
 
-export interface BridgeHandleOptions extends Omit<BridgeServerOptions, 'issuer'> {
+export interface BridgeHandleOptions extends Omit<BridgeServerOptions, 'issuer' | 'session'> {
 	/** The issuer, from the app's settings in Bridge. @default the `PUBLIC_BRIDGE_ISSUER` environment variable */
 	readonly issuer?: string;
 	/**
@@ -162,8 +162,11 @@ export interface BridgeHandleOptions extends Omit<BridgeServerOptions, 'issuer'>
 	 * writes the cookies, puts `event.locals.bridge.session` on the request and sends page loads where `rules` say.
 	 * Without a secret it refuses to start (never while SvelteKit builds). Leave it out only for an app with
 	 * `ssr = false`, whose page holds the session itself.
+	 *
+	 * `true` reads the secret from the `BRIDGE_SESSION_SECRET` environment variable (TBP-1363), as the issuer and the app
+	 * key are read; give `{ secret }` to pass the secrets (and `base`) yourself.
 	 */
-	readonly session?: ServerSessionOptions;
+	readonly session?: ServerSessionOptions | true;
 	/**
 	 * The route rules, applied to every request before your code runs: API routes (`+server.ts`), form actions, server
 	 * `load` functions and pages. The same rules, keys and first-match order as `bridgeBootstrap({ rules })` (D1): share
@@ -173,9 +176,10 @@ export interface BridgeHandleOptions extends Omit<BridgeServerOptions, 'issuer'>
 	 * an ended session, 403 `FEATURE_OFF` when the flag is off, 402 `FEATURE_NOT_IN_PLAN` when the flag needs a plan the
 	 * workspace is not on, 503 (`Retry-After: 5`) while Bridge cannot be reached. A page or server `load` is sent to
 	 * sign-in (307; "Your session ended" when it did), to the rule's `redirectTo` when its flag is off (else 403), and
-	 * gets 503 while Bridge cannot be reached. Pages and server loads are decided here in session mode (`session`, ssr
-	 * on). Without the session (`ssr = false`) the browser holds the token and SvelteKit sends none with a page or a
-	 * server load: `bridgeBootstrap`'s guard decides pages in the browser, and a server load checks with `require(event)`.
+	 * gets 503 while Bridge cannot be reached. An app with server code of its own runs the session (`session`), so pages
+	 * and server loads are decided here. Without it, API routes still take the token `bridgeFetch` sends, pages stay with
+	 * `bridgeBootstrap`'s guard in the browser, and a protected server load or form action, which SvelteKit sends with no
+	 * token, is refused 401 saying it needs the server session (a warning says so once per route in development).
 	 *
 	 * A Bridge key on a route whose rule names no flag goes on to the route, where `require(event, { featureFlag })`
 	 * decides it; a rule's `featureFlag` that is on for the key lets it in. `skip` routes, CORS preflights (`OPTIONS`)
@@ -294,6 +298,12 @@ function addressOf(event: RequestEvent): string | undefined {
 }
 
 /** Why `bridgeHandle` will not start without the app key, and the fix for each SvelteKit major (TBP-1288). */
+const NO_SESSION_SECRET =
+	'[bridge] bridgeHandle({ session: true }) reads the session secret from BRIDGE_SESSION_SECRET, which is empty. Add ' +
+	'one of at least 32 random characters to .env (`bridge key create --session` writes one when it is missing), kept ' +
+	"in the server's secrets in production. On SvelteKit 3 a variable is read only once the app declares it: add " +
+	'`BRIDGE_SESSION_SECRET: { schema: (value) => value }` to defineEnvVars in src/env.ts.';
+
 const NO_APP_KEY =
 	'[bridge] bridgeHandle has no app key (appKey is empty), so every token check would be refused: Bridge gives the ' +
 	"revocation list only to the app's own key. Pass appKey: your app's key (`bridge key create`), kept in the " +
@@ -315,6 +325,30 @@ const NO_ISSUER =
 	"[bridge] bridgeHandle has no issuer. Set PUBLIC_BRIDGE_ISSUER to the issuer from your app's settings in Bridge " +
 	'(`bridge app setup` writes it to .env), or pass `issuer`. On SvelteKit 3, declare PUBLIC_BRIDGE_ISSUER in src/env.ts ' +
 	'first (defineEnvVars, public: true).';
+
+const NO_SESSION_LOAD =
+	'This server load needs a signed-in person, and without the server session SvelteKit sends no token with it. Run the ' +
+	'server session (bridgeHandle({ rules, session })), make the route public in the rules, or read the data from a ' +
+	'+server.ts route with bridgeFetch.';
+const NO_SESSION_ACTION =
+	'This form action needs a signed-in person, and without the server session a form post carries no token. Run the ' +
+	'server session (bridgeHandle({ rules, session })), make the route public in the rules, or post to a +server.ts ' +
+	'route with bridgeFetch.';
+
+/** A form action: SvelteKit's enhanced post, a named action (`?/save`), or a form the browser posts for a page. */
+function isFormAction(request: Request, url: URL): boolean {
+	if (request.headers.get('x-sveltekit-action') === 'true' || url.search.startsWith('?/')) return true;
+	const type = request.headers.get('content-type') ?? '';
+	return (type.startsWith('application/x-www-form-urlencoded') || type.startsWith('multipart/form-data')) && (request.headers.get('accept') ?? '').includes('text/html');
+}
+
+/** In development, says once per route that a server load or form action there needs the server session. */
+const warnedNoSession = new Set<string>();
+function warnNoSession(path: string, what: string): void {
+	if (!dev || warnedNoSession.has(`${what} ${path}`)) return;
+	warnedNoSession.add(`${what} ${path}`);
+	console.warn(`[bridge] ${path}: a protected ${what} was refused 401, because bridgeHandle runs without the server session (no token comes with it). An app with server code runs bridgeHandle({ rules, session: { secret } }); or make the route public in the rules.`);
+}
 
 /** A refusal as a problem (`application/problem+json`), with the body `require` gives for the same refusal. */
 function problem(status: number, body: Record<string, unknown> & { message: string }): Response {
@@ -346,7 +380,15 @@ export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
 	// not as a 401 on each call. Skipped while SvelteKit builds (prerendering loads the hooks without the server's secrets).
 	if (!building && (typeof appKey !== 'string' || appKey.trim() === '')) throw new Error(NO_APP_KEY);
 	const { strictWrites = true, skip, passkeyFiles = true, rules, defaultAccess, issuer: _issuer, appKey: _appKey, ...rest } = options;
-	const given: BridgeServerOptions = { ...rest, issuer, ...(appKey === undefined ? {} : { appKey }) };
+	// `session: true` takes the secret from the environment, like the issuer and the key (never while SvelteKit builds).
+	const { session: sessionGiven, ...restWithoutSession } = rest;
+	let session: ServerSessionOptions | undefined;
+	if (sessionGiven === true) {
+		const secret = building ? undefined : envValue(privateEnv, 'BRIDGE_SESSION_SECRET');
+		if (!building && (secret === undefined || secret.trim() === '')) throw new Error(NO_SESSION_SECRET);
+		session = secret === undefined ? undefined : { secret: [secret] };
+	} else session = sessionGiven;
+	const given: BridgeServerOptions = { ...restWithoutSession, issuer, ...(appKey === undefined ? {} : { appKey }), ...(session === undefined ? {} : { session }) };
 	// While SvelteKit builds, the server's secrets are not there: no session is made (and none is refused).
 	const { session: sessionOptions, ...withoutSession } = given;
 	const serverOptions: BridgeServerOptions = building || sessionOptions === undefined ? withoutSession : given;
@@ -443,11 +485,7 @@ export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
 		const exempt = skipped || building || event.request.method === 'OPTIONS' || isPasskeyFileRequest(event.request.method, event.url.pathname);
 		if (!exempt && page !== null) {
 			// A page or a server load, in session mode: decided by the same rules and code as the browser's guard. Thrown,
-			// so SvelteKit answers a navigation's data request too. Without the session (ssr off) the server cannot know
-			// who is signed in on a page load: the page's shell runs none of the app's server code and bridgeBootstrap's
-			// guard decides it in the browser, where the token is; a server load's data request never carries the token
-			// (SvelteKit's own fetch sends none), so it is left to the load's own require(event), as before. Sending it to
-			// sign-in would loop: the browser's guard sends a signed-in person straight back.
+			// so SvelteKit answers a navigation's data request too.
 			if (sessionOn && locals.session !== null) {
 				const flagResults = pageNeedsFlags(config, page) ? await locals.flags() : null;
 				const decision = decidePage(config, event.url, page, locals.session, { enabled: (key) => flagResults?.enabled(key) ?? false });
@@ -457,11 +495,31 @@ export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
 					redirect(307, decision.to);
 				}
 				if (decision.type === 'forbidden') error(403, 'Forbidden');
+			} else if (dataRequest) {
+				// Without the session, a server load's request never carries the token (SvelteKit's own fetch sends none),
+				// so a protected one is refused 401, saying why. Never sent to sign-in: the browser's guard would send a
+				// signed-in person straight back. The page itself (its shell) is left to bridgeBootstrap's guard.
+				const refused = await callRefusal(config, page, state.actor, locals);
+				if (refused !== null) {
+					if (state.actor === null) {
+						warnNoSession(page, 'server load');
+						refuse(401, { message: NO_SESSION_LOAD });
+					}
+					const body = (await refused.json()) as Record<string, unknown> & { message: string };
+					refuse(refused.status, body);
+				}
 			}
 		} else if (!exempt) {
 			// An API route or a form action: a problem, never a redirect.
 			const refused = await callRefusal(config, event.url.pathname, state.actor, locals);
-			if (refused !== null) return answer(refused);
+			if (refused !== null) {
+				// A form action carries no token without the session (the browser posts it, or SvelteKit's own fetch): say why.
+				if (!sessionOn && state.actor === null && isFormAction(event.request, event.url)) {
+					warnNoSession(event.url.pathname, 'form action');
+					return answer(refusal(401, NO_SESSION_ACTION));
+				}
+				return answer(refused);
+			}
 			if (state.actor !== null && findRule(normalizePath(event.url.pathname), config.rules)?.featureFlag !== undefined) state.admitted = true;
 		}
 		return resolve(event);

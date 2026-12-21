@@ -35,7 +35,7 @@ SvelteKit 3 has no `$lib`: import the rules from `'#lib/bridge.rules.js'` there.
 | Bridge can't be reached | `503`, try again in 5 seconds | `503` |
 
 - API routes and form actions get a problem (`application/problem+json`) with the same bodies as `require(event)`: `FEATURE_OFF`, `FEATURE_NOT_IN_PLAN`, `revoked`. A flag Bridge cannot answer for is off, so its route is refused `403`, as `require` answers it.
-- Pages and server loads are decided on the server in session mode (`ssr` on, [below](#pages-rendered-on-the-server-the-sign-in-session)). With `ssr = false` the browser holds the token, and SvelteKit sends none with a page load or a server load's data request: `bridgeBootstrap`'s guard decides pages in the browser, and a server load checks with `require(event)`.
+- Which setup depends on the kind of app. A **front end only** (no server code of its own: `ssr = false`, usually adapter-static, often with a separate backend) needs no `bridgeHandle`: `bridgeBootstrap({ rules })` guards the pages, and your backend checks the token `bridgeFetch` sends. An app with **its own server code** (`+server.ts`, `+page.server.ts`, form actions) runs the [server session](#pages-rendered-on-the-server-the-sign-in-session) with `bridgeHandle({ rules, session })`, which decides pages, server loads, form actions and API routes on the server with the same rules file. Without the session, API routes still take the token `bridgeFetch` sends, but SvelteKit sends none with a server load or a form action: a protected one is refused `401` saying it needs the server session (never sent to sign-in, which would loop), with a warning in development.
 - A Bridge key on a route whose rule names no flag goes on to the route, where `require(event, { featureFlag })` decides it, as before. A rule's `featureFlag` that is on for the key lets it in.
 - Never refused by the rules: `skip` routes, CORS preflights (`OPTIONS`), the passkey files, and anything while SvelteKit builds.
 - `event.locals.bridge` is typed by the package (`App.Locals { bridge: BridgeLocals }`): no `app.d.ts` step.
@@ -75,21 +75,14 @@ SvelteKit renders pages on the server unless the root `+layout.ts` says `export 
 The session secret is your app's own, separate from the app key: at least 32 characters (32 random bytes, base64, is a good one), kept in the server's secrets. It seals the cookies; changing the app key signs nobody out. Pass a list to rotate it: the first seals, every one opens, so put a new one first and drop the old one after 30 days.
 
 ```ts
-// src/hooks.server.ts (SvelteKit 3; declare BRIDGE_SESSION_SECRET in src/env.ts as BRIDGE_APP_KEY is)
-import { BRIDGE_APP_KEY, BRIDGE_SESSION_SECRET } from '$app/env/private';
-import { PUBLIC_BRIDGE_ISSUER } from '$app/env/public';
+// src/hooks.server.ts: the issuer, BRIDGE_APP_KEY and BRIDGE_SESSION_SECRET are read from the environment
 import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
-import { rules } from '$lib/bridge.rules';
+import { rules } from '$lib/bridge.rules'; // SvelteKit 3: '#lib/bridge.rules.js'
 
-export const handle = bridgeHandle({
-  issuer: PUBLIC_BRIDGE_ISSUER,
-  appKey: BRIDGE_APP_KEY,
-  session: { secret: [BRIDGE_SESSION_SECRET] },
-  rules, // the same rules as bridgeBootstrap's
-});
+export const handle = bridgeHandle({ rules, session: true }); // the same rules as bridgeBootstrap's
 ```
 
-On SvelteKit 2 (unlike SvelteKit 3, no declaration), read both from `$env/dynamic/private` as above.
+`session: true` reads the secret from `BRIDGE_SESSION_SECRET` (on SvelteKit 3 declare it in `src/env.ts` as `BRIDGE_APP_KEY` is). To rotate, pass the list yourself: `session: { secret: [newSecret, oldSecret] }`; explicit options always win.
 
 ```ts
 // src/lib/bridge.rules.ts: one list for the server and the page

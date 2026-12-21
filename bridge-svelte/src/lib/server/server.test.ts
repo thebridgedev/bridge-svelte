@@ -562,11 +562,12 @@ describe('route rules on every request (TBP-1363): API routes, form actions, ser
 		expect(unreachable.resolve).not.toHaveBeenCalled();
 	});
 
-	it('refuses a form action like an API route: a problem, never a redirect', async () => {
+	it('refuses a form action like an API route: a problem, never a redirect, saying why without the session', async () => {
 		const form = { 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html' };
 		const { response, resolve } = await run(handle, eventFor(form, 'POST', '/account?/save'));
 		expect(resolve).not.toHaveBeenCalled();
-		expect(await problemOf(response)).toMatchObject({ status: 401, type: 'application/problem+json' });
+		// Without the session a form post carries no token: the problem says so.
+		expect(await problemOf(response)).toMatchObject({ status: 401, type: 'application/problem+json', body: { message: expect.stringContaining('without the server session') } });
 		const flagged = await run(handle, eventFor({ ...form, ...(await person()) }, 'POST', '/payroll?/approve'));
 		expect(await problemOf(flagged.response)).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF' } });
 		expect((await run(handle, eventFor({ ...form, ...(await person()) }, 'POST', '/account?/save'))).response.status).toBe(200);
@@ -584,12 +585,20 @@ describe('route rules on every request (TBP-1363): API routes, form actions, ser
 		expect(await problemOf((await run(handle, eventFor({ 'x-api-key': 'key-bare' }, 'GET', '/api/reports/monthly'))).response)).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF' } });
 	});
 
-	it('without the session (ssr off): pages and server loads are left to the browser guard and require(event), as before', async () => {
+	it('without the session: the page itself is left to the browser guard; a protected server load is refused 401 saying why, with a warning once', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 		const page = await run(handle, pageEvent('/account'));
 		expect(page.resolve).toHaveBeenCalledOnce();
-		const load = pageEvent('/account', {}, true);
-		expect((await run(handle, load)).resolve).toHaveBeenCalledOnce();
-		expect((await thrown(require(load as never))) as { status: number }).toMatchObject({ status: 401 });
+		for (let i = 0; i < 2; i += 1) {
+			const load = await thrown(run(handle, pageEvent('/account', {}, true)));
+			expect(load).toMatchObject({ status: 401, body: { message: expect.stringContaining('without the server session') } });
+		}
+		expect(warn.mock.calls.filter(([line]) => String(line).includes('/account: a protected server load'))).toHaveLength(1);
+		expect((await run(handle, pageEvent('/pricing', {}, true))).response.status).toBe(200);
+		// With a token (bridgeFetch can send one), the rules decide it as for an API route.
+		expect((await run(handle, pageEvent('/account', await person(), true))).response.status).toBe(200);
+		expect(await thrown(run(handle, pageEvent('/payroll', await person(), true)))).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF' } });
+		warn.mockRestore();
 	});
 
 	it('never refuses a skip route, a CORS preflight, the passkey files, or anything while SvelteKit builds', async () => {

@@ -19,6 +19,11 @@ const base = publicEnv.PUBLIC_DEMO_SESSION_BASE;
 const session =
 	publicEnv.PUBLIC_DEMO_SESSION === 'true' ? { secret: env.BRIDGE_SESSION_SECRET ?? '', ...(base ? { base } : {}) } : undefined;
 
+// In browser mode (no session) the demo is a front end with an API: its root +layout.server.ts serves session mode only
+// and returns nothing then, so its data requests are left alone. A real front-end-only app has no server loads; one
+// with server code runs the session (TBP-1363).
+const browserModeLoad = (event: { isDataRequest?: boolean }) => event.isDataRequest === true;
+
 export const handle: Handle = issuer
-	? bridgeHandle({ issuer, appKey: env.BRIDGE_APP_KEY, rules, ...(session === undefined ? {} : { session }) })
+	? bridgeHandle({ issuer, appKey: env.BRIDGE_APP_KEY, rules, ...(session === undefined ? { skip: browserModeLoad } : { session }) })
 	: ({ event, resolve }) => resolve(event);

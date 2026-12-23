@@ -40,7 +40,8 @@ function setUp(options: { passkeyFiles?: boolean; own?: (path: string) => Respon
 		}
 		return new Response(null, { status: 404 });
 	}) as typeof fetch;
-	const handle = bridgeHandle({ issuer, appKey: 'app-key-1', fetch: fetchFn, ...(options.passkeyFiles === undefined ? {} : { passkeyFiles: options.passkeyFiles }) });
+	// Every other path is public here, so what the app itself answers shows (the route rules have tests of their own).
+	const handle = bridgeHandle({ issuer, appKey: 'app-key-1', fetch: fetchFn, defaultAccess: 'public', ...(options.passkeyFiles === undefined ? {} : { passkeyFiles: options.passkeyFiles }) });
 	const resolve = vi.fn(async (event: { url: URL }) => options.own?.(event.url.pathname) ?? new Response('app', { status: 404 }));
 	const get = (path: string, method = 'GET', host = 'acme.io') => {
 		const url = new URL(`https://${host}${path}`);

@@ -17,6 +17,7 @@ import { ALICE, APP_KEY, APP_ORIGIN, ISSUER, SESSION_SECRET, sessionStandIn, typ
 // auth-core's own sealing, for the row with a refresh cookie sealed for another issuer (not a public export).
 import { seal, sealKeys } from '../../../../node_modules/@nebulr-group/bridge-auth-core/dist/server/session-seal.js';
 import { setBuilding } from '../../../test-stubs/app-environment.js';
+import { env as privateEnv } from '../../../test-stubs/env-private.js';
 import { bridgeHandle, flagsFor, require, type BridgeHandleOptions, type BridgeLocals } from './index.js';
 import { cookieOf } from './session.js';
 
@@ -466,10 +467,29 @@ describe('server session: pages, decided before they load (bridge-svelte rows)',
 		expect(on.response.status).toBe(200);
 	});
 
-	it('leaves API calls to require(event): no redirect, a 401 with the reason', async () => {
+	it('refuses an API call with no session by the rules (TBP-1363): no redirect, a 401 problem, and the route never runs', async () => {
 		const bridge = await sessionStandIn();
 		const ran = await kit(handleFor(bridge), requestTo('/api/me', null, { headers: { accept: 'application/json' } }));
 		expect(ran.response.status).toBe(401);
+		expect(ran.response.headers.get('content-type')).toBe('application/problem+json');
+		expect(ran.resolved).toBe(false);
+	});
+
+	it('sends a page whose flag is off and whose rule names no redirectTo to 403 (TBP-1363)', async () => {
+		const { handle, jar } = await signedIn({ rules: [{ match: '/', public: true }, { match: '/payroll', featureFlag: 'payroll' }] });
+		const ran = await kit(handle, requestTo('/payroll', jar, { headers: html }), { route: 'page' });
+		expect(ran.response.status).toBe(403);
+		expect(ran.resolved).toBe(false);
+	});
+
+	it('decides a form action by the rules with the session: through when signed in, a 401 problem without (TBP-1363)', async () => {
+		const { handle, jar } = await signedIn();
+		const form = { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html' } };
+		expect((await kit(handle, requestTo('/dashboard?/save', jar, form), { route: 'page' })).response.status).toBe(200);
+		const refused = await kit(handle, requestTo('/dashboard?/save', null, form), { route: 'page' });
+		expect(refused.response.status).toBe(401);
+		expect(refused.response.headers.get('content-type')).toBe('application/problem+json');
+		expect(refused.resolved).toBe(false);
 	});
 
 	it('takes defaultAccess: public pages unless a rule says otherwise', async () => {
@@ -534,6 +554,25 @@ describe('server session: the rest of the hook', () => {
 		const bridge = await sessionStandIn();
 		for (const secret of [undefined, '', 'too-short', []]) {
 			expect(() => handleFor(bridge, { session: { secret } as never })).toThrow(/session mode needs a secret/);
+		}
+	});
+
+	it('session: true reads the secret from BRIDGE_SESSION_SECRET; the cookies open with that secret; empty refuses to start (TBP-1363)', async () => {
+		privateEnv['BRIDGE_SESSION_SECRET'] = SESSION_SECRET;
+		try {
+			const { bridge, jar } = await signedIn({ session: true });
+			// Sealed with the environment's secret: a handle given the same secret explicitly opens them.
+			const explicit = handleFor(bridge, { session: { secret: SESSION_SECRET } });
+			const ran = await kit(explicit, requestTo('/dashboard', jar, { headers: html }), { route: 'page' });
+			expect(ran.locals?.session).toMatchObject({ status: 'signed-in' });
+			privateEnv['BRIDGE_SESSION_SECRET'] = '';
+			expect(() => handleFor(bridge, { session: true })).toThrow(/BRIDGE_SESSION_SECRET/);
+			delete privateEnv['BRIDGE_SESSION_SECRET'];
+			expect(() => handleFor(bridge, { session: true })).toThrow(/BRIDGE_SESSION_SECRET/);
+			setBuilding(true);
+			expect(() => bridgeHandle({ issuer: ISSUER, fetch: bridge.fetch, session: true })).not.toThrow();
+		} finally {
+			delete privateEnv['BRIDGE_SESSION_SECRET'];
 		}
 	});
 

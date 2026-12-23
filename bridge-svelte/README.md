@@ -71,30 +71,50 @@ In your app's settings in Bridge, add your app's address as a browser address an
 
 ### On your server
 
-`bridgeHandle` in `src/hooks.server.ts` checks the token each call to your API carries. It needs your app's key (`bridge key create`), kept in the server's secrets as `BRIDGE_APP_KEY`, and throws as the server starts when the key is missing or empty.
+`bridgeHandle` in `src/hooks.server.ts` protects every request to your server with the same rules as your pages: every API route (`+server.ts`), form action and server `load` is protected unless a rule makes it public, and the token is checked before your code runs. Keep the rules in one file and give it to both:
 
 ```ts
-// src/hooks.server.ts, SvelteKit 3
-import { BRIDGE_APP_KEY } from '$app/env/private';
-import { PUBLIC_BRIDGE_ISSUER } from '$app/env/public';
-import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
-export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDGE_APP_KEY });
+// src/lib/bridge.rules.ts
+export const rules = [
+  { match: '/pricing', public: true },
+  { match: '/api/health', public: true },
+  { match: '/api/webhooks/*', public: true }, // a route that checks a secret of its own
+  { match: '/api/reports/*', featureFlag: 'reports' },
+];
 
+// src/routes/+layout.ts
+import { bridgeBootstrap } from '@nebulr-group/bridge-svelte';
+import { rules } from '$lib/bridge.rules';
+export const ssr = false;
+export const load = bridgeBootstrap({ rules });
+
+// src/hooks.server.ts
+import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+import { rules } from '$lib/bridge.rules';
+export const handle = bridgeHandle({ rules });
+```
+
+SvelteKit 3 has no `$lib`: import the rules from `'#lib/bridge.rules.js'` there. The issuer comes from `PUBLIC_BRIDGE_ISSUER` and the app key from `BRIDGE_APP_KEY`; an `issuer` or `appKey` you pass wins. `bridge key create --name "API server"` writes the key to `.env` as `BRIDGE_APP_KEY`. The key lets your server hear about ended sessions within seconds; keep it on the server, never in your front end. `bridgeHandle` throws as the server starts when the key is missing or empty. On SvelteKit 3, also declare both in `src/env.ts`:
+
+```ts
 // src/env.ts, SvelteKit 3: a variable is read only once it is declared (`bridge app setup` writes this)
 import { defineEnvVars } from '@sveltejs/kit/env';
 export const variables = defineEnvVars({
   PUBLIC_BRIDGE_ISSUER: { public: true },
-  BRIDGE_APP_KEY: { schema: (value) => value }, // read when the app starts, so a build needs no secret
+  BRIDGE_APP_KEY: { schema: (value) => value }, // no public: true, so the key stays on the server
 });
 ```
 
-```ts
-// src/hooks.server.ts, SvelteKit 2 (unlike SvelteKit 3, no declaration needed)
-import { env } from '$env/dynamic/private';
-import { env as pub } from '$env/dynamic/public';
-import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
-export const handle = bridgeHandle({ issuer: pub.PUBLIC_BRIDGE_ISSUER, appKey: env.BRIDGE_APP_KEY });
-```
+What a refused request gets:
+
+| | API route or form action | Page or server `load` |
+|---|---|---|
+| No token | `401` | Sent to sign-in |
+| Session ended | `401` | Sent to sign-in, with "Your session ended" |
+| Flag off | `403` (`402` when the flag needs a plan the workspace isn't on) | Sent to `redirectTo`, else `403` |
+| Bridge can't be reached | `503`, try again in 5 seconds | `503` |
+
+API routes and form actions get a problem (`application/problem+json`) with the same bodies as `require(event)`. Which setup depends on whether SvelteKit builds your pages on the server. With **SSR off** (`ssr = false` or adapter-static) `bridgeBootstrap({ rules })` guards the pages in the browser, and you add `bridgeHandle({ rules })`, without a session, only when the app has `+server.ts` routes of its own: the pages call them with `bridgeFetch`, which sends the token. With **SSR on** run the [server session](#pages-rendered-on-the-server), `bridgeHandle({ rules, session: true })`, which decides pages, server loads, form actions and API routes on the server with the same rules file. SvelteKit as an API only (no pages) uses `bridgeHandle({ rules })` without a session. Without the session SvelteKit sends no token with a server load or a form post, so a protected one is refused `401` saying it needs the server session (never sent to sign-in, which would loop), with a warning in development. Call your API routes from your pages with `bridgeFetch`, which adds the person's token (your app's own address needs no `tokenOrigins`). A Bridge key on a route whose rule names no flag goes on to the route, where `require(event, { featureFlag })` decides it. Leave a route out of every check with `skip`. `event.locals.bridge` is typed by the package: no `app.d.ts` step.
 
 See [Your server](https://github.com/thebridgedev/bridge-svelte/blob/v1/learning/server/server.md).
 
@@ -103,23 +123,15 @@ See [Your server](https://github.com/thebridgedev/bridge-svelte/blob/v1/learning
 With `ssr` on (SvelteKit's default), the server signs people in itself (TBP-1318): the session lives in two cookies the page cannot read, so load functions and the first page after sign-in know who is signed in, and a signed-out visitor never gets a protected page's HTML. **An app with `ssr` on now needs a session secret**: your app's own, at least 32 characters, separate from the app key (`BRIDGE_SESSION_SECRET` below). Without it `bridgeHandle` refuses to start (never while SvelteKit builds).
 
 ```ts
-// src/hooks.server.ts (SvelteKit 3: declare BRIDGE_SESSION_SECRET in src/env.ts as BRIDGE_APP_KEY is)
-export const handle = bridgeHandle({ issuer: PUBLIC_BRIDGE_ISSUER, appKey: BRIDGE_APP_KEY, session: { secret: [BRIDGE_SESSION_SECRET] }, rules });
+// src/hooks.server.ts: session: true reads the secret from BRIDGE_SESSION_SECRET, as the issuer and the key are read
+// (SvelteKit 3: declare it in src/env.ts as BRIDGE_APP_KEY is). `session: { secret: [...] }` passes it yourself.
+export const handle = bridgeHandle({ rules, session: true });
 
 // src/routes/+layout.server.ts: who is signed in (never a token), for bridgeBootstrap
 export const load = ({ locals }) => ({ session: locals.bridge.session });
-
-// src/app.d.ts: tells TypeScript about locals.bridge (without it, `npm run check` fails on the line above)
-import type { BridgeLocals } from '@nebulr-group/bridge-svelte/server';
-declare global {
-  namespace App {
-    interface Locals { bridge: BridgeLocals }
-  }
-}
-export {};
 ```
 
-`rules` are the same as `bridgeBootstrap`'s (share one list). Register `https://<your app>/auth/session/callback` as a sign-in return. Load functions read `event.locals.bridge.session`; `require(event)` and `flagsFor(event)` work as before. See [Your server](https://github.com/thebridgedev/bridge-svelte/blob/v1/learning/server/server.md#pages-rendered-on-the-server-the-sign-in-session).
+`rules` are the same as `bridgeBootstrap`'s (share one list, `src/lib/bridge.rules.ts`; it may also export `defaultAccess`, passed to both); in session mode they decide pages and server loads on the server too. Register `https://<your app>/auth/session/callback` as a sign-in return. Load functions read `event.locals.bridge.session`; `require(event)` and `flagsFor(event)` work as before. See [Your server](https://github.com/thebridgedev/bridge-svelte/blob/v1/learning/server/server.md#pages-rendered-on-the-server-the-sign-in-session).
 
 ## What it gives you
 

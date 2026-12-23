@@ -1,6 +1,6 @@
 # Flags and route guards
 
-Every gate in your app is a flag: a page, a link, a button. The flag's rule, set in Bridge, says why it is on for someone: a privilege, a plan feature, a rollout. Your code reads the flag, never the plan, and the owner changes who sees what in Bridge, without a deploy. The signed-in person's role and privileges are also available to app code, for display and your own choices. On the page they are never a security check: your server must check again (with a flag or the server Actor's privileges).
+Every gate in your app is a flag: a page, a link, a button. The flag's rule, set in Bridge, says why it is on for someone: a privilege, a plan feature, a rollout. Your code reads the flag, never the plan, and who sees what can be changed in Bridge, without a deploy. The signed-in person's role and privileges are also available to app code, for display and your own choices. On the page they are never a security check: your server must check again (with a flag or the server Actor's privileges).
 
 A flag Bridge has no result for is off (or gives the fallback you pass), so gates fail closed.
 

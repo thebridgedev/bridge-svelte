@@ -6,7 +6,7 @@ For the topics beyond setup: `bridge guide svelte sdk-auth` (sign-in pages), `br
 
 ## The one rule for app code
 
-**Every gate in app code is a flag.** A link, a page, a button, an endpoint: if some people get it and others do not, the code asks a flag, and the flag's rule says why: a privilege (`privileges contains users:write`), a plan feature (`bridge:billing.entitlement.analytics eq true`) or a rollout. App code never reads a role, a privilege list, the plan or a plan feature to decide what someone may see or do.
+**Every gate is best made a feature flag.** A link, a page, a button, an endpoint: if some people get it and others do not, the code asks a flag, and the flag's rule says why: a privilege (`privileges contains users:write`), a plan feature (`bridge:billing.entitlement.analytics eq true`) or a rollout. App code never reads the plan or a plan feature to decide what someone may see or do, and the owner can change a flag's rule in the dashboard without a code change. The signed-in person's role and privileges are also available to app code, for display and your own choices. On the page they are never a security check: the server always checks again.
 
 Two things are not gates and are not flags: **numbers** are plan limits (`<QuotaGate>` in the browser, `meter()` and Bridge's refusal on the server), and **permission on one specific record** stays in app code ("only the author edits their post").
 
@@ -137,7 +137,7 @@ That is the integration. What each piece does:
 | Signed in? | `$signedIn` |
 | The person | `$user` (`{ id, email, emailVerified }` or `null`), `$me` for the profile (`{ value, loading, error }`) |
 | The workspace | `$workspace` (`{ id, name, logo, role, standing }` or `null`), `$workspaces` for the list |
-| The whole session | `$session` (`loading`, `signed-out` with a reason, `signed-in`) |
+| The whole session | `$session` (`loading`, `signed-out` with a reason, `signed-in`); `$session.workspace` is `{ id, standing, role, privileges }`: the role and privileges are read from the access token, for display and your own choices, never a security check on the page (the server checks again), and change at the next token renewal |
 | Whether someone gets a feature | a flag: `<FeatureFlag key>`, `useFlag(key)`, or a route rule with `featureFlag` (`bridge guide svelte feature-flags`) |
 | How much of a limit is left | `useQuota(metric)`, `<QuotaGate metric>` (`bridge guide svelte billing`) |
 | The Bridge client, for your own screens | `getBridge()` |

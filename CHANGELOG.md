@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.49] - 2026-12-23
+
+Follows 1.0.0-alpha.48. On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.40 (was alpha.39): the signed-in person's role and privileges (TBP-1367).
+
+### Added
+
+- **The signed-in person's role and privileges (TBP-1367).** `$session.workspace` is now `{ id, standing, role, privileges }`: `role` (`string | null`) and `privileges` (`readonly string[]`), read from the access token by auth-core, again at every renewal and workspace switch, and kept across a reload. With the server sign-in session, `event.locals.bridge.session` (and the layout's `session`) carries them too, from the verified token. On the server, the `Actor` from `require(event)` carries `role` and `privileges` (a job and a key have no role; optional in the type, like `email`, and always set by auth-core). They are for display and the app's own choices: every gate is best made a feature flag, and on the page they are never a security check, because the server always checks again. They change at the next token renewal (minutes), not at once. The `workspace` store is unchanged (its `role` still comes from the person's list of workspaces). The docs and the package's assistant prompts now use the owner's wording for gates. Additive: nothing existing changes.
+
 ## [1.0.0-alpha.48] - 2026-12-21
 
 On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.39 (unchanged). Protecting SvelteKit API routes (TBP-1363), as the guide "Protecting SvelteKit API routes" describes.

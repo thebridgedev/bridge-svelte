@@ -308,12 +308,14 @@ try {
 
 | Store | Value |
 |---|---|
-| `session` | `{ status: 'loading' }`, `{ status: 'signed-out', reason }` or `{ status: 'signed-in', user, workspace }` |
+| `session` | `{ status: 'loading' }`, `{ status: 'signed-out', reason }` or `{ status: 'signed-in', user, workspace }`; `workspace` is `{ id, standing, role, privileges }` or `null` |
 | `signedIn` | `true` or `false` |
 | `user` | `{ id, email, emailVerified }` or `null` |
 | `workspace` | `{ id, name, logo, role, standing }` or `null` |
 | `workspaces` | the person's workspaces, as `{ value, loading, error }` |
 | `me` | the person's profile, as `{ value, loading, error }` |
+
+`session.workspace.role` and `session.workspace.privileges` are the signed-in person's role and privileges in that workspace, read from the access token (`role` is `null` and `privileges` empty when it names none). They are read again at every renewal and workspace switch and kept across a reload, so a change made in Bridge shows at the next token renewal (minutes), not at once. Every gate is best made a feature flag: the flag's rule says why (a privilege, a plan feature or a rollout), and the owner can change it in the dashboard without a code change. The role and privileges are for display and your own choices. On the page they are never a security check: the server always checks again. (The `workspace` store's `role` comes from the person's list of workspaces and fills in once that has loaded.)
 
 ## Language
 

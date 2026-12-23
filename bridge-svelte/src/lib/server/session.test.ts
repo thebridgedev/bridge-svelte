@@ -421,7 +421,7 @@ describe('server session: pages, decided before they load (bridge-svelte rows)',
 		const { handle, jar } = await signedIn();
 		const ran = await kit(handle, requestTo('/dashboard', jar, { headers: html }), { route: 'page' });
 		expect(ran.response.status).toBe(200);
-		expect(ran.locals?.session).toEqual({ status: 'signed-in', user: { id: ALICE.id, email: ALICE.email, emailVerified: true }, workspace: { id: 'ws-acme', standing: 'active' } });
+		expect(ran.locals?.session).toEqual({ status: 'signed-in', user: { id: ALICE.id, email: ALICE.email, emailVerified: true }, workspace: { id: 'ws-acme', standing: 'active', role: 'OWNER', privileges: ['billing:manage', 'users:write'] } });
 		const text = await ran.response.text();
 		expect(text).not.toContain(jar.cookies.get(AT) as string);
 		expect(text).not.toMatch(/eyJ[\w-]+\.[\w-]+\.[\w-]+/);

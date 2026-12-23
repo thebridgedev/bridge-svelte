@@ -175,7 +175,7 @@ The facts a rule may read, from the token and Billing:
 
 - The flag never turns on: `bridge flag get <key>` shows its state and rule; `bridge flag eval <key> --context '…'` with the person's facts shows what the rule gives.
 - On for some and not others: the rule reads something the person lacks; check their privileges (`bridge member get <member>`) or the plan's features (`bridge plan get <plan>`).
-- A signed-out visitor never sees it: the flag is not public (`bridge flag update <key> --public`).
+- A signed-out visitor never sees it: the flag has a rule. Signed-out visitors see only flags with no rule; any rule waits for sign-in.
 
 ## Verify
 

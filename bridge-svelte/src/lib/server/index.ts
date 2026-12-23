@@ -501,7 +501,7 @@ export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
 						// The request's hints, with the ones passed here over them.
 						const merged = { ...(await hintsNow()), ...passed };
 						if (Object.keys(merged).length === 0 && checkedFlags !== null) return checkedFlags;
-						// A visitor: what Bridge shows any visitor, with the request's hints (forRequest gives a visitor nothing).
+						// A visitor: what Bridge shows any visitor, only flags with no rule; hints change nothing (forRequest gives a visitor nothing).
 						if (actor === null) return server.flags.forVisitor(merged).catch(() => new FlagSet());
 						return server.flags.forRequest(credentialed, merged, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
 					})();
@@ -696,7 +696,7 @@ function refuseFeature(flags: FlagSet, flag: string, manageRoute: string): never
 /**
  * The rules' answer to an API call or form action, as `require` decides it: null to go on, or the refusal as a problem.
  * No caller on a route no rule makes public: 401. A rule's `featureFlag` off for the caller (for a visitor on an open
- * route, the flag as Bridge shows it to any visitor, with the request's hints): 403 `FEATURE_OFF`, or 402
+ * route, the flag as Bridge shows it to any visitor, only when it has no rule): 403 `FEATURE_OFF`, or 402
  * `FEATURE_NOT_IN_PLAN` when the plan is why. A key on a route whose rule names no flag goes on: the route's own
  * `require` decides it (`locals.bridge.actor` stays null for it until then).
  */
@@ -752,7 +752,7 @@ export async function require(event: Pick<RequestEvent, 'locals'> & { readonly r
 	if (actor === null) {
 		if (!open) refuse(401, { message: missingMessage(accept) });
 		// An open endpoint that a flag gates is gated for a visitor too (as auth-core's `server.require`): the flag as
-		// Bridge shows it to any visitor, with the request's hints and the ones passed.
+		// Bridge shows it to any visitor: only flags with no rule; any rule waits for sign-in.
 		if (options.featureFlag !== undefined) {
 			const flags = await localsOf(event).flags(options.hints);
 			const unmet = unmetFlag(flags, options.featureFlag);

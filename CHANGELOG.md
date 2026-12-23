@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.53] - 2026-12-23
+
+Follows 1.0.0-alpha.52. On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.41. Docs only.
+
 ### Changed
 
 - Docs only: signed-out visitors see only flags with no rule; any rule waits for sign-in. "Marked public" flags and `--public` are gone from the docs, and the `hints` argument of `flags.forVisitor` is marked deprecated in its doc comment (Bridge ignores hints for a visitor). No behaviour change.

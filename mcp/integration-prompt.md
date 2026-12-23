@@ -24,7 +24,7 @@ Use the project's package manager (`pnpm add`, `yarn add`, `npm i` with the same
 
 ## 2. The one setting: the issuer, and the app's addresses
 
-From a terminal, in the project root, with CLI 1.0 (`npm i -g @nebulr-group/bridge-cli@alpha`, then `bridge auth login` and `bridge app use <id>`):
+From a terminal, in the project root, with CLI 1.0 (`npm i -g @nebulr-group/bridge-cli@alpha`, then `bridge auth login` and choosing the app (`bridge app list`, then `bridge app use <id>` for one the developer has, or `bridge app create --name "<name>"` for a new one, which it chooses)):
 
 ```bash
 bridge app setup --url http://localhost:5173

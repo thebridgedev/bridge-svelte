@@ -5,6 +5,7 @@
 ### Changed
 
 - **Docs wording: your own server checks again (TBP-1367).** Where the docs say the signed-in person's role and privileges are never a security check on the page, they used to add "the server always checks again", which read as if Bridge's server did that check for your own endpoints. They now say: your server must check again (with a flag or the server Actor's privileges). Docs and doc comments only; no code change.
+- **Docs: choosing the app.** The packaged integration guide says to choose the app after `bridge auth login`: `bridge app list` and `bridge app use <id>`, or `bridge app create --name` for a new one.
 
 ## [1.0.0-alpha.51] - 2026-12-23
 
@@ -36,7 +37,7 @@ Follows 1.0.0-alpha.48. On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.40 (was 
 
 ### Added
 
-- **The signed-in person's role and privileges (TBP-1367).** `$session.workspace` is now `{ id, standing, role, privileges }`: `role` (`string | null`) and `privileges` (`readonly string[]`), read from the access token by auth-core, again at every renewal and workspace switch, and kept across a reload. With the server sign-in session, `event.locals.bridge.session` (and the layout's `session`) carries them too, from the verified token. On the server, the `Actor` from `require(event)` carries `role` and `privileges` (a job and a key have no role; optional in the type, like `email`, and always set by auth-core). They are for display and the app's own choices: every gate is best made a feature flag, and on the page they are never a security check: the app's own server must check again (with a flag or the server Actor's privileges). They change at the next token renewal (minutes), not at once. The `workspace` store is unchanged (its `role` still comes from the person's list of workspaces). The docs and the package's assistant prompts now use the owner's wording for gates. Additive: nothing existing changes.
+- **The signed-in person's role and privileges (TBP-1367).** `$session.workspace` is now `{ id, standing, role, privileges }`: `role` (`string | null`) and `privileges` (`readonly string[]`), read from the access token by auth-core, again at every renewal and workspace switch, and kept across a reload. With the server sign-in session, `event.locals.bridge.session` (and the layout's `session`) carries them too, from the verified token. On the server, the `Actor` from `require(event)` carries `role` and `privileges` (a job and a key have no role; optional in the type, like `email`, and always set by auth-core). They are for display and the app's own choices: every gate is best made a feature flag, and on the page they are never a security check, because the server always checks again. They change at the next token renewal (minutes), not at once. The `workspace` store is unchanged (its `role` still comes from the person's list of workspaces). The docs and the package's assistant prompts now use the owner's wording for gates. Additive: nothing existing changes.
 
 ## [1.0.0-alpha.48] - 2026-12-21
 

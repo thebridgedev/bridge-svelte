@@ -124,7 +124,7 @@ export const handle = bridgeHandle({
 
 `actor` is the verified caller, or null for a visitor. The function runs at most once per request, and only when something reads flags. Its answer decides the page and API-route rules, and it is the default hints of `require`, `requireFlag`, `flagsFor` and `locals.bridge.flags()` in that request. Hints you pass to those add to it, and win on the same key.
 
-For a visitor, the flags are the ones marked public (`bridge flag create <key> --public`), read with the visitor's hints. A rule like `{ match: '/api/beta', public: true, featureFlag: 'beta' }` lets a visitor through only while `beta` is on for them; when it is off, the route answers 403 `FEATURE_OFF`, as for a signed-in caller.
+For a visitor: Signed-out visitors see only flags with no rule; any rule waits for sign-in. Hints change nothing for a visitor. A rule like `{ match: '/api/beta', public: true, featureFlag: 'beta' }` lets a visitor through only while `beta` is on with no rule; when it is off, the route answers 403 `FEATURE_OFF`, as for a signed-in caller.
 
 **In the browser** (`+layout.ts`). This decides the guard for an app without SSR, and what the page shows:
 

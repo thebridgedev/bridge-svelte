@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.50] - 2026-12-23
+
+Follows 1.0.0-alpha.49. On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.41 (was alpha.40): hints that reach route rules (TBP-1368).
+
+### Added
+
+- **The server's hints: `bridgeHandle({ rules, hints, hintsTimeoutMs })` (TBP-1368).** `hints: (event, actor) => hints | Promise<hints>`, `actor` being the verified caller, or null for a visitor. It runs at most once per request, only when something reads flags, after the credential is checked and before the page and API-route rules are decided. Its answer decides those rules (a redirect before the page, a 403 on an API route), and it is the default hints of `require`, `requireFlag`, `flagsFor` and `locals.bridge.flags()` in the same request. Hints passed to those add to it, and win on the same key. Each set of passed hints is read once per request (before, the first read was reused whatever hints came later). If the function throws or takes longer than `hintsTimeoutMs` (default 2000), the request is decided with no app hints, so a flag that needs one stays off and the route is refused, with a `[bridge]` warning once per process.
+- **The browser's hints can be a function: `bridgeBootstrap({ hints, hintsTimeoutMs })` (TBP-1368).** `hints: ({ workspace }) => hints | Promise<hints>`, `workspace` being `{ id }`, or null for a visitor. It is called before the first flag load, so the first route decision already has its answer (the guard waits for it), and again at every workspace switch. The old workspace's hints are dropped at once and never used for the new one. Fixed hints keep working. A function that throws or answers late fails closed, with a `[bridge]` warning once per session.
+
+### Changed
+
+- **Fixed `bridgeBootstrap({ hints })` now go with the first flag load.** Before, they were set once the client had started, which meant a second load, so the first route check could see results without them.
+- **`flags.setHints` is the page's layer, and never changes a route decision.** It adds the page's own hints over the app's (the page wins on a key, and each call replaces the page's layer only). The route guard and the page helper `requireFlag` read auth-core's `flags.forRoutes()` (the results route rules read: app hints only).
+- **Hint keys starting with `bridge:` are left out** of every app hint, in the browser and on the server (auth-core alpha.41), with one `[bridge]` warning. They are The Bridge's own facts, worked out by The Bridge.
+
 ## [1.0.0-alpha.49] - 2026-12-23
 
 Follows 1.0.0-alpha.48. On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.40 (was alpha.39): the signed-in person's role and privileges (TBP-1367).

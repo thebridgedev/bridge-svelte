@@ -89,10 +89,57 @@ bridgeBootstrap({ flags: { billingManage: 'can-pay', teamManage: 'can-admin', ap
 
 ## Hints
 
-A rule may read values your page knows, such as a country. Pass them as hints:
+A rule may read a hint: a fact your app knows, such as "this workspace is in the beta". Hints that decide a route come from two functions, one on the server and one in the browser. `setHints` is for things that change on a page.
+
+The example: a beta dashboard. The flag `dashboard-preview` has the rule `betaEnrolled eq true`, and your database knows which workspaces are in the beta.
 
 ```ts
-bridgeBootstrap({ hints: { country: 'SE' } });
+// src/lib/bridge.rules.ts
+export const rules = [{ match: '/dashboard-preview', featureFlag: 'dashboard-preview', redirectTo: '/dashboard' }];
 ```
 
-Who the person is always comes from their token, never from a hint.
+**On the server** (`hooks.server.ts`). This decides the route before the page loads, and it is the one that protects data:
+
+```ts
+import { bridgeHandle } from '@nebulr-group/bridge-svelte/server';
+import { rules } from '$lib/bridge.rules';
+import { db } from '$lib/server/db';
+
+// Runs for every request a flag rule decides: keep it a quick lookup, cached per workspace.
+const beta = new Map<string, { value: boolean; until: number }>();
+async function isBetaEnrolled(workspaceId: string): Promise<boolean> {
+  const kept = beta.get(workspaceId);
+  if (kept !== undefined && kept.until > Date.now()) return kept.value;
+  const value = await db.isBetaEnrolled(workspaceId);
+  beta.set(workspaceId, { value, until: Date.now() + 60_000 });
+  return value;
+}
+
+export const handle = bridgeHandle({
+  rules,
+  session: true,
+  hints: async (event, actor) => ({ betaEnrolled: actor?.workspaceId ? await isBetaEnrolled(actor.workspaceId) : false }),
+});
+```
+
+`actor` is the verified caller, or null for a visitor. The function runs at most once per request, and only when something reads flags. Its answer decides the page and API-route rules, and it is the default hints of `require`, `requireFlag`, `flagsFor` and `locals.bridge.flags()` in that request. Hints you pass to those add to it, and win on the same key.
+
+**In the browser** (`+layout.ts`). This decides the guard for an app without SSR, and what the page shows:
+
+```ts
+export const load = bridgeBootstrap({
+  rules,
+  hints: async ({ workspace }) => ({ betaEnrolled: workspace !== null && (await api.isBetaEnrolled(workspace.id)) }),
+});
+```
+
+`workspace` is `{ id }`, or null for a visitor. The function is called before the first flag load, so the first route decision already has its answer (the guard waits for it). It is called again at every workspace switch, and the old workspace's hints are dropped at once. Fixed values work too (`hints: { country: 'SE' }`), and also go with the first load.
+
+**On a page**, `getBridge().flags.setHints({ tab: 'charts' })` adds the page's own hints over these, for the page's own flag reads. Each call replaces the page's hints only. It never changes a route decision: the guard reads the results for the app's hints alone (`flags.forRoutes()`).
+
+Rules that always hold:
+
+- **Who the person is always comes from the token.** So does the workspace. Never from a hint.
+- **The browser is the visitor's.** Anything a page sends can be changed by the person using it. A route that protects data is decided on the server, with the server's hints.
+- **Fail closed.** If a hints function throws or takes longer than `hintsTimeoutMs` (2000 by default), flags are read without your hints: a flag that needs one stays off, so the route is refused. A `[bridge]` warning says so once.
+- **Keys starting with `bridge:`** are The Bridge's own facts. They are left out of every hint you give.

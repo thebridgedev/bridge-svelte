@@ -149,7 +149,8 @@ async function guard(client: Bridge, config: ResolvedConfig, url: URL): Promise<
 		target: `${normalizePath(url.pathname)}${url.search}`,
 		session: client.session.get(),
 		holding: signInPageHeld(),
-		flags: client.flags,
+		// Route rules read the app's hints alone: a page's own (`setHints`) never changes a route decision.
+		flags: client.flags.forRoutes(),
 		returnTo: readReturnTo(url, config.returnToParam),
 		signInHeld: leakOfferHeld(),
 	};

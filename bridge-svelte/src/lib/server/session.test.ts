@@ -20,6 +20,7 @@ import { setBuilding } from '../../../test-stubs/app-environment.js';
 import { env as privateEnv } from '../../../test-stubs/env-private.js';
 import { bridgeHandle, flagsFor, require, type BridgeHandleOptions, type BridgeLocals } from './index.js';
 import { cookieOf } from './session.js';
+import { resetHintsWarning } from './hints.js';
 
 const BOB: Person = { id: 'usr-bob', email: 'bob@acme.test', workspaces: ['ws-acme'] };
 const SECRET_A = 'a'.repeat(32) + '-first-secret-of-this-app';
@@ -580,5 +581,146 @@ describe('server session: the rest of the hook', () => {
 		setBuilding(true);
 		const bridge = await sessionStandIn();
 		expect(() => bridgeHandle({ issuer: ISSUER, fetch: bridge.fetch, session: { secret: '' } })).not.toThrow();
+	});
+});
+
+describe('the server hints function reaches the route rules', () => {
+	// The beta dashboard: Bridge's rule for `dashboard-preview` reads the hint `betaEnrolled`.
+	const HINT_RULES = [
+		{ match: '/', public: true },
+		{ match: '/preview', featureFlag: 'dashboard-preview', redirectTo: '/' },
+		{ match: '/api/preview', featureFlag: 'dashboard-preview' },
+	];
+	type Hints = Record<string, unknown>;
+
+	/** The stand-in, with Bridge's rule for `dashboard-preview` and every flag read's context kept. */
+	async function withHints(hints: BridgeHandleOptions['hints'], more: Partial<BridgeHandleOptions> = {}) {
+		const bridge = await sessionStandIn();
+		const contexts: Hints[] = [];
+		const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const request = new Request(input, init);
+			if (request.method === 'POST' && request.url.endsWith('/ofrep/v1/evaluate/flags')) {
+				const context = ((await request.clone().json()) as { context: Hints }).context;
+				contexts.push(context);
+				return Response.json({ flags: [{ key: 'dashboard-preview', value: context['betaEnrolled'] === true, reason: 'TARGETING_MATCH' }, { key: 'bridge-workspace-paid', value: true, reason: 'STATIC' }] });
+			}
+			return bridge.fetch(request);
+		}) as typeof fetch;
+		const handle = handleFor({ ...bridge, fetch: fetchFn } as SessionStandIn, { rules: HINT_RULES, ...(hints === undefined ? {} : { hints }), ...more });
+		const jar = new Jar();
+		await signIn(bridge, handle, jar);
+		return { handle, jar, contexts };
+	}
+	const db = { isBetaEnrolled: async (workspaceId: string) => workspaceId === 'ws-acme' };
+
+	it('decides a page before it loads with the hints: redirect when the hint says no, the page when it says yes', async () => {
+		const enrolled = await withHints(async (_event, actor) => ({ betaEnrolled: actor?.workspaceId ? await db.isBetaEnrolled(actor.workspaceId) : false }));
+		const on = await kit(enrolled.handle, requestTo('/preview', enrolled.jar, { headers: html }), { route: 'page' });
+		expect(on.response.status).toBe(200);
+		const outside = await withHints(() => ({ betaEnrolled: false }));
+		const off = await kit(outside.handle, requestTo('/preview', outside.jar, { headers: html }), { route: 'page' });
+		expect(off.response.status).toBe(307);
+		expect(off.response.headers.get('location')).toBe('/');
+		expect(off.resolved).toBe(false);
+	});
+
+	it('decides an API route with the hints: through when on, 403 FEATURE_OFF when off', async () => {
+		const enrolled = await withHints(() => ({ betaEnrolled: true }));
+		expect((await kit(enrolled.handle, requestTo('/api/preview', enrolled.jar))).response.status).toBe(200);
+		const outside = await withHints(() => ({ betaEnrolled: false }));
+		const off = await kit(outside.handle, requestTo('/api/preview', outside.jar));
+		expect(off.response.status).toBe(403);
+		expect(await off.response.json()).toMatchObject({ code: 'FEATURE_OFF', flag: 'dashboard-preview' });
+		expect(off.resolved).toBe(false);
+	});
+
+	it('is called at most once per request, with the verified caller, and not at all when nothing reads flags', async () => {
+		const actors: unknown[] = [];
+		const { handle, jar } = await withHints((_event, actor) => {
+			actors.push(actor?.id ?? null);
+			return { betaEnrolled: true };
+		});
+		const before = actors.length;
+		const ran = await kit(handle, requestTo('/api/preview', jar));
+		// The rule read the flags; the route reads them again through require, flagsFor and locals.
+		const event = { locals: { bridge: ran.locals } };
+		await require(event as never, { featureFlag: 'dashboard-preview' });
+		await flagsFor(event as never);
+		await ran.locals?.flags();
+		expect(actors.slice(before)).toEqual([ALICE.id]);
+		const quiet = actors.length;
+		await kit(handle, requestTo('/', jar, { headers: html }), { route: 'page' });
+		expect(actors.length).toBe(quiet);
+	});
+
+	it('is the default hints of require, requireFlag-style reads and flagsFor; hints passed add to it and win on a key', async () => {
+		const { handle, jar, contexts } = await withHints(() => ({ betaEnrolled: true, country: 'SE' }));
+		const ran = await kit(handle, requestTo('/api/preview', jar));
+		const event = { locals: { bridge: ran.locals } };
+		expect((await flagsFor(event as never)).enabled('dashboard-preview')).toBe(true);
+		expect(contexts.at(-1)).toEqual({ betaEnrolled: true, country: 'SE' });
+		const passed = await flagsFor(event as never, { betaEnrolled: false, page: 'charts' });
+		expect(passed.enabled('dashboard-preview')).toBe(false);
+		expect(contexts.at(-1)).toEqual({ betaEnrolled: false, country: 'SE', page: 'charts' });
+		await expect(require(event as never, { featureFlag: 'dashboard-preview', hints: { betaEnrolled: false } })).rejects.toMatchObject({ status: 403 });
+		expect(await require(event as never, { featureFlag: 'dashboard-preview' })).toMatchObject({ id: ALICE.id });
+	});
+
+	it('fails closed when the function throws: the page is redirected, the API route refused, one [bridge] warning per process', async () => {
+		resetHintsWarning();
+		const warnings: string[] = [];
+		const realWarn = console.warn;
+		console.warn = (message: unknown) => void warnings.push(String(message));
+		try {
+			const { handle, jar, contexts } = await withHints(() => {
+				throw new Error('database down');
+			});
+			const page = await kit(handle, requestTo('/preview', jar, { headers: html }), { route: 'page' });
+			expect(page.response.status).toBe(307);
+			const api = await kit(handle, requestTo('/api/preview', jar));
+			expect(api.response.status).toBe(403);
+			expect(contexts.every((each) => each['betaEnrolled'] === undefined)).toBe(true);
+			expect(warnings.filter((each) => each.startsWith('[bridge]') && each.includes('database down'))).toHaveLength(1);
+		} finally {
+			console.warn = realWarn;
+		}
+	});
+
+	it('fails closed when the function takes longer than hintsTimeoutMs', async () => {
+		resetHintsWarning();
+		const realWarn = console.warn;
+		const warnings: string[] = [];
+		console.warn = (message: unknown) => void warnings.push(String(message));
+		try {
+			const { handle, jar } = await withHints(() => new Promise((resolve) => setTimeout(() => resolve({ betaEnrolled: true }), 500)), { hintsTimeoutMs: 20 });
+			const page = await kit(handle, requestTo('/preview', jar, { headers: html }), { route: 'page' });
+			expect(page.response.status).toBe(307);
+			expect(warnings.some((each) => each.startsWith('[bridge]') && each.includes('20 ms'))).toBe(true);
+		} finally {
+			console.warn = realWarn;
+		}
+	});
+
+	it('gives a visitor null for the caller', async () => {
+		const actors: unknown[] = [];
+		const { handle } = await withHints((_event, actor) => {
+			actors.push(actor);
+			return {};
+		});
+		const ran = await kit(handle, requestTo('/', null, { headers: html }), { route: 'page' });
+		await ran.locals?.flags();
+		expect(actors.at(-1)).toBeNull();
+	});
+
+	it("never sends Bridge's own facts (bridge: keys) from the app's hints", async () => {
+		const { handle, jar, contexts } = await withHints(() => ({ betaEnrolled: true, 'bridge:billing.entitlement.reports': true }));
+		await kit(handle, requestTo('/api/preview', jar));
+		expect(contexts.length).toBeGreaterThan(0);
+		expect(contexts.every((each) => Object.keys(each).every((key) => !key.startsWith('bridge:')))).toBe(true);
+	});
+
+	it('refuses hints that are not a function and a hintsTimeoutMs that is not above 0', () => {
+		expect(() => bridgeHandle({ issuer: ISSUER, appKey: APP_KEY, hints: { betaEnrolled: true } as never })).toThrow(/hints/);
+		expect(() => bridgeHandle({ issuer: ISSUER, appKey: APP_KEY, hints: () => ({}), hintsTimeoutMs: -1 })).toThrow(/hintsTimeoutMs/);
 	});
 });

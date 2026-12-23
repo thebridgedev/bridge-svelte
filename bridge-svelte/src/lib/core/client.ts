@@ -85,6 +85,9 @@ export function startClient(config: ResolvedConfig, extra?: Partial<BridgeOption
 		// Named with auth-core's own in Bridge-Client on every request with the person's token, so the app's
 		// command center shows which packages it runs.
 		packages: [{ name: 'bridge-svelte', version: VERSION }],
+		// The app's hints go with the first flag load already, so the first route decision reads them.
+		...(config.hints === undefined ? {} : { hints: config.hints }),
+		...(config.hintsTimeoutMs === undefined ? {} : { hintsTimeoutMs: config.hintsTimeoutMs }),
 		...extra,
 	});
 	// A page that signs in for other apps' sign-in requests takes the request from its address, before any form.
@@ -96,11 +99,6 @@ export function startClient(config: ResolvedConfig, extra?: Partial<BridgeOption
 	client.on('signed-out', ({ reason }) => {
 		if (reason === 'session-ended' || reason === 'access-removed' || reason === 'second-step-required') lastEnded = reason;
 	});
-	const hints = config.hints;
-	if (hints !== undefined) {
-		// Flag results are fetched once the client starts; the hints follow as soon as it has.
-		client.on('ready', () => void client.flags.setHints(hints).catch(() => undefined));
-	}
 	clientStore.set(client);
 	return client;
 }

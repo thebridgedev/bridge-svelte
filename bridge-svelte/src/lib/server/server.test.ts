@@ -626,3 +626,100 @@ describe('route rules on every request (TBP-1363): API routes, form actions, ser
 		expect(() => bridgeHandle({ rules: RULES, appKey: 'given', fetch: offline })).toThrow(/no issuer.*PUBLIC_BRIDGE_ISSUER/);
 	});
 });
+
+/** The issuer's metadata with Bridge's visitor flags endpoint listed (the stand-ins list none). */
+async function withVisitorFlags(response: Response, origin: string): Promise<Response> {
+	const metadata = (await response.json()) as { bridge_app?: string; bridge_endpoints?: Record<string, Record<string, string>> };
+	const v2 = metadata.bridge_endpoints?.['2'];
+	if (v2 !== undefined) v2['flags_visitor'] = `${origin}/v2/flags/apps/${metadata.bridge_app ?? 'app'}`;
+	return Response.json(metadata);
+}
+
+describe('a visitor on an open route that a flag gates: the flag decides, with the request hints', () => {
+	// `beta` is on for a visitor whose hints say `betaTester`. Bridge's visitor flags are read with no credential.
+	const RULES = [
+		{ match: '/', public: true },
+		{ match: '/beta', public: true, featureFlag: 'beta', redirectTo: '/' },
+		{ match: '/api/beta', public: true, featureFlag: 'beta' },
+	];
+	type Hints = Record<string, unknown>;
+	async function visitorHandle(hints?: (event: unknown, actor: unknown) => Hints) {
+		const { fetchFn } = await issuer({ workspaceFlags: true });
+		const contexts: Hints[] = [];
+		const wrapped = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const request = new Request(input, init);
+			if (request.method === 'POST' && request.url.endsWith('/ofrep/v1/evaluate/flags') && !request.headers.has('authorization')) {
+				const context = (((await request.clone().json()) as { context?: Hints }).context ?? {}) as Hints;
+				contexts.push(context);
+				return Response.json({ flags: [{ key: 'beta', value: context['betaTester'] === true, reason: 'TARGETING_MATCH' }] });
+			}
+			if (request.url.endsWith('/.well-known/openid-configuration')) return withVisitorFlags(await fetchFn(request), new URL(request.url).origin);
+			return fetchFn(request);
+		}) as typeof fetch;
+		const handle = bridgeHandle({ issuer: ISSUER, appKey: 'app-key-1', fetch: wrapped, rules: RULES, ...(hints === undefined ? {} : { hints: hints as never }) });
+		return { handle, contexts };
+	}
+	const problemOf = async (response: Response) => ({ status: response.status, body: (await response.json()) as Record<string, unknown> });
+	async function thrown(promise: Promise<unknown>): Promise<unknown> {
+		try {
+			await promise;
+		} catch (failure) {
+			return failure;
+		}
+		return null;
+	}
+
+	it("sends a visitor's hints: the hint turns the route on, a missing hint keeps it off", async () => {
+		const on = await visitorHandle(() => ({ betaTester: true }));
+		const through = await run(on.handle, eventFor({}, 'GET', '/api/beta'));
+		expect(through.response.status).toBe(200);
+		expect(through.resolve).toHaveBeenCalledOnce();
+		expect(on.contexts.at(-1)).toEqual({ betaTester: true });
+		for (const hints of [undefined, () => ({})]) {
+			const off = await visitorHandle(hints);
+			const refused = await run(off.handle, eventFor({}, 'GET', '/api/beta'));
+			expect(refused.resolve).not.toHaveBeenCalled();
+			expect(await problemOf(refused.response)).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF', flag: 'beta' } });
+		}
+	});
+
+	it("gives locals.bridge.flags() a visitor's flags with the hints (not an empty set)", async () => {
+		const { handle } = await visitorHandle(() => ({ betaTester: true }));
+		const event = eventFor({}, 'GET', '/');
+		await run(handle, event);
+		expect((await (event.locals['bridge'] as { flags: () => Promise<{ enabled(key: string): boolean }> }).flags()).enabled('beta')).toBe(true);
+	});
+
+	it('refuses a visitor on an open API route, form action and server load whose flag is off: 403, never let through', async () => {
+		const { handle } = await visitorHandle();
+		const api = await run(handle, eventFor({}, 'POST', '/api/beta'));
+		expect(api.resolve).not.toHaveBeenCalled();
+		expect(await problemOf(api.response)).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF', flag: 'beta', message: "Feature flag 'beta' is not enabled" } });
+		const form = await run(handle, eventFor({ 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html' }, 'POST', '/beta?/join'));
+		expect(form.resolve).not.toHaveBeenCalled();
+		expect(await problemOf(form.response)).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF' } });
+		const dataRequest = { ...eventFor({ accept: 'text/html' }, 'GET', '/beta'), isDataRequest: true };
+		const load = await thrown(run(handle, dataRequest));
+		expect(load).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF' } });
+	});
+
+	it('require(event, { public: true, featureFlag }) gates a visitor too: 403 when off, null when on', async () => {
+		const decide = async (hints: (() => Hints) | undefined) => {
+			const { handle } = await visitorHandle(hints);
+			const event = eventFor({}, 'GET', '/');
+			let outcome: unknown = 'not run';
+			await handle({ event, resolve: async () => {
+				try {
+					outcome = await require(event as never, { public: true, featureFlag: 'beta' });
+				} catch (failure) {
+					outcome = isHttpError(failure) ? { status: failure.status, body: failure.body } : failure;
+				}
+				return new Response(null);
+			} } as never);
+			return outcome;
+		};
+		expect(await decide(undefined)).toMatchObject({ status: 403, body: { code: 'FEATURE_OFF', flag: 'beta' } });
+		expect(await decide(() => ({ betaTester: true }))).toBeNull();
+	});
+});
+

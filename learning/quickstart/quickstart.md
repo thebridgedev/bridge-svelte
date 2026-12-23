@@ -128,7 +128,7 @@ bridgeBootstrap({
   tokenOrigins,           // other origins your API runs on, for bridgeFetch
   live,                   // true
   storage,                // 'local' (default) or 'memory': see below
-  hints,                  // values flag rules may read, such as a country
+  hints,                  // values flag rules may read: fixed, or ({ workspace }) => ({ ... }); see Flags, Hints
   flags: { billingManage, teamManage, appActive }, // the flags Bridge's own screens gate on
   billing: { base, paywall, upgradeDialog },       // '/subscription', its plan page, true
   handoff,                // off; see Hand-off mode

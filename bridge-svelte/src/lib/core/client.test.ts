@@ -295,3 +295,119 @@ describe('the packages the page runs (TBP-868, TBP-1257)', () => {
 		expect(fake.requests.some((each) => each.path.endsWith('/packages-seen'))).toBe(false);
 	});
 });
+
+describe('route hints in the browser: bridgeBootstrap({ hints })', () => {
+	// The beta dashboard: Bridge's rule for `dashboard-preview` reads the hint `betaEnrolled`.
+	const RULES = [{ match: '/', public: true }, { match: '/preview', featureFlag: 'dashboard-preview', redirectTo: '/' }];
+	const event = (path: string) => ({ url: new URL(`http://localhost${path}`), params: {}, route: { id: '/[...rest]' }, depends: () => undefined });
+	async function outcome(load: ReturnType<typeof bridgeBootstrap>, path: string) {
+		try {
+			await load(event(path));
+			return 'allow';
+		} catch (thrown) {
+			const t = thrown as { status?: number; location?: string };
+			return `${t.status} ${t.location}`;
+		}
+	}
+	function withRule(config: BridgeConfig) {
+		const fake = createFakeIssuer();
+		fake.addPerson({ email: 'bob@acme.test', password: PASSWORD, workspaces: [{ id: 'ws-acme', name: 'Acme' }, { id: 'ws-globex', name: 'Globex' }] });
+		const contexts: Record<string, unknown>[] = [];
+		const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const request = new Request(input, init);
+			if (request.method === 'POST' && request.url.endsWith('/ofrep/v1/evaluate/flags')) {
+				const context = ((await request.clone().json()) as { context: Record<string, unknown> }).context;
+				contexts.push(context);
+				return Response.json({ flags: [{ key: 'dashboard-preview', value: context['betaEnrolled'] === true, reason: 'TARGETING_MATCH' }, { key: 'bridge-app-active', value: true, reason: 'STATIC' }] });
+			}
+			return fake.fetch(request);
+		}) as typeof fetch;
+		const full = { issuer: fake.issuer, rules: RULES, ...config };
+		const client = startClient(resolveConfig(full, undefined), { fetch: fetchFn, storage: memoryStorage(), autoRefresh: false, locks: null, tabChannel: null, live: false });
+		return { client, contexts, config: full };
+	}
+	const BETA = new Set(['ws-acme']);
+
+	it('the first flag load carries the hints of the function, and the guard decides the route with them', async () => {
+		(globalThis as { window?: unknown }).window = { location: { hash: '' } };
+		try {
+			const calls: unknown[] = [];
+			const { client, contexts, config } = withRule({
+				hints: async ({ workspace }) => {
+					calls.push(workspace);
+					return { betaEnrolled: workspace !== null && BETA.has(workspace.id) };
+				},
+			});
+			await client.signIn.start({ email: 'bob@acme.test', password: PASSWORD, workspace: 'ws-acme' });
+			const load = bridgeBootstrap(config);
+			expect(await outcome(load, '/preview')).toBe('allow');
+			// No load went without the hints first.
+			expect(contexts.length).toBeGreaterThan(0);
+			expect(contexts.every((each) => 'betaEnrolled' in each)).toBe(true);
+			expect(calls).toContainEqual({ id: 'ws-acme' });
+		} finally {
+			delete (globalThis as { window?: unknown }).window;
+		}
+	});
+
+	it('fixed hints go with the first load too', async () => {
+		const { client, contexts } = withRule({ hints: { betaEnrolled: true } });
+		await client.ready;
+		expect(contexts.length).toBeGreaterThan(0);
+		expect(contexts.every((each) => each['betaEnrolled'] === true)).toBe(true);
+	});
+
+	it('asks again at a workspace switch, and the route follows the new workspace', async () => {
+		(globalThis as { window?: unknown }).window = { location: { hash: '' } };
+		try {
+			const calls: unknown[] = [];
+			const { client, config } = withRule({
+				hints: ({ workspace }) => {
+					calls.push(workspace);
+					return { betaEnrolled: workspace !== null && BETA.has(workspace.id) };
+				},
+			});
+			await client.signIn.start({ email: 'bob@acme.test', password: PASSWORD, workspace: 'ws-acme' });
+			const load = bridgeBootstrap(config);
+			expect(await outcome(load, '/preview')).toBe('allow');
+			await client.workspaces.switch('ws-globex');
+			expect(await outcome(load, '/preview')).toBe('307 /');
+			expect(calls.at(-1)).toEqual({ id: 'ws-globex' });
+		} finally {
+			delete (globalThis as { window?: unknown }).window;
+		}
+	});
+
+	it('setHints changes what the page reads, never the route decision', async () => {
+		(globalThis as { window?: unknown }).window = { location: { hash: '' } };
+		try {
+			const { client, config } = withRule({ hints: () => ({ betaEnrolled: false }) });
+			await client.signIn.start({ email: 'bob@acme.test', password: PASSWORD, workspace: 'ws-acme' });
+			const load = bridgeBootstrap(config);
+			expect(await outcome(load, '/preview')).toBe('307 /');
+			await client.flags.setHints({ betaEnrolled: true });
+			expect(get(flag('dashboard-preview'))).toBe(true);
+			expect(await outcome(load, '/preview')).toBe('307 /');
+		} finally {
+			delete (globalThis as { window?: unknown }).window;
+		}
+	});
+
+	it('fails closed when the function throws: the route stays closed', async () => {
+		(globalThis as { window?: unknown }).window = { location: { hash: '' } };
+		const realWarn = console.warn;
+		console.warn = () => undefined;
+		try {
+			const { client, config } = withRule({
+				hints: () => {
+					throw new Error('database down');
+				},
+			});
+			await client.signIn.start({ email: 'bob@acme.test', password: PASSWORD, workspace: 'ws-acme' });
+			expect(await outcome(bridgeBootstrap(config), '/preview')).toBe('307 /');
+		} finally {
+			console.warn = realWarn;
+			delete (globalThis as { window?: unknown }).window;
+		}
+	});
+});

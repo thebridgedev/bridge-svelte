@@ -69,6 +69,7 @@ import type { FlagRequirement, ResolvedConfig, RouteRule } from '../core/config.
 import { findRule, normalizePath } from '../core/guard.js';
 import { VERSION } from '../core/version.js';
 import { deprecated } from './deprecated.js';
+import { HINTS_TIMEOUT_MS, serverHints } from './hints.js';
 import { isPasskeyFileRequest, passkeyFileServer, type PasskeyFileServer, type PasskeyFilesAnswer } from './passkey-files.js';
 import { decidePage, pageLoadOf, pageNeedsFlags, pageRules, sessionStateOf, writeCookies, type CookieWriter } from './session.js';
 
@@ -188,6 +189,25 @@ export interface BridgeHandleOptions extends Omit<BridgeServerOptions, 'issuer' 
 	readonly rules?: readonly RouteRule[];
 	/** Whether a route no rule matches needs a signed-in caller, as in `bridgeBootstrap`. @default 'protected' */
 	readonly defaultAccess?: 'protected' | 'public';
+	/**
+	 * The app's hints for this request: facts the server looks up, such as "this workspace is in the beta", for flag
+	 * rules that read them. Called at most once per request, and only when something needs flags, after the credential
+	 * is checked: `actor` is the verified caller, or null for a visitor. Its answer decides the page and API-route
+	 * `rules`, and is the default hints of `require`, `requireFlag`, `flagsFor` and `locals.bridge.flags()` in the same
+	 * request; hints passed to those add to it, and win on the same key.
+	 *
+	 * It runs for every request with a flag rule: keep it to a quick lookup, and cache per workspace. If it throws, or
+	 * takes longer than `hintsTimeoutMs`, the request is decided with no app hints (a flag whose rule needs one stays off,
+	 * so the route is refused), with a `[bridge]` warning once per process. Keys starting with `bridge:` are Bridge's own facts and are
+	 * left out. Who the caller is always comes from their token, never a hint.
+	 *
+	 * ```ts
+	 * bridgeHandle({ rules, hints: async (event, actor) => ({ betaEnrolled: actor?.workspaceId ? await betaOf(actor.workspaceId) : false }) });
+	 * ```
+	 */
+	readonly hints?: (event: RequestEvent, actor: Actor | null) => Readonly<Record<string, Hint>> | Promise<Readonly<Record<string, Hint>>>;
+	/** How long `hints` may take before the request is decided without the app's hints. @default 2000 */
+	readonly hintsTimeoutMs?: number;
 }
 
 const servers = new Map<string, { server: BridgeServer; fetch: unknown }>();
@@ -379,7 +399,9 @@ export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
 	// Without the app key the revocation list cannot be read and every token would be refused: say so when the app starts,
 	// not as a 401 on each call. Skipped while SvelteKit builds (prerendering loads the hooks without the server's secrets).
 	if (!building && (typeof appKey !== 'string' || appKey.trim() === '')) throw new Error(NO_APP_KEY);
-	const { strictWrites = true, skip, passkeyFiles = true, rules, defaultAccess, issuer: _issuer, appKey: _appKey, ...rest } = options;
+	const { strictWrites = true, skip, passkeyFiles = true, rules, defaultAccess, issuer: _issuer, appKey: _appKey, hints: hintsOf, hintsTimeoutMs = HINTS_TIMEOUT_MS, ...rest } = options;
+	if (hintsOf !== undefined && typeof hintsOf !== 'function') throw new Error('[bridge] bridgeHandle({ hints }) is a function (event, actor) => hints.');
+	if (!(Number.isFinite(hintsTimeoutMs) && hintsTimeoutMs > 0)) throw new Error(`[bridge] bridgeHandle({ hintsTimeoutMs }) is a number of milliseconds above 0; got ${String(hintsTimeoutMs)}.`);
 	// `session: true` takes the secret from the environment, like the issuer and the key (never while SvelteKit builds).
 	const { session: sessionGiven, ...restWithoutSession } = rest;
 	let session: ServerSessionOptions | undefined;
@@ -455,7 +477,11 @@ export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
 				checkedFlags = checked.flags ?? null;
 			}
 		}
-		let flags: Promise<FlagSet> | null = null;
+		// The app's hints for this request: asked once, and only when something reads flags.
+		let requestHints: Promise<Readonly<Record<string, Hint>>> | null = null;
+		const hintsNow = (): Promise<Readonly<Record<string, Hint>>> => (requestHints ??= hintsOf === undefined ? Promise.resolve({}) : serverHints(hintsOf, [event, actor] as [RequestEvent, Actor | null], hintsTimeoutMs));
+		// One read per set of hints passed: the route rules' (none passed) and each endpoint's own.
+		const reads = new Map<string, Promise<FlagSet>>();
 		const state: RequestState = { actor, admitted: actor === null || !isKey(actor) };
 		const locals: BridgeLocals = {
 			get actor() {
@@ -467,9 +493,19 @@ export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
 				// from someone else's Bridge app, and that app's flag results would come back.
 				if (actor === null && carriesBridgeCredential(event.request, issuer)) return Promise.resolve(new FlagSet());
 				const workspace = actor !== null && isKey(actor) ? workspaceNamedBy(event.request.headers) : undefined;
-				const noHints = hints === undefined || Object.keys(hints).length === 0;
-				flags ??= noHints && checkedFlags !== null ? Promise.resolve(checkedFlags) : server.flags.forRequest(actor === null ? event.request : credentialed, hints, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
-				return flags;
+				const passed = hints ?? {};
+				const key = JSON.stringify(Object.entries(passed).sort(([a], [b]) => (a < b ? -1 : 1)));
+				let read = reads.get(key);
+				if (read === undefined) {
+					read = (async () => {
+						// The request's hints, with the ones passed here over them.
+						const merged = { ...(await hintsNow()), ...passed };
+						if (Object.keys(merged).length === 0 && checkedFlags !== null) return checkedFlags;
+						return server.flags.forRequest(actor === null ? event.request : credentialed, merged, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
+					})();
+					reads.set(key, read);
+				}
+				return read;
 			},
 			meter(metric, quantity, countOptions) {
 				if (state.actor === null) throw new Error('[bridge] meter() needs a signed-in caller: check with requireActor first.');

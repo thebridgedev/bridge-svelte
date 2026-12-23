@@ -2,7 +2,7 @@
  * The plugin's settings: the one required input is the issuer, the address
  * from the app's settings in Bridge. Everything else has a default.
  */
-import type { Hint, MessageOverrides } from '@nebulr-group/bridge-auth-core';
+import type { BridgeOptions, MessageOverrides } from '@nebulr-group/bridge-auth-core';
 import { STANDARD_FLAGS } from '@nebulr-group/bridge-auth-core';
 import type { Component } from 'svelte';
 import type { PluginMessageKey } from './messages.js';
@@ -95,8 +95,19 @@ export interface BridgeConfig {
 	 * @default 'local'
 	 */
 	readonly storage?: 'local' | 'memory';
-	/** Hints flag rules may read, such as a country or a page. Who the person is always comes from their token. */
-	readonly hints?: Readonly<Record<string, Hint>>;
+	/**
+	 * The app's hints for flag rules, route rules included: facts such as "this workspace is in the beta". Fixed values,
+	 * or a function `({ workspace }) => hints` (or a promise of them), `workspace` being `{ id }`, or null for a visitor.
+	 * It is called before the first flag load, so the first route decision already has its answer (the guard waits for
+	 * it), and again at every workspace switch; the old workspace's hints are dropped at once. A function that throws or
+	 * takes longer than `hintsTimeoutMs` gives no hints (a flag whose rule needs one stays off), with one `[bridge]`
+	 * warning. Keys starting with `bridge:` are left out. A visitor can change anything the page sends: a route that
+	 * protects data is decided on the server, with `bridgeHandle({ hints })`. Who the person is always comes from their
+	 * token. For things that change on a page, use `flags.setHints`, which never changes a route decision.
+	 */
+	readonly hints?: BridgeOptions['hints'];
+	/** How long a `hints` function may take. @default 2000 */
+	readonly hintsTimeoutMs?: number;
 	/**
 	 * Server session mode (TBP-1318): the app's server holds the session (`bridgeHandle({ session })` in
 	 * `hooks.server.ts`), and this page takes only 5-minute access tokens from it. Sign-in starts on the server, the
@@ -193,7 +204,8 @@ export interface ResolvedConfig {
 	readonly tokenOrigins: readonly string[];
 	readonly live: boolean;
 	readonly storage: 'local' | 'memory';
-	readonly hints: Readonly<Record<string, Hint>> | undefined;
+	readonly hints: BridgeOptions['hints'];
+	readonly hintsTimeoutMs: number | undefined;
 	readonly flagKeys: { readonly billingManage: string; readonly teamManage: string; readonly appActive: string; readonly auditRead: string };
 	readonly billingBase: string;
 	readonly paywall: string | null;
@@ -276,6 +288,7 @@ export function resolveConfig(config: BridgeConfig, envIssuer: string | undefine
 		live: config.live ?? true,
 		storage: storageOf(config.storage),
 		hints: config.hints,
+		hintsTimeoutMs: config.hintsTimeoutMs,
 		flagKeys: {
 			billingManage: config.flags?.billingManage ?? STANDARD_FLAGS.billingManage,
 			teamManage: config.flags?.teamManage ?? STANDARD_FLAGS.teamManage,

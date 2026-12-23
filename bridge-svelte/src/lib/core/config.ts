@@ -2,7 +2,7 @@
  * The plugin's settings: the one required input is the issuer, the address
  * from the app's settings in Bridge. Everything else has a default.
  */
-import type { BridgeOptions, Hint, MessageOverrides } from '@nebulr-group/bridge-auth-core';
+import type { BridgeOptions, MessageOverrides } from '@nebulr-group/bridge-auth-core';
 import { STANDARD_FLAGS } from '@nebulr-group/bridge-auth-core';
 import type { Component } from 'svelte';
 import type { PluginMessageKey } from './messages.js';

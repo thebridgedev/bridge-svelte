@@ -584,12 +584,21 @@ describe('server session: the rest of the hook', () => {
 	});
 });
 
+/** The issuer's metadata with Bridge's visitor flags endpoint listed (the stand-ins list none). */
+async function withVisitorFlags(response: Response, origin: string): Promise<Response> {
+	const metadata = (await response.json()) as { bridge_app?: string; bridge_endpoints?: Record<string, Record<string, string>> };
+	const v2 = metadata.bridge_endpoints?.['2'];
+	if (v2 !== undefined) v2['flags_visitor'] = `${origin}/v2/flags/apps/${metadata.bridge_app ?? 'app'}`;
+	return Response.json(metadata);
+}
+
 describe('the server hints function reaches the route rules', () => {
 	// The beta dashboard: Bridge's rule for `dashboard-preview` reads the hint `betaEnrolled`.
 	const HINT_RULES = [
 		{ match: '/', public: true },
 		{ match: '/preview', featureFlag: 'dashboard-preview', redirectTo: '/' },
 		{ match: '/api/preview', featureFlag: 'dashboard-preview' },
+		{ match: '/beta', public: true, featureFlag: 'dashboard-preview', redirectTo: '/' },
 	];
 	type Hints = Record<string, unknown>;
 
@@ -604,6 +613,7 @@ describe('the server hints function reaches the route rules', () => {
 				contexts.push(context);
 				return Response.json({ flags: [{ key: 'dashboard-preview', value: context['betaEnrolled'] === true, reason: 'TARGETING_MATCH' }, { key: 'bridge-workspace-paid', value: true, reason: 'STATIC' }] });
 			}
+			if (request.url.endsWith('/.well-known/openid-configuration')) return withVisitorFlags(await bridge.fetch(request), new URL(request.url).origin);
 			return bridge.fetch(request);
 		}) as typeof fetch;
 		const handle = handleFor({ ...bridge, fetch: fetchFn } as SessionStandIn, { rules: HINT_RULES, ...(hints === undefined ? {} : { hints }), ...more });
@@ -710,6 +720,16 @@ describe('the server hints function reaches the route rules', () => {
 		const ran = await kit(handle, requestTo('/', null, { headers: html }), { route: 'page' });
 		await ran.locals?.flags();
 		expect(actors.at(-1)).toBeNull();
+	});
+
+	it("decides a visitor's page with the visitor's hints: on with the hint, redirectTo without it", async () => {
+		const on = await withHints(() => ({ betaEnrolled: true }));
+		expect((await kit(on.handle, requestTo('/beta', null, { headers: html }), { route: 'page' })).response.status).toBe(200);
+		expect(on.contexts.at(-1)).toEqual({ betaEnrolled: true });
+		const off = await withHints(() => ({}));
+		const away = await kit(off.handle, requestTo('/beta', null, { headers: html }), { route: 'page' });
+		expect(away.response.status).toBe(307);
+		expect(away.response.headers.get('location')).toBe('/');
 	});
 
 	it("never sends Bridge's own facts (bridge: keys) from the app's hints", async () => {

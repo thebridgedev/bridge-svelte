@@ -501,7 +501,9 @@ export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
 						// The request's hints, with the ones passed here over them.
 						const merged = { ...(await hintsNow()), ...passed };
 						if (Object.keys(merged).length === 0 && checkedFlags !== null) return checkedFlags;
-						return server.flags.forRequest(actor === null ? event.request : credentialed, merged, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
+						// A visitor: what Bridge shows any visitor, with the request's hints (forRequest gives a visitor nothing).
+						if (actor === null) return server.flags.forVisitor(merged).catch(() => new FlagSet());
+						return server.flags.forRequest(credentialed, merged, workspace === undefined ? {} : { workspace }).catch(() => new FlagSet());
 					})();
 					reads.set(key, read);
 				}
@@ -537,7 +539,7 @@ export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
 				// signed-in person straight back. The page itself (its shell) is left to bridgeBootstrap's guard.
 				const refused = await callRefusal(config, page, state.actor, locals);
 				if (refused !== null) {
-					if (state.actor === null) {
+					if (state.actor === null && refused.status === 401) {
 						warnNoSession(page, 'server load');
 						refuse(401, { message: NO_SESSION_LOAD });
 					}
@@ -550,7 +552,7 @@ export function bridgeHandle(options: BridgeHandleOptions = {}): Handle {
 			const refused = await callRefusal(config, event.url.pathname, state.actor, locals);
 			if (refused !== null) {
 				// A form action carries no token without the session (the browser posts it, or SvelteKit's own fetch): say why.
-				if (!sessionOn && state.actor === null && isFormAction(event.request, event.url)) {
+				if (!sessionOn && state.actor === null && refused.status === 401 && isFormAction(event.request, event.url)) {
 					warnNoSession(event.url.pathname, 'form action');
 					return answer(refusal(401, NO_SESSION_ACTION));
 				}
@@ -693,14 +695,17 @@ function refuseFeature(flags: FlagSet, flag: string, manageRoute: string): never
 
 /**
  * The rules' answer to an API call or form action, as `require` decides it: null to go on, or the refusal as a problem.
- * No caller on a route no rule makes public: 401. A rule's `featureFlag` off for the caller: 403 `FEATURE_OFF`, or 402
+ * No caller on a route no rule makes public: 401. A rule's `featureFlag` off for the caller (for a visitor on an open
+ * route, the flag as Bridge shows it to any visitor, with the request's hints): 403 `FEATURE_OFF`, or 402
  * `FEATURE_NOT_IN_PLAN` when the plan is why. A key on a route whose rule names no flag goes on: the route's own
  * `require` decides it (`locals.bridge.actor` stays null for it until then).
  */
 async function callRefusal(config: ResolvedConfig, path: string, actor: Actor | null, locals: BridgeLocals): Promise<Response | null> {
 	const rule = findRule(normalizePath(path), config.rules);
 	const open = rule?.public ?? config.defaultAccess === 'public';
-	if (actor === null) return open ? null : refusal(401, missingMessage('any'));
+	if (actor === null && !open) return refusal(401, missingMessage('any'));
+	// An open route that a flag gates is gated for a visitor too: the flag as Bridge shows it to any visitor, with the
+	// request's hints.
 	if (rule?.featureFlag === undefined) return null;
 	const flags = await locals.flags();
 	const unmet = unmetFlag(flags, rule.featureFlag);
@@ -745,8 +750,15 @@ export async function require(event: Pick<RequestEvent, 'locals'> & { readonly r
 	}
 	if (accept === 'jwt' && actor !== null && isKey(actor)) actor = null;
 	if (actor === null) {
-		if (open) return null;
-		refuse(401, { message: missingMessage(accept) });
+		if (!open) refuse(401, { message: missingMessage(accept) });
+		// An open endpoint that a flag gates is gated for a visitor too (as auth-core's `server.require`): the flag as
+		// Bridge shows it to any visitor, with the request's hints and the ones passed.
+		if (options.featureFlag !== undefined) {
+			const flags = await localsOf(event).flags(options.hints);
+			const unmet = unmetFlag(flags, options.featureFlag);
+			if (unmet !== null) refuseFeature(flags, unmet, options.manageRoute || '/subscription');
+		}
+		return null;
 	}
 	if (isKey(actor) && options.featureFlag === undefined && !open) refuse(403, { message: KEY_ROUTE_MESSAGE, code: 'KEY_ROUTE_NOT_OPEN' });
 	if (options.featureFlag !== undefined) {

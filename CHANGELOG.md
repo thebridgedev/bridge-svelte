@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [1.0.0-alpha.51] - 2026-12-23
+
+Follows 1.0.0-alpha.50. On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.41.
+
+### Fixed
+
+- **Security: an open route that a flag gates now gates a visitor too.** Since 1.0.0-alpha.48 (the route rules on every request, TBP-1363), `bridgeHandle` let a visitor (no credential) through an API route, form action or server load whose rule is `{ public: true, featureFlag }`, whatever the flag said, and `require(event, { public: true, featureFlag })` let a visitor through whatever the flag said. The flag now decides, as Bridge shows it to any visitor with the request's hints: off is refused 403 `FEATURE_OFF` (or 402 `FEATURE_NOT_IN_PLAN`), with the same bodies as for a signed-in caller, and never 401 "sign in". auth-core's `server.require` already did this. Check any open route you gate with a flag.
+- **A visitor's hints reach the rules.** With no credential the flag reads (the rules, `require`, `flagsFor`, `locals.bridge.flags()`) asked `flags.forRequest`, which gives a visitor nothing: the hints function ran, but its answer was never sent, so a page or route a hint turns on for visitors stayed off. They now read `flags.forVisitor(hints)`: the flags marked public, with the request's hints.
+
 ## [1.0.0-alpha.50] - 2026-12-23
 
 Follows 1.0.0-alpha.49. On `@nebulr-group/bridge-auth-core` 1.0.0-alpha.41 (was alpha.40): hints that reach route rules (TBP-1368).

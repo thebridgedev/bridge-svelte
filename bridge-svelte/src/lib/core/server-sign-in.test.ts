@@ -9,7 +9,7 @@ import { resolveConfig } from './config.js';
 import { hostedPageOn, startServerSignIn, useServerSignIn } from './server-sign-in.js';
 
 const ISSUER = 'https://bridge.test/identity-access/apps/app-acme';
-const SIGNED_IN = { status: 'signed-in', user: { id: 'usr-alice', email: 'alice@acme.test', emailVerified: true }, workspace: { id: 'ws-acme', standing: 'active' } } as const;
+const SIGNED_IN = { status: 'signed-in', user: { id: 'usr-alice', email: 'alice@acme.test', emailVerified: true }, workspace: { id: 'ws-acme', standing: 'active', role: 'OWNER', privileges: ['billing:manage', 'users:write'] } } as const;
 
 function serverEvent(data: Record<string, unknown> | null) {
 	return { url: new URL('https://app.example.test/dashboard'), params: {}, route: { id: '/dashboard' }, data, depends: () => undefined };

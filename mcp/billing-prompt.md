@@ -6,7 +6,7 @@ You are adding **plans and payments** to a SvelteKit app with `@nebulr-group/bri
 
 ## The one rule for app code
 
-**Every gate in app code is a flag.** Whether someone gets a feature is a flag whose rule names the plan feature: `bridge:billing.entitlement.<feature> eq true`. App code never reads the plan, a plan feature, a role or a privilege list to decide what someone may see or do; the billing facts (plan name, trial end, usage) are for showing only.
+**Every gate is best made a feature flag.** Whether someone gets a feature is a flag whose rule names the plan feature: `bridge:billing.entitlement.<feature> eq true`. App code never reads the plan or a plan feature to decide what someone may see or do; the billing facts (plan name, trial end, usage) are for showing only.
 
 Two things are not gates: **numbers** are plan limits (below), and **permission on one specific record** stays in app code.
 

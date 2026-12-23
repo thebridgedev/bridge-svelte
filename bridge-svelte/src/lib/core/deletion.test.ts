@@ -7,9 +7,9 @@ const user = { id: 'u1', email: 'owner@acme.test', emailVerified: true };
 
 describe('a workspace waiting to be deleted (TBP-1165)', () => {
 	it('is the session\'s workspace when its standing says it waits, and nothing otherwise', () => {
-		expect(waitingForDeletion({ status: 'signed-in', user, workspace: { id: 'ws1', standing: 'deletion_scheduled' } })).toBe('ws1');
-		expect(waitingForDeletion({ status: 'signed-in', user, workspace: { id: 'ws1', standing: 'active' } })).toBeNull();
-		expect(waitingForDeletion({ status: 'signed-in', user, workspace: { id: 'ws1', standing: 'suspended' } })).toBeNull();
+		expect(waitingForDeletion({ status: 'signed-in', user, workspace: { id: 'ws1', standing: 'deletion_scheduled', role: null, privileges: [] } })).toBe('ws1');
+		expect(waitingForDeletion({ status: 'signed-in', user, workspace: { id: 'ws1', standing: 'active', role: null, privileges: [] } })).toBeNull();
+		expect(waitingForDeletion({ status: 'signed-in', user, workspace: { id: 'ws1', standing: 'suspended', role: null, privileges: [] } })).toBeNull();
 		expect(waitingForDeletion({ status: 'signed-in', user, workspace: null })).toBeNull();
 		expect(waitingForDeletion({ status: 'signed-out', reason: 'never-signed-in' } as never)).toBeNull();
 	});

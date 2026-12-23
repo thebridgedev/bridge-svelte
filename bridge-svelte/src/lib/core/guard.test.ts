@@ -5,7 +5,7 @@ import { decide, flagsAllow, holdSignInPage, normalizePath, signInPageHeld, type
 import { holdSignInPage as holdForLeak, signInPageHeld as leakHeld } from './sign-in-hold.js';
 
 const ISSUER = 'https://bridge.example.com/identity-access/apps/app-1';
-const signedIn: SessionState = { status: 'signed-in', user: { id: 'u1', email: 'a@x.test', emailVerified: true }, workspace: { id: 'w1', standing: 'active' } };
+const signedIn: SessionState = { status: 'signed-in', user: { id: 'u1', email: 'a@x.test', emailVerified: true }, workspace: { id: 'w1', standing: 'active', role: null, privileges: [] } };
 const signedOut: SessionState = { status: 'signed-out', reason: 'never-signed-in' };
 const on = (...keys: string[]): FlagReader => ({ enabled: (key) => keys.includes(key) });
 const ACTIVE = 'bridge-app-active';
